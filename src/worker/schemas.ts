@@ -2,6 +2,7 @@
 
 import type { Context } from "hono";
 import { z } from "zod";
+import type { ApiError } from "../shared/api";
 import { COURSES, LIMITS, THEMES, type Refusal } from "../shared/rules";
 import { apiError } from "./lib/http";
 
@@ -27,6 +28,22 @@ export const ideaPatchBody = z
 
 export const adminIdeaBody = ideaBody.extend({ suggestedBy: z.string().min(1) });
 
+/** Empty text clears the amount. */
+const amount = z
+  .string()
+  .trim()
+  .max(LIMITS.amount)
+  .nullable()
+  .transform((value) => (value ? value : null));
+const dishId = z.string().min(1).max(100).nullable();
+
+export const shoppingBody = z.object({ name, amount: amount.optional(), dishId: dishId.optional() }).strict();
+
+export const shoppingPatchBody = z
+  .object({ name: name.optional(), amount: amount.optional(), dishId: dishId.optional() })
+  .strict()
+  .refine((body) => Object.values(body).some((value) => value !== undefined));
+
 export const peopleBody = z.object({ names: z.array(name).min(1).max(LIMITS.peoplePerRequest) }).strict();
 
 export const renameBody = z.object({ name }).strict();
@@ -42,9 +59,13 @@ export const partyPatchBody = z
 
 export const guestsBody = z.object({ personIds: z.array(z.string().min(1)).max(500) }).strict();
 
-/** The response for something the rules refuse. A party you are not invited to does not exist. */
-export function refusalResponse(c: Context, refusal: Refusal): Response {
+/**
+ * The response for something the rules refuse. A party you are not invited to does not exist.
+ * With getting: `names` says who is getting the item.
+ */
+export function refusalResponse(c: Context, refusal: Refusal, names?: string[]): Response {
   if (refusal === "not_guest") return apiError(c, 404, "not_found");
   if (refusal === "not_author") return apiError(c, 403, refusal);
+  if (names) return c.json<ApiError>({ error: refusal, names }, 409);
   return apiError(c, 409, refusal);
 }

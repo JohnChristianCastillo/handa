@@ -5,7 +5,12 @@ import {
   canClaim,
   canUnclaim,
   canViewParty,
+  canChangeItem,
+  canDropGetting,
+  canGetItem,
+  canUseShopping,
   defaultLockAt,
+  UPCOMING_AFTER_START_MS,
   isUpcoming,
   partyPhase,
   type Phase,
@@ -81,5 +86,44 @@ const rows: Row[] = [
 describe("rules", () => {
   it.each(rows)("%s", (_label, decide, expected) => {
     expect([decide(NOW.open), decide(NOW.locked), decide(NOW.over)]).toEqual(expected);
+  });
+});
+
+describe("shopping list rules", () => {
+  const host: Viewer = { kind: "guest", personId: "jo", isHost: true };
+  const free = { addedBy: "ana", gettingBy: null, boughtBy: null };
+  const benGets = { addedBy: "ana", gettingBy: "ben", boughtBy: null };
+  const bought = { addedBy: "ana", gettingBy: null, boughtBy: "ben" };
+  const ended = START + UPCOMING_AFTER_START_MS;
+
+  it("ignore the lock and close once the party is no longer upcoming", () => {
+    for (const now of [NOW.open, NOW.locked, NOW.over, ended - 1]) expect(canUseShopping(other, party, now)).toBeNull();
+    expect(canUseShopping(other, party, ended)).toBe("ended");
+    expect(canUseShopping(admin, party, ended)).toBeNull();
+    expect(canUseShopping(outsider, party, NOW.open)).toBe("not_guest");
+  });
+
+  it("let only the adder, the host and the admin change an item", () => {
+    expect(canChangeItem(author, party, free, NOW.locked)).toBeNull();
+    expect(canChangeItem(other, party, free, NOW.open)).toBe("not_author");
+    expect(canChangeItem(host, party, free, NOW.over)).toBeNull();
+    expect(canChangeItem(admin, party, free, ended)).toBeNull();
+    expect(canChangeItem(author, party, free, ended)).toBe("ended");
+  });
+
+  it("give an item to one person at a time, and only before it is bought", () => {
+    expect(canGetItem(author, party, free, NOW.locked)).toBeNull();
+    expect(canGetItem(other, party, benGets, NOW.open)).toBeNull();
+    expect(canGetItem(author, party, benGets, NOW.open)).toBe("getting");
+    expect(canGetItem(author, party, bought, NOW.open)).toBe("bought");
+    expect(canGetItem(admin, party, free, NOW.open)).toBe("not_guest");
+  });
+
+  it("let the person getting it, the host and the admin take it back", () => {
+    expect(canDropGetting(other, party, benGets, NOW.locked)).toBeNull();
+    expect(canDropGetting(author, party, benGets, NOW.open)).toBe("not_author");
+    expect(canDropGetting(host, party, benGets, NOW.open)).toBeNull();
+    expect(canDropGetting(admin, party, benGets, NOW.open)).toBeNull();
+    expect(canDropGetting(other, party, benGets, ended)).toBe("ended");
   });
 });

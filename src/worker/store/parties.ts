@@ -4,7 +4,8 @@
 import type { AdminPartySummary, Idea, MyParty, Party, PartyView, PersonRef } from "../../shared/api";
 import { THEMES, type Course, type IdeaFacts, type Theme } from "../../shared/rules";
 import { newId } from "../lib/crypto";
-import { namesById } from "./people";
+import { namesById, personRef as ref } from "./people";
+import { shoppingPersonIds, shoppingStatement, toShoppingItems, type ShoppingRow } from "./shopping";
 
 interface PartyRow {
   id: string;
@@ -24,13 +25,6 @@ function toParty(row: PartyRow): Party {
     lockAt: row.lock_at,
     theme: (THEMES as readonly string[]).includes(row.theme) ? (row.theme as Theme) : "everyday",
   };
-}
-
-/** Stand-in name for a person id that is missing from PEOPLE. */
-const UNKNOWN_NAME = "?";
-
-function ref(names: Map<string, string>, id: string): PersonRef {
-  return { id, name: names.get(id) ?? UNKNOWN_NAME };
 }
 
 export async function getParty(db: D1Database, partyId: string): Promise<Party | null> {
@@ -59,7 +53,7 @@ interface IdeaRow {
 export async function partyView(env: Env, partyId: string, now: number): Promise<PartyView | null> {
   const party = await getParty(env.DB, partyId);
   if (!party) return null;
-  const [guests, ideas, claims] = await env.DB.batch([
+  const [guests, ideas, claims, shopping] = await env.DB.batch([
     env.DB.prepare("SELECT person_id FROM party_guest WHERE party_id = ? AND removed_at IS NULL ORDER BY created_at").bind(
       partyId,
     ),
@@ -71,15 +65,18 @@ export async function partyView(env: Env, partyId: string, now: number): Promise
       `SELECT c.party_dish_id, c.person_id FROM claim c JOIN party_dish d ON d.id = c.party_dish_id
        WHERE d.party_id = ? AND d.deleted_at IS NULL AND c.ended_at IS NULL ORDER BY c.created_at, c.id`,
     ).bind(partyId),
+    shoppingStatement(env.DB, partyId),
   ]);
   const guestIds = (guests!.results as { person_id: string }[]).map((row) => row.person_id);
   const ideaRows = ideas!.results as IdeaRow[];
   const claimRows = claims!.results as { party_dish_id: string; person_id: string }[];
+  const shoppingRows = shopping!.results as ShoppingRow[];
 
   const names = await namesById(env.PEOPLE, [
     ...guestIds,
     ...ideaRows.map((row) => row.suggested_by),
     ...claimRows.map((row) => row.person_id),
+    ...shoppingPersonIds(shoppingRows),
   ]);
   const cooks = new Map<string, PersonRef[]>();
   for (const row of claimRows) {
@@ -101,6 +98,7 @@ export async function partyView(env: Env, partyId: string, now: number): Promise
         createdAt: row.created_at,
       }),
     ),
+    shopping: toShoppingItems(shoppingRows, names),
     now,
   };
 }
@@ -144,8 +142,9 @@ export async function updateParty(db: D1Database, partyId: string, input: PartyI
 }
 
 /**
- * Makes exactly these people the guests. Unticked guests lose their claims in
- * this party; ticking them again later brings them back without claims.
+ * Makes exactly these people the guests. Unticked guests lose their claims and
+ * what they were getting in this party; ticking them again later brings them
+ * back without either.
  */
 export async function setGuests(db: D1Database, partyId: string, personIds: readonly string[], now: number): Promise<void> {
   const ids = JSON.stringify(personIds);
@@ -158,6 +157,14 @@ export async function setGuests(db: D1Database, partyId: string, personIds: read
          AND person_id NOT IN (SELECT value FROM json_each(?))`,
       )
       .bind(now, partyId, partyId, ids),
+    // Unticked guests keep the items they added, but no longer get anything still to buy.
+    db
+      .prepare(
+        `UPDATE shopping_item SET getting_by = NULL, updated_at = ?
+         WHERE party_id = ? AND deleted_at IS NULL AND bought_at IS NULL AND getting_by IS NOT NULL
+         AND getting_by NOT IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(now, partyId, ids),
     db
       .prepare(
         `UPDATE party_guest SET removed_at = ? WHERE party_id = ? AND removed_at IS NULL
@@ -176,8 +183,8 @@ export async function setGuests(db: D1Database, partyId: string, personIds: read
 
 /**
  * Unticks a removed person from every party that has not started yet, which
- * ends their claims there. Their ideas stay, and parties that have started
- * keep them as they were.
+ * ends their claims there and clears what they were getting. Their ideas and
+ * shopping items stay, and parties that have started keep them as they were.
  */
 export async function untickFromUpcoming(db: D1Database, personId: string, now: number): Promise<void> {
   await db.batch([
@@ -185,6 +192,13 @@ export async function untickFromUpcoming(db: D1Database, personId: string, now: 
       .prepare(
         `UPDATE claim SET ended_at = ?1 WHERE person_id = ?2 AND ended_at IS NULL
          AND party_dish_id IN (SELECT d.id FROM party_dish d JOIN party p ON p.id = d.party_id WHERE p.starts_at > ?1)`,
+      )
+      .bind(now, personId),
+    db
+      .prepare(
+        `UPDATE shopping_item SET getting_by = NULL, updated_at = ?1
+         WHERE getting_by = ?2 AND deleted_at IS NULL AND bought_at IS NULL
+         AND party_id IN (SELECT id FROM party WHERE starts_at > ?1)`,
       )
       .bind(now, personId),
     db
@@ -291,7 +305,7 @@ export async function updateIdea(
   return result.meta.changes > 0;
 }
 
-/** Deletes an idea and ends its claims. With `authorId`, only if the author guard still holds. */
+/** Deletes an idea, ends its claims and unlinks its shopping items. With `authorId`, only if the author guard still holds. */
 export async function deleteIdea(db: D1Database, ideaId: string, now: number, authorId: string | null): Promise<boolean> {
   const [deleted] = await db.batch([
     db
@@ -306,6 +320,13 @@ export async function deleteIdea(db: D1Database, ideaId: string, now: number, au
          AND EXISTS (SELECT 1 FROM party_dish WHERE id = ? AND deleted_at IS NOT NULL)`,
       )
       .bind(now, ideaId, ideaId),
+    // Its shopping items stay, without the link to the dish.
+    db
+      .prepare(
+        `UPDATE shopping_item SET party_dish_id = NULL, updated_at = ?1 WHERE party_dish_id = ?2
+         AND EXISTS (SELECT 1 FROM party_dish WHERE id = ?2 AND deleted_at IS NOT NULL)`,
+      )
+      .bind(now, ideaId),
   ]);
   return deleted!.meta.changes > 0;
 }

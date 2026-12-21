@@ -11,7 +11,18 @@ import type {
   ApiError,
   Party,
 } from "../../shared/api";
-import { canAddIdea, canChangeIdea, canClaim, canUnclaim, defaultLockAt, LIMITS, type Viewer } from "../../shared/rules";
+import {
+  canAddIdea,
+  canChangeIdea,
+  canChangeItem,
+  canClaim,
+  canDropGetting,
+  canUnclaim,
+  canUseShopping,
+  defaultLockAt,
+  LIMITS,
+  type Viewer,
+} from "../../shared/rules";
 import { apiError, readJson } from "../lib/http";
 import { linkSecret } from "../lib/links";
 import { landingPath, startLogin } from "../participant/auth";
@@ -25,9 +36,11 @@ import {
   peopleBody,
   refusalResponse,
   renameBody,
+  shoppingBody,
 } from "../schemas";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
+import * as shopping from "../store/shopping";
 import { adminAuth, type AccessKeys, type AdminVariables } from "./auth";
 
 type AdminEnv = { Bindings: Env; Variables: AdminVariables };
@@ -277,6 +290,79 @@ export function adminRoutes(accessKeys: AccessKeys) {
     const refusal = canUnclaim(ADMIN, party, now);
     if (refusal) return refusalResponse(c, refusal);
     await parties.unclaim(c.env.DB, ideaId, c.req.param("personId"), now);
+    return partyResponse(c, party.id);
+  });
+
+  // ---------- shopping list: John adds and marks as his host person ----------
+
+  admin.post("/parties/:partyId/shopping", async (c) => {
+    const party = await loadParty(c);
+    if (party instanceof Response) return party;
+    const body = await readJson(c, shoppingBody);
+    if (!body.ok) return body.response;
+    const now = Date.now();
+    const refusal = canUseShopping(ADMIN, party, now);
+    if (refusal) return refusalResponse(c, refusal);
+    const host = await people.getHost(c.env.PEOPLE);
+    if (!host) return apiError(c, 409, "no_host");
+    const { name, amount = null, dishId = null } = body.data;
+    if (dishId && !(await shopping.isLiveDish(c.env.DB, party.id, dishId))) return apiError(c, 409, "not_found");
+    if ((await shopping.liveItemCount(c.env.DB, party.id)) >= LIMITS.itemsPerParty) return apiError(c, 409, "too_many_items");
+    await shopping.addItem(c.env.DB, party.id, { name, amount, dishId }, host.id, now);
+    return partyResponse(c, party.id, 201);
+  });
+
+  admin.delete("/parties/:partyId/shopping/:itemId", async (c) => {
+    const party = await loadParty(c);
+    if (party instanceof Response) return party;
+    const itemId = c.req.param("itemId");
+    const item = await shopping.itemFacts(c.env.DB, party.id, itemId);
+    if (!item) return apiError(c, 404, "not_found");
+    const now = Date.now();
+    const refusal = canChangeItem(ADMIN, party, item, now);
+    if (refusal) return refusalResponse(c, refusal);
+    await shopping.deleteItem(c.env.DB, itemId, now);
+    return partyResponse(c, party.id);
+  });
+
+  admin.put("/parties/:partyId/shopping/:itemId/bought", async (c) => {
+    const party = await loadParty(c);
+    if (party instanceof Response) return party;
+    const itemId = c.req.param("itemId");
+    if (!(await shopping.itemFacts(c.env.DB, party.id, itemId))) return apiError(c, 404, "not_found");
+    const body = await readJson(c, emptyBody);
+    if (!body.ok) return body.response;
+    const now = Date.now();
+    const refusal = canUseShopping(ADMIN, party, now);
+    if (refusal) return refusalResponse(c, refusal);
+    const host = await people.getHost(c.env.PEOPLE);
+    if (!host) return apiError(c, 409, "no_host");
+    await shopping.markBought(c.env.DB, itemId, host.id, now);
+    return partyResponse(c, party.id);
+  });
+
+  admin.delete("/parties/:partyId/shopping/:itemId/bought", async (c) => {
+    const party = await loadParty(c);
+    if (party instanceof Response) return party;
+    const itemId = c.req.param("itemId");
+    if (!(await shopping.itemFacts(c.env.DB, party.id, itemId))) return apiError(c, 404, "not_found");
+    const now = Date.now();
+    const refusal = canUseShopping(ADMIN, party, now);
+    if (refusal) return refusalResponse(c, refusal);
+    await shopping.markNotBought(c.env.DB, itemId, now);
+    return partyResponse(c, party.id);
+  });
+
+  admin.delete("/parties/:partyId/shopping/:itemId/getting", async (c) => {
+    const party = await loadParty(c);
+    if (party instanceof Response) return party;
+    const itemId = c.req.param("itemId");
+    const item = await shopping.itemFacts(c.env.DB, party.id, itemId);
+    if (!item) return apiError(c, 404, "not_found");
+    const now = Date.now();
+    const refusal = canDropGetting(ADMIN, party, item, now);
+    if (refusal) return refusalResponse(c, refusal);
+    await shopping.clearGetting(c.env.DB, itemId, null, now);
     return partyResponse(c, party.id);
   });
 

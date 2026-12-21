@@ -1,0 +1,174 @@
+// The shared shopping list of a party, in the DB database. Writes set a state
+// instead of toggling it, so two people doing the same thing at once agree.
+
+import type { ShoppingItem } from "../../shared/api";
+import type { ShoppingFacts } from "../../shared/rules";
+import { newId } from "../lib/crypto";
+import { personRef } from "./people";
+
+export interface ShoppingRow {
+  id: string;
+  name: string;
+  amount: string | null;
+  dish_id: string | null;
+  dish_name: string | null;
+  added_by: string;
+  getting_by: string | null;
+  bought_by: string | null;
+  bought_at: number | null;
+  created_at: number;
+}
+
+/** The live items of a party, oldest first, with the name of a live dish they are for. */
+export function shoppingStatement(db: D1Database, partyId: string): D1PreparedStatement {
+  return db
+    .prepare(
+      `SELECT s.id, s.name, s.amount, d.id AS dish_id, d.name AS dish_name, s.added_by, s.getting_by,
+         s.bought_by, s.bought_at, s.created_at
+       FROM shopping_item s LEFT JOIN party_dish d ON d.id = s.party_dish_id AND d.deleted_at IS NULL
+       WHERE s.party_id = ? AND s.deleted_at IS NULL ORDER BY s.created_at, s.id`,
+    )
+    .bind(partyId);
+}
+
+/** Every person id in these rows, for the name lookup. */
+export function shoppingPersonIds(rows: readonly ShoppingRow[]): string[] {
+  return rows.flatMap((row) => [row.added_by, row.getting_by, row.bought_by].filter((id): id is string => id !== null));
+}
+
+export function toShoppingItems(rows: readonly ShoppingRow[], names: Map<string, string>): ShoppingItem[] {
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    amount: row.amount,
+    dish: row.dish_id && row.dish_name !== null ? { id: row.dish_id, name: row.dish_name } : null,
+    addedBy: personRef(names, row.added_by),
+    gettingBy: row.getting_by ? personRef(names, row.getting_by) : null,
+    boughtBy: row.bought_by ? personRef(names, row.bought_by) : null,
+    boughtAt: row.bought_at,
+    createdAt: row.created_at,
+  }));
+}
+
+/** The facts the rules need about one live item in a party, or null. */
+export async function itemFacts(db: D1Database, partyId: string, itemId: string): Promise<ShoppingFacts | null> {
+  const row = await db
+    .prepare("SELECT added_by, getting_by, bought_by FROM shopping_item WHERE id = ? AND party_id = ? AND deleted_at IS NULL")
+    .bind(itemId, partyId)
+    .first<{ added_by: string; getting_by: string | null; bought_by: string | null }>();
+  return row ? { addedBy: row.added_by, gettingBy: row.getting_by, boughtBy: row.bought_by } : null;
+}
+
+export async function liveItemCount(db: D1Database, partyId: string): Promise<number> {
+  const row = await db
+    .prepare("SELECT COUNT(*) AS n FROM shopping_item WHERE party_id = ? AND deleted_at IS NULL")
+    .bind(partyId)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+/** True when the dish is a live idea in this party. */
+export async function isLiveDish(db: D1Database, partyId: string, dishId: string): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT 1 AS yes FROM party_dish WHERE id = ? AND party_id = ? AND deleted_at IS NULL")
+    .bind(dishId, partyId)
+    .first();
+  return row !== null;
+}
+
+export interface ItemInput {
+  name: string;
+  amount: string | null;
+  dishId: string | null;
+}
+
+export async function addItem(db: D1Database, partyId: string, input: ItemInput, addedBy: string, now: number): Promise<string> {
+  const id = newId();
+  await db
+    .prepare(
+      `INSERT INTO shopping_item (id, party_id, party_dish_id, name, amount, added_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(id, partyId, input.dishId, input.name, input.amount, addedBy, now, now)
+    .run();
+  return id;
+}
+
+/** Changes only the fields given; a null amount or dish clears it. */
+export async function updateItem(db: D1Database, itemId: string, input: Partial<ItemInput>, now: number): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE shopping_item SET
+         name = COALESCE(?1, name),
+         amount = CASE WHEN ?2 THEN ?3 ELSE amount END,
+         party_dish_id = CASE WHEN ?4 THEN ?5 ELSE party_dish_id END,
+         updated_at = ?6
+       WHERE id = ?7 AND deleted_at IS NULL`,
+    )
+    .bind(
+      input.name ?? null,
+      input.amount !== undefined ? 1 : 0,
+      input.amount ?? null,
+      input.dishId !== undefined ? 1 : 0,
+      input.dishId ?? null,
+      now,
+      itemId,
+    )
+    .run();
+}
+
+export async function deleteItem(db: D1Database, itemId: string, now: number): Promise<void> {
+  await db
+    .prepare("UPDATE shopping_item SET deleted_at = ?1, updated_at = ?1 WHERE id = ?2 AND deleted_at IS NULL")
+    .bind(now, itemId)
+    .run();
+}
+
+/**
+ * "I'll get this". Only while nobody else has it and it is not bought; the
+ * check sits in the write, so of two people at once the first one has it.
+ * False when the write did not happen.
+ */
+export async function setGetting(db: D1Database, itemId: string, personId: string, now: number): Promise<boolean> {
+  const result = await db
+    .prepare(
+      `UPDATE shopping_item SET getting_by = ?1, updated_at = ?2
+       WHERE id = ?3 AND deleted_at IS NULL AND bought_at IS NULL AND (getting_by IS NULL OR getting_by = ?1)`,
+    )
+    .bind(personId, now, itemId)
+    .run();
+  return result.meta.changes > 0;
+}
+
+/** Clears "I'll get this". With `onlyPerson`, only when that person has it. */
+export async function clearGetting(db: D1Database, itemId: string, onlyPerson: string | null, now: number): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE shopping_item SET getting_by = NULL, updated_at = ?2
+       WHERE id = ?3 AND deleted_at IS NULL AND (?1 IS NULL OR getting_by = ?1)`,
+    )
+    .bind(onlyPerson, now, itemId)
+    .run();
+}
+
+/** Marks an item bought. Already bought stays bought, by the first person. */
+export async function markBought(db: D1Database, itemId: string, personId: string, now: number): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE shopping_item SET bought_by = ?1, bought_at = ?2, updated_at = ?2
+       WHERE id = ?3 AND deleted_at IS NULL AND bought_at IS NULL`,
+    )
+    .bind(personId, now, itemId)
+    .run();
+}
+
+/** Marks an item not bought. Who was getting it stays. */
+export async function markNotBought(db: D1Database, itemId: string, now: number): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE shopping_item SET bought_by = NULL, bought_at = NULL, updated_at = ?1
+       WHERE id = ?2 AND deleted_at IS NULL AND bought_at IS NOT NULL`,
+    )
+    .bind(now, itemId)
+    .run();
+}

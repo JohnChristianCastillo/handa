@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import type { Idea, ParticipantPartyResponse } from "../../shared/api";
 import { canAddIdea, canChangeIdea, canClaim, canUnclaim, partyPhase, type Course, type Viewer } from "../../shared/rules";
 import { t } from "../i18n";
@@ -7,6 +7,7 @@ import { api, ApiRequestError, apiPath } from "../lib/api";
 import { formatWhen } from "../lib/dates";
 import { changedMessage, errorMessage } from "../lib/errors";
 import { ideasByCourse, stillOpenSentence } from "../lib/party";
+import { toBuyCount, withMarks, type PendingMarks } from "../lib/shopping";
 import { useApiData, useNow } from "../lib/useApiData";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
@@ -14,9 +15,12 @@ import { LoadError } from "../components/LoadError";
 import { useToast } from "../components/Toast";
 import { IdeaForm, type IdeaValues } from "./IdeaForm";
 import { Loading, Message, Shell, SignedOut } from "./Shell";
+import { ShoppingList } from "./ShoppingList";
 
-/** `/p/:partyId`: the laid table. */
-export function PartyPage() {
+export type PartyTab = "dishes" | "shopping";
+
+/** `/p/:partyId`: the laid table; `/p/:partyId/shopping`: the shared shopping list. */
+export function PartyPage({ tab }: { tab: PartyTab }) {
   const { partyId = "" } = useParams();
   const { state, reload, setData } = useApiData<ParticipantPartyResponse>(apiPath`/api/parties/${partyId}`);
 
@@ -51,7 +55,7 @@ export function PartyPage() {
       </Shell>
     );
   }
-  return <PartyBoard view={state.data} reload={reload} setView={setData} />;
+  return <PartyBoard tab={tab} view={state.data} reload={reload} setView={setData} />;
 }
 
 type Pending =
@@ -62,12 +66,13 @@ type Pending =
   | { kind: "delete"; idea: Idea };
 
 interface BoardProps {
+  tab: PartyTab;
   view: ParticipantPartyResponse;
   reload: () => Promise<void>;
   setView: (view: ParticipantPartyResponse) => void;
 }
 
-function PartyBoard({ view, reload, setView }: BoardProps) {
+function PartyBoard({ tab, view, reload, setView }: BoardProps) {
   const { party, ideas, me } = view;
   const now = useNow(view.now);
   const toast = useToast();
@@ -75,8 +80,10 @@ function PartyBoard({ view, reload, setView }: BoardProps) {
   // The last dialog stays rendered while it closes, so its title does not jump.
   const [shown, setShown] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
+  // Shopping marks shown before the server answers; kept here so the tab number follows them too.
+  const [marks, setMarks] = useState<PendingMarks>({});
 
-  const viewer: Viewer = { kind: "guest", personId: me.id };
+  const viewer: Viewer = { kind: "guest", personId: me.id, isHost: view.meIsHost };
   const phase = partyPhase(party, now);
   const base = apiPath`/api/parties/${party.id}`;
   const ideaPath = (ideaId: string, claim = false) => `${base}/ideas/${encodeURIComponent(ideaId)}${claim ? "/claim" : ""}`;
@@ -141,10 +148,16 @@ function PartyBoard({ view, reload, setView }: BoardProps) {
           {phase === "locked" ? t("party.locked") : null}
           {phase === "over" ? t("party.over") : null}
         </p>
-        {phase !== "over" ? <p className="hd-gaps">{stillOpenSentence(ideas)}</p> : null}
+        {tab === "dishes" && phase !== "over" ? <p className="hd-gaps">{stillOpenSentence(ideas)}</p> : null}
       </div>
 
-      {ideasByCourse(ideas).map(([course, list]) => (
+      <PartyTabs partyId={party.id} tab={tab} toBuy={toBuyCount(withMarks(view.shopping, marks, me, now))} />
+
+      {tab === "shopping" ? (
+        <ShoppingList view={view} now={now} viewer={viewer} marks={marks} setMarks={setMarks} setView={setView} reload={reload} />
+      ) : null}
+
+      {tab === "dishes" && ideasByCourse(ideas).map(([course, list]) => (
         <section className="hd-course" key={course} aria-labelledby={`course-${course}`}>
           <div className="hd-course-head on-ground">
             <h2 className="hd-heading" id={`course-${course}`}>
@@ -282,5 +295,20 @@ function PartyBoard({ view, reload, setView }: BoardProps) {
         <p>{t("confirm.delete")}</p>
       </ConfirmDialog>
     </Shell>
+  );
+}
+
+/** "Dishes" and "Shopping (3)": plain links, each with its own address. */
+function PartyTabs({ partyId, tab, toBuy }: { partyId: string; tab: PartyTab; toBuy: number }) {
+  const base = `/p/${encodeURIComponent(partyId)}`;
+  return (
+    <nav className="hd-tabs on-ground" aria-label={t("tabs.label")}>
+      <Link to={base} className="hd-tab" aria-current={tab === "dishes" ? "page" : undefined}>
+        {t("tabs.dishes")}
+      </Link>
+      <Link to={`${base}/shopping`} className="hd-tab" aria-current={tab === "shopping" ? "page" : undefined}>
+        {toBuy > 0 ? t("tabs.shoppingCount", { count: toBuy }) : t("tabs.shopping")}
+      </Link>
+    </nav>
   );
 }

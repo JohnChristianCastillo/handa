@@ -5,12 +5,12 @@ import { PeoplePage } from "./admin/PeoplePage";
 import { ToastProvider } from "./components/Toast";
 import { HomePage } from "./pages/HomePage";
 import { LinkInvalidPage, NotFoundPage, TooManyTriesPage } from "./pages/MessagePages";
-import { PartyPage } from "./pages/PartyPage";
+import { PartyPage, type PartyTab } from "./pages/PartyPage";
 
-/** A fresh page per party, so switching parties never shows the old one. */
-function PartyRoute() {
+/** A fresh page per party, so switching parties never shows the old one. Switching tabs keeps it. */
+function PartyRoute({ tab }: { tab: PartyTab }) {
   const { partyId = "" } = useParams();
-  return <PartyPage key={partyId} />;
+  return <PartyPage key={partyId} tab={tab} />;
 }
 
 function AdminPartyRoute() {
@@ -24,7 +24,8 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<HomePage />} />
-          <Route path="/p/:partyId" element={<PartyRoute />} />
+          <Route path="/p/:partyId" element={<PartyRoute tab="dishes" />} />
+          <Route path="/p/:partyId/shopping" element={<PartyRoute tab="shopping" />} />
           <Route path="/link-invalid" element={<LinkInvalidPage />} />
           <Route path="/too-many-tries" element={<TooManyTriesPage />} />
           <Route path="/admin" element={<PartiesPage />} />

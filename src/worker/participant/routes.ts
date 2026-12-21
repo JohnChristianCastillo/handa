@@ -1,19 +1,26 @@
 import { Hono, type Context } from "hono";
-import type { MeResponse, Party, ParticipantPartyResponse } from "../../shared/api";
+import type { MeResponse, Party, ParticipantPartyResponse, ShoppingResponse } from "../../shared/api";
 import {
   canAddIdea,
   canChangeIdea,
+  canChangeItem,
   canClaim,
+  canDropGetting,
+  canGetItem,
   canUnclaim,
+  canUseShopping,
   canViewParty,
   isUpcoming,
   LIMITS,
+  type ShoppingFacts,
   type Viewer,
 } from "../../shared/rules";
 import { apiError, readJson } from "../lib/http";
 import { rateLimit } from "../lib/rateLimit";
-import { emptyBody, ideaBody, ideaPatchBody, refusalResponse } from "../schemas";
+import { emptyBody, ideaBody, ideaPatchBody, refusalResponse, shoppingBody, shoppingPatchBody } from "../schemas";
 import * as parties from "../store/parties";
+import * as people from "../store/people";
+import * as shopping from "../store/shopping";
 import { participantAuth, type ParticipantVariables } from "./auth";
 
 type ParticipantEnv = { Bindings: Env; Variables: ParticipantVariables };
@@ -22,6 +29,11 @@ type ParticipantContext = Context<ParticipantEnv>;
 interface Loaded {
   party: Party;
   viewer: Viewer;
+}
+
+/** True when the logged-in person is the host (John). */
+async function meIsHost(c: ParticipantContext): Promise<boolean> {
+  return (await people.getHost(c.env.PEOPLE))?.id === c.get("me").id;
 }
 
 /** The party from the URL, and who the logged-in person is in it. Not invited means 404. */
@@ -36,9 +48,28 @@ async function loadParty(c: ParticipantContext): Promise<Loaded | Response> {
 }
 
 async function partyResponse(c: ParticipantContext, partyId: string, status: 200 | 201 = 200): Promise<Response> {
-  const view = await parties.partyView(c.env, partyId, Date.now());
+  const [view, isHost] = await Promise.all([parties.partyView(c.env, partyId, Date.now()), meIsHost(c)]);
   if (!view) return apiError(c, 404, "not_found");
-  return c.json<ParticipantPartyResponse>({ ...view, me: c.get("me") }, status);
+  return c.json<ParticipantPartyResponse>({ ...view, me: c.get("me"), meIsHost: isHost }, status);
+}
+
+interface LoadedItem extends Loaded {
+  itemId: string;
+  item: ShoppingFacts;
+}
+
+/** The party and shopping item from the URL; the viewer knows whether they are the host. */
+async function loadItem(c: ParticipantContext): Promise<LoadedItem | Response> {
+  const loaded = await loadParty(c);
+  if (loaded instanceof Response) return loaded;
+  const itemId = c.req.param("itemId") ?? "";
+  const item = await shopping.itemFacts(c.env.DB, loaded.party.id, itemId);
+  if (!item) return apiError(c, 404, "not_found");
+  return { ...loaded, viewer: await withHost(c, loaded.viewer), itemId, item };
+}
+
+async function withHost(c: ParticipantContext, viewer: Viewer): Promise<Viewer> {
+  return viewer.kind === "guest" ? { ...viewer, isHost: await meIsHost(c) } : viewer;
 }
 
 /** Participant API, mounted at /api. Every route needs a login. */
@@ -142,6 +173,116 @@ export function participantRoutes() {
     const refusal = canUnclaim(loaded.viewer, loaded.party, now);
     if (refusal) return refusalResponse(c, refusal);
     await parties.unclaim(c.env.DB, ideaId, c.get("me").id, now);
+    return partyResponse(c, loaded.party.id);
+  });
+
+  // ---------- shopping list ----------
+
+  api.get("/parties/:partyId/shopping", async (c) => {
+    const loaded = await loadParty(c);
+    if (loaded instanceof Response) return loaded;
+    const view = await parties.partyView(c.env, loaded.party.id, Date.now());
+    if (!view) return apiError(c, 404, "not_found");
+    return c.json<ShoppingResponse>({ items: view.shopping, now: view.now });
+  });
+
+  api.post("/parties/:partyId/shopping", async (c) => {
+    const loaded = await loadParty(c);
+    if (loaded instanceof Response) return loaded;
+    const body = await readJson(c, shoppingBody);
+    if (!body.ok) return body.response;
+    const now = Date.now();
+    const refusal = canUseShopping(loaded.viewer, loaded.party, now);
+    if (refusal) return refusalResponse(c, refusal);
+    const { name, amount = null, dishId = null } = body.data;
+    if (dishId && !(await shopping.isLiveDish(c.env.DB, loaded.party.id, dishId))) return apiError(c, 409, "not_found");
+    if ((await shopping.liveItemCount(c.env.DB, loaded.party.id)) >= LIMITS.itemsPerParty) {
+      return apiError(c, 409, "too_many_items");
+    }
+    await shopping.addItem(c.env.DB, loaded.party.id, { name, amount, dishId }, c.get("me").id, now);
+    return partyResponse(c, loaded.party.id, 201);
+  });
+
+  api.patch("/parties/:partyId/shopping/:itemId", async (c) => {
+    const loaded = await loadItem(c);
+    if (loaded instanceof Response) return loaded;
+    const body = await readJson(c, shoppingPatchBody);
+    if (!body.ok) return body.response;
+    const now = Date.now();
+    const refusal = canChangeItem(loaded.viewer, loaded.party, loaded.item, now);
+    if (refusal) return refusalResponse(c, refusal);
+    const dishId = body.data.dishId;
+    if (dishId && !(await shopping.isLiveDish(c.env.DB, loaded.party.id, dishId))) return apiError(c, 409, "not_found");
+    await shopping.updateItem(c.env.DB, loaded.itemId, body.data, now);
+    return partyResponse(c, loaded.party.id);
+  });
+
+  api.delete("/parties/:partyId/shopping/:itemId", async (c) => {
+    const loaded = await loadItem(c);
+    if (loaded instanceof Response) return loaded;
+    const now = Date.now();
+    const refusal = canChangeItem(loaded.viewer, loaded.party, loaded.item, now);
+    if (refusal) return refusalResponse(c, refusal);
+    await shopping.deleteItem(c.env.DB, loaded.itemId, now);
+    return partyResponse(c, loaded.party.id);
+  });
+
+  // "I'll get this". The first person has it; the second hears who.
+  api.put("/parties/:partyId/shopping/:itemId/getting", async (c) => {
+    const loaded = await loadItem(c);
+    if (loaded instanceof Response) return loaded;
+    const body = await readJson(c, emptyBody);
+    if (!body.ok) return body.response;
+    const now = Date.now();
+    const me = c.get("me").id;
+    let item: ShoppingFacts | null = loaded.item;
+    let refusal = canGetItem(loaded.viewer, loaded.party, item, now);
+    if (!refusal && !(await shopping.setGetting(c.env.DB, loaded.itemId, me, now))) {
+      // Someone else was quicker: say what happened.
+      item = await shopping.itemFacts(c.env.DB, loaded.party.id, loaded.itemId);
+      if (!item) return apiError(c, 404, "not_found");
+      refusal = canGetItem(loaded.viewer, loaded.party, item, now) ?? "getting";
+    }
+    if (refusal === "getting" && item.gettingBy) {
+      const names = await people.namesById(c.env.PEOPLE, [item.gettingBy]);
+      return refusalResponse(c, refusal, [people.personRef(names, item.gettingBy).name]);
+    }
+    if (refusal) return refusalResponse(c, refusal);
+    return partyResponse(c, loaded.party.id);
+  });
+
+  // Taking it back; the host can clear anyone's.
+  api.delete("/parties/:partyId/shopping/:itemId/getting", async (c) => {
+    const loaded = await loadItem(c);
+    if (loaded instanceof Response) return loaded;
+    const now = Date.now();
+    const refusal = canDropGetting(loaded.viewer, loaded.party, loaded.item, now);
+    if (refusal) return refusalResponse(c, refusal);
+    const isHost = loaded.viewer.kind === "guest" && loaded.viewer.isHost === true;
+    await shopping.clearGetting(c.env.DB, loaded.itemId, isHost ? null : c.get("me").id, now);
+    return partyResponse(c, loaded.party.id);
+  });
+
+  // Marking sets a state: bought twice stays bought by the first person.
+  api.put("/parties/:partyId/shopping/:itemId/bought", async (c) => {
+    const loaded = await loadItem(c);
+    if (loaded instanceof Response) return loaded;
+    const body = await readJson(c, emptyBody);
+    if (!body.ok) return body.response;
+    const now = Date.now();
+    const refusal = canUseShopping(loaded.viewer, loaded.party, now);
+    if (refusal) return refusalResponse(c, refusal);
+    await shopping.markBought(c.env.DB, loaded.itemId, c.get("me").id, now);
+    return partyResponse(c, loaded.party.id);
+  });
+
+  api.delete("/parties/:partyId/shopping/:itemId/bought", async (c) => {
+    const loaded = await loadItem(c);
+    if (loaded instanceof Response) return loaded;
+    const now = Date.now();
+    const refusal = canUseShopping(loaded.viewer, loaded.party, now);
+    if (refusal) return refusalResponse(c, refusal);
+    await shopping.markNotBought(c.env.DB, loaded.itemId, now);
     return partyResponse(c, loaded.party.id);
   });
 

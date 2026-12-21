@@ -52,9 +52,33 @@ const mixedIdeas = [
   idea("Calamansi juice", "drinks", marco, [anna]),
 ];
 
+let itemSeq = 0;
+function item(name, amount, addedBy, { dish = null, gettingBy = null, boughtBy = null } = {}) {
+  itemSeq++;
+  const createdAt = now - (50 - itemSeq) * HOUR;
+  return { id: `item-${itemSeq}`, name, amount, dish, addedBy, gettingBy, boughtBy, boughtAt: boughtBy ? createdAt + HOUR : null, createdAt };
+}
+
+const adobo = { id: mixedIdeas[0].id, name: "Chicken adobo" };
+const flan = { id: mixedIdeas[4].id, name: "Leche flan" };
+const mixedShopping = [
+  item("Soy sauce", "1 bottle", marco, { dish: adobo, gettingBy: anna }),
+  item("Condensed milk", "2 cans", rosa, { dish: flan, gettingBy: rosa }),
+  item("Ice", "3 bags", anna),
+  item("Calamansi", "1 kg", marco, { gettingBy: lola }),
+  item("Paper plates", null, lola),
+  item("Bay leaves", null, anna, { dish: adobo, boughtBy: marco }),
+  item("Eggs", "12", rosa, { dish: flan, boughtBy: anna, gettingBy: anna }),
+];
+const allBought = [
+  item("Rice noodles", "2 packs", rosa, { boughtBy: rosa }),
+  item("Spring roll wrappers", "1 pack", lola, { boughtBy: anna }),
+  item("Ube jam", "1 jar", anna, { boughtBy: marco }),
+];
+
 const parties = {
-  mixed: { party: party("mixed", "Christmas dinner", 5 * 24 * HOUR, "christmas"), guests, ideas: mixedIdeas },
-  empty: { party: party("empty", "New Year’s brunch", 12 * 24 * HOUR), guests, ideas: [] },
+  mixed: { party: party("mixed", "Christmas dinner", 5 * 24 * HOUR, "christmas"), guests, ideas: mixedIdeas, shopping: mixedShopping },
+  empty: { party: party("empty", "New Year’s brunch", 12 * 24 * HOUR), guests, ideas: [], shopping: [] },
   locked: {
     party: party("locked", "Sunday lunch", 10 * HOUR),
     guests,
@@ -67,8 +91,13 @@ const parties = {
       idea("Halo-halo", "dessert", marco, [anna]),
       idea("Fruit salad", "dessert", anna, []),
     ],
+    shopping: allBought,
   },
 };
+// The same lists in the other theme, for the shopping screenshots.
+parties["mixed-everyday"] = { ...parties.mixed, party: { ...parties.mixed.party, id: "mixed-everyday", theme: "everyday" } };
+parties["empty-christmas"] = { ...parties.empty, party: { ...parties.empty.party, id: "empty-christmas", theme: "christmas" } };
+parties["locked-christmas"] = { ...parties.locked, party: { ...parties.locked.party, id: "locked-christmas", theme: "christmas" } };
 
 const me = {
   me: anna,
@@ -91,7 +120,7 @@ const adminPeople = {
 };
 
 const adminParties = {
-  parties: Object.values(parties).map((view) => ({ ...view.party, guestCount: view.guests.length, ideaCount: view.ideas.length })),
+  parties: [parties.mixed, parties.empty, parties.locked].map((view) => ({ ...view.party, guestCount: view.guests.length, ideaCount: view.ideas.length })),
 };
 
 /** The API answer for a path, as [status, body]. */
@@ -100,7 +129,7 @@ function answer(pathname, { signedOut }) {
   const participant = /^\/api\/parties\/([\w-]+)$/.exec(pathname);
   if (participant) {
     const view = parties[participant[1]];
-    return view ? [200, { ...view, me: anna, now }] : [404, { error: "not_found" }];
+    return view ? [200, { ...view, me: anna, meIsHost: false, now }] : [404, { error: "not_found" }];
   }
   if (pathname === "/api/admin/people") return [200, adminPeople];
   if (pathname === "/api/admin/parties") return [200, adminParties];
@@ -117,6 +146,13 @@ const SHOTS = [
   { name: "party-empty", path: "/p/empty" },
   { name: "party-locked", path: "/p/locked" },
   { name: "party-add-dialog", path: "/p/mixed", click: "Add an idea", fullPage: false },
+  { name: "shopping-mixed-christmas", path: "/p/mixed/shopping" },
+  { name: "shopping-mixed-everyday", path: "/p/mixed-everyday/shopping" },
+  { name: "shopping-mixed-christmas-fold", path: "/p/mixed/shopping", fullPage: false },
+  { name: "shopping-empty-everyday", path: "/p/empty/shopping" },
+  { name: "shopping-empty-christmas", path: "/p/empty-christmas/shopping" },
+  { name: "shopping-bought-everyday", path: "/p/locked/shopping" },
+  { name: "shopping-bought-christmas", path: "/p/locked-christmas/shopping" },
   { name: "admin-parties", path: "/admin" },
   { name: "admin-people", path: "/admin/people" },
   { name: "admin-people-rename", path: "/admin/people", click: "Rename", fullPage: false },

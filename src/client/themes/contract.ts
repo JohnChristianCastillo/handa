@@ -61,6 +61,8 @@ export const SHARED_VARIABLES = [
   "--hd-focus-width",
   "--hd-underline-offset",
   "--hd-touch",
+  "--hd-check-size", // shopping checkbox, inside a --hd-touch target
+  "--hd-tab-underline", // underline of the current party tab
   "--hd-page-max",
   "--hd-page-pad",
   "--hd-dialog-max",

@@ -65,6 +65,14 @@ export async function namesById(db: D1Database, ids: Iterable<string>): Promise<
   return names;
 }
 
+/** Stand-in name for a person id that is missing from PEOPLE. */
+const UNKNOWN_NAME = "?";
+
+/** A person with their name from a namesById map. */
+export function personRef(names: Map<string, string>, id: string): PersonRef {
+  return { id, name: names.get(id) ?? UNKNOWN_NAME };
+}
+
 /** Ids of live people among these ids. */
 export async function liveIds(db: D1Database, ids: readonly string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();

@@ -24,6 +24,9 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
     setupFiles: ["./test/apply-migrations.ts"],
+    // One file at a time: storage is shared, and some tests rely on the single
+    // "This is me" person staying as they set it.
+    fileParallelism: false,
     // Theme tests read the client CSS through `?raw`; Vitest stubs CSS otherwise.
     css: { include: [/\/src\/client\/.+\.css/] },
   },

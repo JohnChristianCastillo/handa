@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import type { AdminPartyResponse, AdminPeopleResponse, AdminPerson, Idea, PersonRef } from "../../shared/api";
+import type { AdminPartyResponse, AdminPeopleResponse, AdminPerson, Idea, PersonRef, ShoppingItem } from "../../shared/api";
 import { LIMITS, type Course } from "../../shared/rules";
 import { t } from "../i18n";
 import { api, apiPath } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { ideasByCourse } from "../lib/party";
+import { itemLine, splitItems } from "../lib/shopping";
 import { useApiData } from "../lib/useApiData";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "../components/Field";
@@ -13,6 +14,7 @@ import { LoadError } from "../components/LoadError";
 import { useToast } from "../components/Toast";
 import { COURSE_OPTIONS } from "../pages/IdeaForm";
 import { Loading } from "../pages/Shell";
+import { ItemForm, type ItemValues } from "../pages/ShoppingList";
 import { AdminShell } from "./AdminShell";
 import { PartyForm, type PartyValues } from "./PartyForm";
 
@@ -47,11 +49,13 @@ interface PartyAdminProps {
 }
 
 function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
-  const { party, guests, ideas } = view;
+  const { party, guests, ideas, shopping } = view;
   const toast = useToast();
   const base = apiPath`/api/admin/parties/${party.id}`;
   const [deleting, setDeleting] = useState<Idea | null>(null);
   const [lastDeleting, setLastDeleting] = useState<Idea | null>(null);
+  const [deletingItem, setDeletingItem] = useState<ShoppingItem | null>(null);
+  const [lastDeletingItem, setLastDeletingItem] = useState<ShoppingItem | null>(null);
   const [busy, setBusy] = useState(false);
 
   /** Runs a write and shows the new state; on failure says why and loads the current state. */
@@ -77,6 +81,8 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
   const savePartyDetails = (values: PartyValues) => write(base, "PATCH", values, t("partyForm.saved"));
   const ideaPath = (ideaId: string) => `${base}/ideas/${encodeURIComponent(ideaId)}`;
   const cookPath = (ideaId: string, personId: string) => `${ideaPath(ideaId)}/cooks/${encodeURIComponent(personId)}`;
+  const itemPath = (itemId: string, part = "") => `${base}/shopping/${encodeURIComponent(itemId)}${part}`;
+  const { toBuy, bought } = splitItems(shopping);
 
   return (
     <>
@@ -134,6 +140,73 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
           <AdminIdeaForm guests={guests} busy={busy} onAdd={(body) => write(`${base}/ideas`, "POST", body, t("idea.added", { name: body.name }))} />
         )}
       </section>
+
+      <section className="hd-admin-section">
+        <h2 className="hd-heading on-ground">{t("adminParty.shoppingTitle")}</h2>
+        {shopping.length === 0 ? <p className="on-ground">{t("adminParty.noItems")}</p> : null}
+        <ul className="hd-admin-list">
+          {[...toBuy, ...bought].map((item) => (
+            <li key={item.id} className="hd-panel hd-admin-idea">
+              <h3 className="hd-dish-name">
+                {item.name}
+                {item.amount ? `, ${item.amount}` : ""}
+              </h3>
+              <p className="hd-dish-note">{itemLine(item, "")}</p>
+              {!item.boughtBy && item.gettingBy ? <p>{t("adminParty.gettingBy", { name: item.gettingBy.name })}</p> : null}
+              <div className="hd-dish-actions">
+                <button
+                  type="button"
+                  className="hd-btn hd-btn--text"
+                  disabled={busy}
+                  onClick={() => act(itemPath(item.id, "/bought"), item.boughtBy ? "DELETE" : "PUT")}
+                >
+                  {item.boughtBy ? t("adminParty.markNotBought") : t("adminParty.markBought")}
+                </button>
+                {!item.boughtBy && item.gettingBy ? (
+                  <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => act(itemPath(item.id, "/getting"), "DELETE")}>
+                    {t("adminParty.clearGetting", { name: item.gettingBy.name })}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="hd-btn hd-btn--text hd-danger-text"
+                  disabled={busy}
+                  onClick={() => {
+                    setDeletingItem(item);
+                    setLastDeletingItem(item);
+                  }}
+                >
+                  {t("adminParty.deleteItem")}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <h3 className="hd-subheading on-ground">{t("adminParty.addItemTitle")}</h3>
+        <p className="on-ground">{t("adminParty.addsAsYou")}</p>
+        <ItemForm
+          ideas={ideas}
+          initial={{ name: "", amount: "", dishId: "" }}
+          layout="row"
+          submitLabel={t("shopping.add")}
+          onSubmit={(values: ItemValues) => write(`${base}/shopping`, "POST", values, t("shopping.added", { name: values.name }))}
+        />
+      </section>
+
+      <ConfirmDialog
+        open={deletingItem !== null}
+        title={t("shopping.deleteTitle", { name: lastDeletingItem?.name ?? "" })}
+        confirmLabel={t("shopping.delete")}
+        danger
+        busy={busy}
+        onClose={() => setDeletingItem(null)}
+        onConfirm={() => {
+          if (!deletingItem) return;
+          void act(itemPath(deletingItem.id), "DELETE").then(() => setDeletingItem(null));
+        }}
+      >
+        <p>{t("shopping.deleteBody")}</p>
+      </ConfirmDialog>
 
       <ConfirmDialog
         open={deleting !== null}

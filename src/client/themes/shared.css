@@ -37,6 +37,8 @@
   --hd-focus-width: 3px;
   --hd-underline-offset: 3px;
   --hd-touch: 44px;
+  --hd-check-size: 28px;
+  --hd-tab-underline: 4px;
   --hd-page-max: 860px;
   --hd-page-pad: 24px;
   --hd-dialog-max: 520px;

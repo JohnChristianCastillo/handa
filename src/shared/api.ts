@@ -4,7 +4,7 @@ import type { Course, Theme } from "./rules";
 
 export interface ApiError {
   error: string;
-  /** With name_taken: the names that already exist. */
+  /** With name_taken: the names that already exist. With getting: who is getting the item. */
   names?: string[];
 }
 
@@ -42,11 +42,29 @@ export interface Idea {
   createdAt: number;
 }
 
+/** One thing to buy on a party's shared shopping list. */
+export interface ShoppingItem {
+  id: string;
+  name: string;
+  /** Free text such as "500 g", or null. */
+  amount: string | null;
+  /** The dish it is for, while that dish exists. */
+  dish: { id: string; name: string } | null;
+  addedBy: PersonRef;
+  /** Who said "I'll get this". Kept when the item is bought, so unmarking brings it back. */
+  gettingBy: PersonRef | null;
+  boughtBy: PersonRef | null;
+  boughtAt: number | null;
+  createdAt: number;
+}
+
 /** A whole party as its guests see it. `now` is the server time the rules were checked against. */
 export interface PartyView {
   party: Party;
   guests: PersonRef[];
   ideas: Idea[];
+  /** The shopping list, oldest first. */
+  shopping: ShoppingItem[];
   now: number;
 }
 
@@ -66,6 +84,13 @@ export interface MeResponse {
 
 export interface ParticipantPartyResponse extends PartyView {
   me: PersonRef;
+  /** True when I am the host (John), who may change anyone's shopping items. */
+  meIsHost: boolean;
+}
+
+export interface ShoppingResponse {
+  items: ShoppingItem[];
+  now: number;
 }
 
 // ---------- admin API ----------

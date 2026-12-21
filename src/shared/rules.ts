@@ -16,6 +16,10 @@ export const LIMITS = {
   ideasPerParty: 100,
   /** People added in one request. */
   peoplePerRequest: 50,
+  /** Amount of a shopping item, free text such as "500 g". */
+  amount: 40,
+  /** Shopping items in one party that are not deleted. */
+  itemsPerParty: 200,
 } as const;
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -54,8 +58,11 @@ export function defaultLockAt(startsAt: number): number {
   return startsAt - DEFAULT_LOCK_BEFORE_MS;
 }
 
-/** Who is asking. The admin acts through the admin API only. */
-export type Viewer = { kind: "admin" } | { kind: "guest"; personId: string } | { kind: "outsider" };
+/**
+ * Who is asking. The admin acts through the admin API only. `isHost`: the guest
+ * is the person marked "this is me" (John).
+ */
+export type Viewer = { kind: "admin" } | { kind: "guest"; personId: string; isHost?: boolean } | { kind: "outsider" };
 
 export interface IdeaFacts {
   suggestedBy: string;
@@ -66,8 +73,11 @@ export interface IdeaFacts {
 /**
  * Why something is not allowed, or null when it is.
  * not_guest: the party does not exist for this viewer.
+ * ended: the party is no longer upcoming, so the shopping list is read-only.
+ * getting: someone else is already getting this item.
+ * bought: the item was already bought.
  */
-export type Refusal = "not_guest" | "locked" | "started" | "not_author" | "taken";
+export type Refusal = "not_guest" | "locked" | "started" | "not_author" | "taken" | "ended" | "getting" | "bought";
 
 function guestPhaseRefusal(viewer: Viewer, phase: Phase, allowed: readonly Phase[]): Refusal | null {
   if (viewer.kind === "outsider") return "not_guest";
@@ -104,4 +114,45 @@ export function canClaim(viewer: Viewer, party: PartyTimes, now: number): Refusa
 /** Backing out is allowed only before the lock. */
 export function canUnclaim(viewer: Viewer, party: PartyTimes, now: number): Refusal | null {
   return guestPhaseRefusal(viewer, partyPhase(party, now), ["open"]);
+}
+
+// ---------- shopping list ----------
+// The lock does not apply here: the list stays editable while the party is
+// upcoming (until 12 hours after the start).
+
+export interface ShoppingFacts {
+  addedBy: string;
+  gettingBy: string | null;
+  boughtBy: string | null;
+}
+
+/** Adding items and marking any item as bought or not bought. */
+export function canUseShopping(viewer: Viewer, party: PartyTimes, now: number): Refusal | null {
+  if (viewer.kind === "outsider") return "not_guest";
+  if (viewer.kind === "admin") return null;
+  return isUpcoming(party, now) ? null : "ended";
+}
+
+/** Editing or deleting an item: whoever added it, and the host. */
+export function canChangeItem(viewer: Viewer, party: PartyTimes, item: ShoppingFacts, now: number): Refusal | null {
+  const refusal = canUseShopping(viewer, party, now);
+  if (refusal || viewer.kind !== "guest") return refusal;
+  return viewer.isHost || item.addedBy === viewer.personId ? null : "not_author";
+}
+
+/** "I'll get this": one person per item, only while it is not bought. Saying it twice is fine. */
+export function canGetItem(viewer: Viewer, party: PartyTimes, item: ShoppingFacts, now: number): Refusal | null {
+  const refusal = canUseShopping(viewer, party, now);
+  if (refusal) return refusal;
+  if (viewer.kind !== "guest") return "not_guest";
+  if (item.boughtBy) return "bought";
+  if (item.gettingBy && item.gettingBy !== viewer.personId) return "getting";
+  return null;
+}
+
+/** Taking "I'll get this" back: the person getting it, the host and the admin. */
+export function canDropGetting(viewer: Viewer, party: PartyTimes, item: ShoppingFacts, now: number): Refusal | null {
+  const refusal = canUseShopping(viewer, party, now);
+  if (refusal || viewer.kind !== "guest") return refusal;
+  return viewer.isHost || item.gettingBy === null || item.gettingBy === viewer.personId ? null : "not_author";
 }

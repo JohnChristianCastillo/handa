@@ -253,6 +253,134 @@ body {
   font-weight: 500;
 }
 
+/* ---------- party tabs ---------- */
+
+.hd-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--hd-space-5);
+  margin: var(--hd-space-5) 0 0;
+}
+
+.on-ground a.hd-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hd-touch);
+  font-weight: 500;
+  font-size: var(--hd-size-lead);
+}
+
+.on-ground a.hd-tab[aria-current="page"] {
+  font-weight: 800;
+  text-decoration-thickness: var(--hd-tab-underline);
+  text-underline-offset: calc(var(--hd-underline-offset) + var(--hd-tab-underline));
+}
+
+/* ---------- shopping list ---------- */
+
+.hd-shop-form {
+  margin: var(--hd-space-5) 0 0;
+}
+
+.hd-shop-fields {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1.5fr auto;
+  gap: var(--hd-space-3);
+  align-items: start;
+}
+
+/* The button lines up with the inputs, below the labels. */
+.hd-shop-add {
+  align-self: end;
+}
+
+.hd-shop-form .hd-form-error {
+  margin-top: var(--hd-space-2);
+}
+
+.hd-form-stack {
+  display: grid;
+  gap: var(--hd-space-4);
+}
+
+.hd-item {
+  grid-template-columns: var(--hd-touch) 1fr auto auto;
+  gap: var(--hd-space-2) var(--hd-space-4);
+}
+
+.hd-item-check {
+  display: grid;
+  place-items: center;
+  width: var(--hd-touch);
+  height: var(--hd-touch);
+  margin: calc(-1 * var(--hd-space-2)) 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--hd-control-radius);
+  background: none;
+  color: var(--hd-primary-ink);
+  cursor: pointer;
+}
+
+.hd-item-check:disabled {
+  cursor: default;
+}
+
+.hd-item-box {
+  display: grid;
+  place-items: center;
+  width: var(--hd-check-size);
+  height: var(--hd-check-size);
+  border: var(--hd-dash-width) solid var(--hd-input-line);
+  border-radius: var(--hd-card-radius);
+  background: var(--hd-surface);
+}
+
+.hd-item-check[aria-checked="true"] .hd-item-box {
+  background: var(--hd-primary);
+  border-color: var(--hd-primary);
+}
+
+.hd-item-box svg {
+  width: 100%;
+  height: 100%;
+}
+
+.hd-item-text {
+  min-width: 0;
+}
+
+.hd-item-amount {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.hd-item-amount--wide {
+  grid-column: 3 / -1;
+}
+
+.hd-item-who {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hd-item-actions {
+  grid-column: 2 / -1;
+}
+
+.hd-item--bought .hd-dish-name,
+.hd-item--bought .hd-item-amount {
+  color: var(--hd-ink-muted);
+}
+
+/* "Who gets it": a place card a size smaller than on the dishes. */
+.hd-place--small {
+  font-size: var(--hd-size-body);
+  padding: var(--hd-space-1) var(--hd-space-3);
+}
+
 /* ---------- your parties ---------- */
 
 .hd-party-list {
@@ -625,6 +753,20 @@ body {
 @media (max-width: 600px) {
   .hd-dish {
     grid-template-columns: 1fr;
+  }
+
+  .hd-item {
+    grid-template-columns: var(--hd-touch) 1fr auto;
+  }
+
+  .hd-item-who {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+  }
+
+  /* Two rows on phones, so the list stays in view: ingredient and amount, then dish and Add. */
+  .hd-shop-fields {
+    grid-template-columns: 2fr 1fr;
   }
 
   .hd-places {
