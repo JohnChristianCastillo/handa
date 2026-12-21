@@ -1,0 +1,78 @@
+// The theme variable contract. Every theme defines all of these on
+// [data-theme="<id>"], and components style themselves only through them.
+export const THEME_VARIABLES = [
+  "--hd-ground", // page background (may be a gradient)
+  "--hd-ground-color", // solid colour behind --hd-ground, also the browser chrome
+  "--hd-on-ground", // text placed directly on the ground
+  "--hd-on-ground-muted", // secondary text on the ground
+  "--hd-on-ground-shadow", // shadow for text on the ground ("none" when not needed)
+  "--hd-link-on-ground", // links on the ground
+  "--hd-surface", // trays, dialogs, inputs, buttons on the ground
+  "--hd-ink", // text on surfaces
+  "--hd-ink-muted", // secondary text on surfaces
+  "--hd-rim", // tray rim
+  "--hd-line", // rule between dishes in a tray
+  "--hd-input-line", // border of inputs, checkboxes and quiet buttons
+  "--hd-primary", // main buttons
+  "--hd-primary-hover", // --hd-primary when hovered or pressed
+  "--hd-primary-ink", // text on --hd-primary and --hd-danger
+  "--hd-card", // place card: someone else makes it
+  "--hd-card-fold", // its back half, seen over the fold
+  "--hd-card-ink", // text on --hd-card
+  "--hd-mine", // place card: you make it
+  "--hd-mine-fold",
+  "--hd-mine-ink",
+  "--hd-open-line", // dashed outline of "Nobody yet"
+  "--hd-danger", // errors and destructive actions (text on surfaces and button fill)
+  "--hd-focus", // focus outline
+  "--hd-focus-halo", // ring between element and focus outline
+  "--hd-bottom-space", // empty space below the content (room for bottom decoration)
+] as const;
+
+export type ThemeVariable = (typeof THEME_VARIABLES)[number];
+
+// Shared tokens: the same for every theme, defined on :root in themes/shared.css.
+// Values that differ on phones are redefined there below 600px.
+export const SHARED_VARIABLES = [
+  "--hd-font",
+  "--hd-size-title",
+  "--hd-size-course",
+  "--hd-size-dish",
+  "--hd-size-lead", // date line and "Still open" sentence
+  "--hd-size-wordmark",
+  "--hd-size-place", // name on a place card
+  "--hd-size-body",
+  "--hd-size-button",
+  "--hd-size-small",
+  "--hd-line-title",
+  "--hd-line-heading",
+  "--hd-line-body",
+  "--hd-tracking-title",
+  "--hd-tray-radius",
+  "--hd-tray-rim",
+  "--hd-tray-pad",
+  "--hd-control-radius",
+  "--hd-card-radius",
+  "--hd-card-fold-width",
+  "--hd-card-min",
+  "--hd-line-width",
+  "--hd-dash-width",
+  "--hd-focus-width",
+  "--hd-underline-offset",
+  "--hd-touch",
+  "--hd-page-max",
+  "--hd-page-pad",
+  "--hd-dialog-max",
+  "--hd-course-gap",
+  "--hd-dish-pad",
+  "--hd-space-1",
+  "--hd-space-2",
+  "--hd-space-3",
+  "--hd-space-4",
+  "--hd-space-5",
+  "--hd-space-6",
+  "--hd-dialog-shadow",
+  "--hd-scrim",
+] as const;
+
+export type SharedVariable = (typeof SHARED_VARIABLES)[number];

@@ -1,0 +1,29 @@
+/* Everyday: leaf green ground, white trays with a cobalt rim, mango "You" cards. */
+[data-theme="everyday"] {
+  --hd-ground: #cfe0c3;
+  --hd-ground-color: #cfe0c3;
+  --hd-on-ground: #17243f;
+  --hd-on-ground-muted: #3f4c3c;
+  --hd-on-ground-shadow: none;
+  --hd-link-on-ground: #1e3fa0;
+  --hd-surface: #ffffff;
+  --hd-ink: #17243f;
+  --hd-ink-muted: #4f5b70;
+  --hd-rim: #1e3fa0;
+  --hd-line: #d5dce8;
+  --hd-input-line: #7e8aa3;
+  --hd-primary: #1e3fa0;
+  --hd-primary-hover: #152d76;
+  --hd-primary-ink: #ffffff;
+  --hd-card: #e4eaf7;
+  --hd-card-fold: #c5d1ec;
+  --hd-card-ink: #17243f;
+  --hd-mine: #ffc53d;
+  --hd-mine-fold: #e2a51c;
+  --hd-mine-ink: #17243f;
+  --hd-open-line: #7e8aa3;
+  --hd-danger: #b3261e;
+  --hd-focus: #17243f;
+  --hd-focus-halo: #ffffff;
+  --hd-bottom-space: 48px;
+}

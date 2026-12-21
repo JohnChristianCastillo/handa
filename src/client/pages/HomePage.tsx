@@ -1,0 +1,70 @@
+import { Link } from "react-router";
+import type { MeResponse, MyParty } from "../../shared/api";
+import { joinList, t } from "../i18n";
+import { ApiRequestError } from "../lib/api";
+import { formatWhen } from "../lib/dates";
+import { errorMessage } from "../lib/errors";
+import { useApiData } from "../lib/useApiData";
+import { LoadError } from "../components/LoadError";
+import { Loading, Shell, SignedOut } from "./Shell";
+
+/** `/`: your parties, or how to get in when this device has no login. */
+export function HomePage() {
+  const { state } = useApiData<MeResponse>("/api/me");
+
+  if (state.status === "loading") {
+    return (
+      <Shell>
+        <Loading />
+      </Shell>
+    );
+  }
+  if (state.status === "error") {
+    const signedOut = state.error instanceof ApiRequestError && state.error.code === "not_logged_in";
+    return <Shell>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
+  }
+
+  const { me, upcoming, earlier, now } = state.data;
+  return (
+    <Shell me={me} atHome>
+      <h1 className="hd-title on-ground">{t("home.title")}</h1>
+      {upcoming.length === 0 ? <p className="hd-lead on-ground">{t("home.none")}</p> : null}
+      <ul className="hd-party-list">
+        {upcoming.map((party) => (
+          <li key={party.id}>
+            {/* Each party in its own theme's colours. */}
+            <Link to={`/p/${party.id}`} className="hd-party-tray" data-theme={party.theme}>
+              <h2 className="hd-party-name">{party.name}</h2>
+              <p>{formatWhen(party.startsAt, now)}</p>
+              <p className="hd-party-making">{making(party)}</p>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {earlier.length > 0 ? (
+        <section className="hd-earlier on-ground">
+          <h2 className="hd-heading">{t("home.earlier")}</h2>
+          <ul>
+            {earlier.map((party) => (
+              <li key={party.id}>
+                <Link to={`/p/${party.id}`}>{party.name}</Link>
+                <span className="hd-muted">
+                  {formatWhen(party.startsAt, now)}
+                  {party.myDishes.length > 0 ? `. ${t("home.madeEarlier", { dishes: dishNames(party) })}.` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </Shell>
+  );
+}
+
+function dishNames(party: MyParty): string {
+  return joinList(party.myDishes.map((dish) => dish.name));
+}
+
+function making(party: MyParty): string {
+  return party.myDishes.length > 0 ? t("home.making", { dishes: dishNames(party) }) : t("home.notMaking");
+}

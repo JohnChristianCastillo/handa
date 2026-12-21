@@ -8,11 +8,13 @@ import {
   apiJson,
   createParty,
   DAY,
+  freshRateLimitWindow,
   HOUR,
   linkToken,
   loginAs,
   setPhase,
   siteRequest,
+  RATE_LIMIT_TEST_TIMEOUT,
 } from "./helpers";
 
 describe("participant: my parties", () => {
@@ -243,13 +245,21 @@ describe("participant: ideas and claims", () => {
     expect((await siteRequest(p, { method: "POST", cookie: cookies[0], body, headers: { "Content-Type": "text/plain" } })).status).toBe(415);
   });
 
-  it("rate limits writes per client", async () => {
-    const { partyId, cookies } = await partyWith(["Ana"]);
-    const headers = { "CF-Connecting-IP": `203.0.113.${Math.floor(Math.random() * 200) + 1}` };
-    let last: Response | undefined;
-    for (let i = 0; i < 61; i++) {
-      last = await siteRequest(`/api/parties/${partyId}/ideas/none/claim`, { method: "DELETE", cookie: cookies[0], headers });
-    }
-    expect(last!.status).toBe(429);
-  });
+  it(
+    "rate limits writes per client",
+    async () => {
+      const { partyId, cookies } = await partyWith(["Ana"]);
+      // An address no other test uses, so the count starts at zero.
+      const headers = { "CF-Connecting-IP": "203.0.113.61" };
+      await freshRateLimitWindow();
+      const statuses: number[] = [];
+      for (let i = 0; i < 61; i++) {
+        const res = await siteRequest(`/api/parties/${partyId}/ideas/none/claim`, { method: "DELETE", cookie: cookies[0], headers });
+        statuses.push(res.status);
+      }
+      expect(statuses.slice(0, 60).every((status) => status === 404)).toBe(true);
+      expect(statuses[60]).toBe(429);
+    },
+    RATE_LIMIT_TEST_TIMEOUT,
+  );
 });

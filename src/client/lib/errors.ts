@@ -1,0 +1,62 @@
+import { joinList, t } from "../i18n";
+import { ApiRequestError } from "./api";
+
+/** A message the user can act on, for any error thrown by an API call. */
+export function errorMessage(error: unknown): string {
+  if (!(error instanceof ApiRequestError)) return t("error.generic");
+  switch (error.code) {
+    case "network":
+      return t("error.network");
+    case "rate_limited":
+      return t("error.rateLimited");
+    case "not_logged_in":
+      return t("error.notLoggedIn");
+    case "login_expired":
+    case "unauthorized":
+    case "forbidden":
+      return t("error.adminLogin");
+    case "not_found":
+      return t("error.notFound");
+    case "invalid_input":
+    case "invalid_json":
+      return t("error.invalidInput");
+    case "too_many_ideas":
+      return t("error.tooManyIdeas");
+    case "name_taken":
+      return t("people.taken", { names: joinList(error.names) });
+    case "no_host":
+      return t("admin.noHost");
+    case "link_secret_missing":
+      return t("people.linkSecretMissing");
+    case "not_a_guest":
+      return t("adminParty.notAGuest");
+    case "unknown_person":
+      return t("adminParty.unknownPerson");
+    case "lock_after_start":
+      return t("adminParty.lockAfterStart");
+    default:
+      return changedMessage(error) ?? t("error.generic");
+  }
+}
+
+/**
+ * When an action failed because the party changed in the meantime: what changed.
+ * The caller then loads the current state. Null for any other error.
+ */
+export function changedMessage(error: unknown): string | null {
+  if (!(error instanceof ApiRequestError)) return null;
+  switch (error.code) {
+    case "locked":
+      return t("changed.locked");
+    case "started":
+      return t("changed.started");
+    case "taken":
+      return t("changed.taken");
+    case "not_author":
+      return t("changed.notAuthor");
+    case "not_found":
+      return t("changed.gone");
+    default:
+      return null;
+  }
+}

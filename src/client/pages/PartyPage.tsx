@@ -1,0 +1,286 @@
+import { useState } from "react";
+import { useParams } from "react-router";
+import type { Idea, ParticipantPartyResponse } from "../../shared/api";
+import { canAddIdea, canChangeIdea, canClaim, canUnclaim, partyPhase, type Course, type Viewer } from "../../shared/rules";
+import { t } from "../i18n";
+import { api, ApiRequestError, apiPath } from "../lib/api";
+import { formatWhen } from "../lib/dates";
+import { changedMessage, errorMessage } from "../lib/errors";
+import { ideasByCourse, stillOpenSentence } from "../lib/party";
+import { useApiData, useNow } from "../lib/useApiData";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Dialog } from "../components/Dialog";
+import { LoadError } from "../components/LoadError";
+import { useToast } from "../components/Toast";
+import { IdeaForm, type IdeaValues } from "./IdeaForm";
+import { Loading, Message, Shell, SignedOut } from "./Shell";
+
+/** `/p/:partyId`: the laid table. */
+export function PartyPage() {
+  const { partyId = "" } = useParams();
+  const { state, reload, setData } = useApiData<ParticipantPartyResponse>(apiPath`/api/parties/${partyId}`);
+
+  if (state.status === "loading") {
+    return (
+      <Shell>
+        <Loading />
+      </Shell>
+    );
+  }
+  if (state.status === "error") {
+    const code = state.error instanceof ApiRequestError ? state.error.code : "";
+    if (code === "not_logged_in") {
+      return (
+        <Shell>
+          <SignedOut />
+        </Shell>
+      );
+    }
+    if (code === "not_found") {
+      return (
+        <Shell>
+          <Message title={t("party.notFoundTitle")}>
+            <p>{t("party.notFound")}</p>
+          </Message>
+        </Shell>
+      );
+    }
+    return (
+      <Shell>
+        <LoadError message={errorMessage(state.error)} />
+      </Shell>
+    );
+  }
+  return <PartyBoard view={state.data} reload={reload} setView={setData} />;
+}
+
+type Pending =
+  | { kind: "add"; course: Course }
+  | { kind: "edit"; idea: Idea }
+  | { kind: "late"; idea: Idea }
+  | { kind: "backOut"; idea: Idea }
+  | { kind: "delete"; idea: Idea };
+
+interface BoardProps {
+  view: ParticipantPartyResponse;
+  reload: () => Promise<void>;
+  setView: (view: ParticipantPartyResponse) => void;
+}
+
+function PartyBoard({ view, reload, setView }: BoardProps) {
+  const { party, ideas, me } = view;
+  const now = useNow(view.now);
+  const toast = useToast();
+  const [pending, setPending] = useState<Pending | null>(null);
+  // The last dialog stays rendered while it closes, so its title does not jump.
+  const [shown, setShown] = useState<Pending | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const viewer: Viewer = { kind: "guest", personId: me.id };
+  const phase = partyPhase(party, now);
+  const base = apiPath`/api/parties/${party.id}`;
+  const ideaPath = (ideaId: string, claim = false) => `${base}/ideas/${encodeURIComponent(ideaId)}${claim ? "/claim" : ""}`;
+
+  function open(next: Pending) {
+    setPending(next);
+    setShown(next);
+  }
+
+  /** Runs a write. When the party changed meanwhile, says what changed and shows the current state. */
+  async function write(path: string, method: "POST" | "PATCH" | "DELETE", body?: unknown): Promise<string | null> {
+    setBusy(true);
+    try {
+      setView(await api<ParticipantPartyResponse>(path, { method, body }));
+      setPending(null);
+      return null;
+    } catch (error) {
+      const changed = changedMessage(error);
+      if (!changed) return errorMessage(error);
+      setPending(null);
+      toast(changed, "error");
+      await reload();
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function writeAndToast(path: string, method: "POST" | "DELETE") {
+    const error = await write(path, method, method === "POST" ? {} : undefined);
+    if (error) {
+      setPending(null);
+      toast(error, "error");
+    }
+  }
+
+  function take(idea: Idea) {
+    if (phase === "locked") open({ kind: "late", idea });
+    else void writeAndToast(ideaPath(idea.id, true), "POST");
+  }
+
+  async function submitIdea(values: IdeaValues): Promise<string | null> {
+    const note = values.note || null;
+    if (pending?.kind === "edit") {
+      return write(ideaPath(pending.idea.id), "PATCH", { name: values.name, course: values.course, note });
+    }
+    const error = await write(`${base}/ideas`, "POST", { name: values.name, course: values.course, note, claim: values.claim });
+    if (!error) toast(t("idea.added", { name: values.name }));
+    return error;
+  }
+
+  const close = () => setPending(null);
+  const confirmIdea = shown && shown.kind !== "add" ? shown.idea : null;
+
+  return (
+    <Shell theme={party.theme} me={me}>
+      <div className="on-ground">
+        <h1 className="hd-title">{party.name}</h1>
+        <p className="hd-when">{formatWhen(party.startsAt, now)}</p>
+        <p className="hd-lock">
+          {phase === "open" ? t("party.lockOpen", { date: formatWhen(party.lockAt, now) }) : null}
+          {phase === "locked" ? t("party.locked") : null}
+          {phase === "over" ? t("party.over") : null}
+        </p>
+        {phase !== "over" ? <p className="hd-gaps">{stillOpenSentence(ideas)}</p> : null}
+      </div>
+
+      {ideasByCourse(ideas).map(([course, list]) => (
+        <section className="hd-course" key={course} aria-labelledby={`course-${course}`}>
+          <div className="hd-course-head on-ground">
+            <h2 className="hd-heading" id={`course-${course}`}>
+              {t(`course.${course}`)}
+            </h2>
+            {canAddIdea(viewer, party, now) === null ? (
+              <button type="button" className="hd-btn hd-btn--quiet" onClick={() => open({ kind: "add", course })}>
+                {t("party.addIdea")}
+              </button>
+            ) : null}
+          </div>
+          <ul className="hd-tray">
+            {list.length === 0 ? (
+              <li className="hd-empty">
+                {t(`courseEmpty.${course}`)}
+                {canAddIdea(viewer, party, now) === null ? ` ${t("party.emptyAdd")}` : ""}
+              </li>
+            ) : null}
+            {list.map((idea) => {
+              const mine = idea.cooks.some((cook) => cook.id === me.id);
+              const facts = { suggestedBy: idea.suggestedBy.id, cookIds: idea.cooks.map((cook) => cook.id) };
+              const canTake = !mine && canClaim(viewer, party, now) === null;
+              const canChange = canChangeIdea(viewer, party, facts, now) === null;
+              return (
+                <li className="hd-dish" key={idea.id}>
+                  <div>
+                    <h3 className="hd-dish-name">{idea.name}</h3>
+                    <p className="hd-dish-note">
+                      {idea.note ? `${idea.note} ` : ""}
+                      {idea.suggestedBy.id === me.id ? t("party.suggestedByYou") : t("party.suggestedBy", { name: idea.suggestedBy.name })}
+                    </p>
+                  </div>
+                  <ul className="hd-places" aria-label={t("party.cooks")}>
+                    {idea.cooks.map((cook) =>
+                      cook.id === me.id ? (
+                        <li key={cook.id} className="hd-place hd-place--mine">
+                          {t("party.you")}
+                        </li>
+                      ) : (
+                        <li key={cook.id} className="hd-place">
+                          {cook.name}
+                        </li>
+                      ),
+                    )}
+                    {idea.cooks.length === 0 ? <li className="hd-place hd-place--open">{t("party.nobody")}</li> : null}
+                  </ul>
+                  {canTake || (mine && canUnclaim(viewer, party, now) === null) || canChange ? (
+                    <div className="hd-dish-actions">
+                      {canTake && idea.cooks.length === 0 ? (
+                        <button type="button" className="hd-btn hd-btn--primary" disabled={busy} onClick={() => take(idea)}>
+                          {t("party.take")}
+                        </button>
+                      ) : null}
+                      {canTake && idea.cooks.length > 0 ? (
+                        <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => take(idea)}>
+                          {t("party.together")}
+                        </button>
+                      ) : null}
+                      {mine && canUnclaim(viewer, party, now) === null ? (
+                        <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => open({ kind: "backOut", idea })}>
+                          {t("party.backOut")}
+                        </button>
+                      ) : null}
+                      {canChange ? (
+                        <>
+                          <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => open({ kind: "edit", idea })}>
+                            {t("party.edit")}
+                          </button>
+                          <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => open({ kind: "delete", idea })}>
+                            {t("party.delete")}
+                          </button>
+                        </>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+
+      <Dialog
+        open={pending?.kind === "add" || pending?.kind === "edit"}
+        onClose={close}
+        title={shown?.kind === "edit" ? t("idea.editTitle") : t("idea.addTitle")}
+      >
+        {shown?.kind === "add" || shown?.kind === "edit" ? (
+          <IdeaForm
+            initial={
+              shown.kind === "edit"
+                ? { name: shown.idea.name, course: shown.idea.course, note: shown.idea.note ?? "", claim: false }
+                : { name: "", course: shown.course, note: "", claim: false }
+            }
+            withClaim={shown.kind === "add"}
+            locked={phase === "locked"}
+            submitLabel={shown.kind === "edit" ? t("common.save") : t("idea.add")}
+            onSubmit={submitIdea}
+            onCancel={close}
+          />
+        ) : null}
+      </Dialog>
+
+      <ConfirmDialog
+        open={pending?.kind === "late"}
+        title={t("confirm.lateTitle", { name: confirmIdea?.name ?? "" })}
+        confirmLabel={t("confirm.lateYes")}
+        busy={busy}
+        onClose={close}
+        onConfirm={() => confirmIdea && void writeAndToast(ideaPath(confirmIdea.id, true), "POST")}
+      >
+        <p>{t("confirm.late")}</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={pending?.kind === "backOut"}
+        title={t("confirm.backOutTitle", { name: confirmIdea?.name ?? "" })}
+        confirmLabel={t("party.backOut")}
+        busy={busy}
+        onClose={close}
+        onConfirm={() => confirmIdea && void writeAndToast(ideaPath(confirmIdea.id, true), "DELETE")}
+      >
+        <p>{t("confirm.backOut")}</p>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={pending?.kind === "delete"}
+        title={t("confirm.deleteTitle", { name: confirmIdea?.name ?? "" })}
+        confirmLabel={t("party.delete")}
+        danger
+        busy={busy}
+        onClose={close}
+        onConfirm={() => confirmIdea && void writeAndToast(ideaPath(confirmIdea.id), "DELETE")}
+      >
+        <p>{t("confirm.delete")}</p>
+      </ConfirmDialog>
+    </Shell>
+  );
+}

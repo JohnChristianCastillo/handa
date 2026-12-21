@@ -11,6 +11,7 @@ import {
   cookieFrom,
   createParty,
   DAY,
+  freshRateLimitWindow,
   HOUR,
   linkToken,
   loginAs,
@@ -18,6 +19,7 @@ import {
   ORIGIN,
   siteRequest,
   testApp,
+  RATE_LIMIT_TEST_TIMEOUT,
 } from "./helpers";
 
 describe("personal links", () => {
@@ -105,12 +107,19 @@ describe("personal links", () => {
     }
   });
 
-  it("are rate limited per client", async () => {
-    const ip = `198.51.100.${Math.floor(Math.random() * 200) + 1}`;
-    let last: Response | undefined;
-    for (let i = 0; i < 21; i++) last = await openLink("short", { "CF-Connecting-IP": ip });
-    expect(last!.headers.get("Location")).toBe("/too-many-tries");
-  });
+  it(
+    "are rate limited per client",
+    async () => {
+      // An address no other test uses, so the count starts at zero.
+      const ip = "198.51.100.21";
+      await freshRateLimitWindow();
+      const locations: (string | null)[] = [];
+      for (let i = 0; i < 21; i++) locations.push((await openLink("short", { "CF-Connecting-IP": ip })).headers.get("Location"));
+      expect(locations.slice(0, 20).every((location) => location === "/link-invalid")).toBe(true);
+      expect(locations[20]).toBe("/too-many-tries");
+    },
+    RATE_LIMIT_TEST_TIMEOUT,
+  );
 
   it("stop working, with all their logins, after a new link", async () => {
     const [ana] = await addPeople("Ana");

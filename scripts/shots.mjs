@@ -1,0 +1,171 @@
+// Full-page screenshots of the main pages, for design review.
+//
+//   npm run shots -- [output folder]
+//
+// Needs a running dev server (`npm run dev`). The API is answered with the made-up
+// data below, so no local database rows are needed. SHOTS_URL points it elsewhere,
+// SHOTS_DIR sets the folder when no argument is given (default: screenshots/).
+// Uses the installed Microsoft Edge, so no browser download is needed. Any request
+// to another host is reported as an error.
+/* global document -- used inside callbacks that run in the page */
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { chromium } from "playwright";
+
+const base = new URL(process.env.SHOTS_URL ?? "http://localhost:5173");
+const outDir = path.resolve(process.argv[2] ?? process.env.SHOTS_DIR ?? "screenshots");
+
+const VIEWPORTS = [
+  { name: "desktop", width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false },
+  { name: "phone", width: 390, height: 844, deviceScaleFactor: 2, isMobile: true },
+];
+
+// ---------- made-up data ----------
+
+const HOUR = 60 * 60 * 1000;
+const now = Date.now();
+const anna = { id: "anna", name: "Anna" };
+const marco = { id: "marco", name: "Marco" };
+const rosa = { id: "rosa", name: "Rosa" };
+const lola = { id: "lola", name: "Lola Maria Concepcion" };
+const guests = [anna, marco, rosa, lola];
+
+function party(id, name, startsIn, theme = "everyday") {
+  const startsAt = now + startsIn;
+  return { id, name, startsAt, lockAt: startsAt - 36 * HOUR, theme };
+}
+
+let ideaSeq = 0;
+function idea(name, course, suggestedBy, cooks, note = null) {
+  ideaSeq++;
+  return { id: `idea-${ideaSeq}`, name, course, note, suggestedBy, cooks, createdAt: now - (100 - ideaSeq) * HOUR };
+}
+
+const mixedIdeas = [
+  idea("Chicken adobo", "main", anna, [marco, anna]),
+  idea("Stuffed turkey", "main", marco, [], "Needs a big oven dish."),
+  idea("Garlic rice", "side", lola, [lola]),
+  idea("Leche flan", "dessert", rosa, [rosa]),
+  idea("Chocolate mousse", "dessert", anna, []),
+  idea("Calamansi juice", "drinks", marco, [anna]),
+];
+
+const parties = {
+  mixed: { party: party("mixed", "Christmas dinner", 5 * 24 * HOUR), guests, ideas: mixedIdeas },
+  empty: { party: party("empty", "New Year’s brunch", 12 * 24 * HOUR), guests, ideas: [] },
+  locked: {
+    party: party("locked", "Sunday lunch", 10 * HOUR),
+    guests,
+    ideas: [
+      idea("Pancit", "main", rosa, [anna]),
+      idea("Lumpia", "starter", marco, []),
+      idea("Ube cake", "dessert", anna, [rosa, marco]),
+    ],
+  },
+};
+
+const me = {
+  me: anna,
+  upcoming: [
+    { ...parties.locked.party, myDishes: [{ id: "x", name: "Pancit", course: "main" }] },
+    { ...parties.mixed.party, myDishes: [{ id: "y", name: "Chicken adobo", course: "main" }, { id: "z", name: "Calamansi juice", course: "drinks" }] },
+    { ...parties.empty.party, myDishes: [] },
+  ],
+  earlier: [{ ...party("old", "Easter picnic", -200 * 24 * HOUR), myDishes: [{ id: "o", name: "Potato salad", course: "side" }] }],
+  now,
+};
+
+const adminPeople = {
+  people: [
+    { id: "anna", name: "Anna", isHost: true, hasLink: true, linkVersion: 1, createdAt: now },
+    { id: "marco", name: "Marco", isHost: false, hasLink: true, linkVersion: 1, createdAt: now },
+    { id: "rosa", name: "Rosa", isHost: false, hasLink: false, linkVersion: 0, createdAt: now },
+    { id: "lola", name: "Lola Maria Concepcion", isHost: false, hasLink: false, linkVersion: 0, createdAt: now },
+  ],
+};
+
+const adminParties = {
+  parties: Object.values(parties).map((view) => ({ ...view.party, guestCount: view.guests.length, ideaCount: view.ideas.length })),
+};
+
+/** The API answer for a path, as [status, body]. */
+function answer(pathname, { signedOut }) {
+  if (pathname === "/api/me") return signedOut ? [401, { error: "not_logged_in" }] : [200, me];
+  const participant = /^\/api\/parties\/([\w-]+)$/.exec(pathname);
+  if (participant) {
+    const view = parties[participant[1]];
+    return view ? [200, { ...view, me: anna, now }] : [404, { error: "not_found" }];
+  }
+  if (pathname === "/api/admin/people") return [200, adminPeople];
+  if (pathname === "/api/admin/parties") return [200, adminParties];
+  const admin = /^\/api\/admin\/parties\/([\w-]+)$/.exec(pathname);
+  if (admin && parties[admin[1]]) return [200, { ...parties[admin[1]], now }];
+  return [404, { error: "not_found" }];
+}
+
+const SHOTS = [
+  { name: "home", path: "/" },
+  { name: "signed-out", path: "/", signedOut: true },
+  { name: "party-mixed", path: "/p/mixed" },
+  { name: "party-empty", path: "/p/empty" },
+  { name: "party-locked", path: "/p/locked" },
+  { name: "party-add-dialog", path: "/p/mixed", click: "Add an idea", fullPage: false },
+  { name: "admin-parties", path: "/admin" },
+  { name: "admin-people", path: "/admin/people" },
+  { name: "admin-people-rename", path: "/admin/people", click: "Rename", fullPage: false },
+  { name: "admin-people-remove", path: "/admin/people", click: "Remove", fullPage: false },
+  { name: "admin-party", path: "/admin/parties/mixed" },
+  { name: "not-found", path: "/nope" },
+];
+
+async function main() {
+  try {
+    await fetch(base);
+  } catch {
+    console.error(`No server at ${base.origin}. Start it with "npm run dev" first.`);
+    process.exit(1);
+  }
+
+  await mkdir(outDir, { recursive: true });
+  const browser = await chromium.launch({ channel: "msedge" });
+  const external = new Set();
+  let count = 0;
+
+  try {
+    for (const viewport of VIEWPORTS) {
+      const { name: viewportName, width, height, ...device } = viewport;
+      for (const shot of SHOTS) {
+        const context = await browser.newContext({ viewport: { width, height }, hasTouch: device.isMobile, ...device });
+        const page = await context.newPage();
+        await page.route(new URL("/api/**", base).href, async (route) => {
+          const [status, json] = answer(new URL(route.request().url()).pathname, shot);
+          await route.fulfill({ status, json });
+        });
+        page.on("request", (request) => {
+          const url = new URL(request.url());
+          if (url.protocol.startsWith("http") && url.origin !== base.origin) external.add(url.origin);
+        });
+        await page.goto(new URL(shot.path, base).href, { waitUntil: "networkidle" });
+        await page.evaluate(() => document.fonts.ready);
+        if (shot.click) {
+          await page.getByRole("button", { name: shot.click }).first().click();
+          await page.waitForTimeout(100);
+        }
+        const file = path.join(outDir, `${shot.name}-${viewportName}.png`);
+        await page.screenshot({ path: file, fullPage: shot.fullPage ?? true, animations: "disabled" });
+        count++;
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+
+  console.log(`${count} screenshots in ${outDir}`);
+  if (external.size > 0) {
+    console.error(`Requests to other hosts: ${[...external].join(", ")}`);
+    process.exit(1);
+  }
+}
+
+await main();

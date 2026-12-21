@@ -1,0 +1,60 @@
+/* Tokens shared by every theme: type, shapes and spacing.
+   Values come from the design spec; the list is in contract.ts. */
+
+@font-face {
+  font-family: "Gabarito";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("/fonts/gabarito-latin-wght-normal.woff2") format("woff2-variations"),
+    url("/fonts/gabarito-latin-wght-normal.woff2") format("woff2");
+}
+
+:root {
+  --hd-font: "Gabarito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --hd-size-title: clamp(40px, 7vw, 64px);
+  --hd-size-course: 28px;
+  --hd-size-dish: 20px;
+  --hd-size-lead: 19px;
+  --hd-size-wordmark: 24px;
+  --hd-size-place: 18px;
+  --hd-size-body: 17px;
+  --hd-size-button: 16px;
+  --hd-size-small: 15px;
+  --hd-line-title: 1;
+  --hd-line-heading: 1.2;
+  --hd-line-body: 1.45;
+  --hd-tracking-title: -0.02em;
+  --hd-tray-radius: 26px;
+  --hd-tray-rim: 5px;
+  --hd-tray-pad: 24px;
+  --hd-control-radius: 10px;
+  --hd-card-radius: 3px;
+  --hd-card-fold-width: 7px;
+  --hd-card-min: 84px;
+  --hd-line-width: 1px;
+  --hd-dash-width: 2px;
+  --hd-focus-width: 3px;
+  --hd-underline-offset: 3px;
+  --hd-touch: 44px;
+  --hd-page-max: 860px;
+  --hd-page-pad: 24px;
+  --hd-dialog-max: 520px;
+  --hd-course-gap: 40px;
+  --hd-dish-pad: 18px;
+  --hd-space-1: 4px;
+  --hd-space-2: 8px;
+  --hd-space-3: 12px;
+  --hd-space-4: 18px;
+  --hd-space-5: 24px;
+  --hd-space-6: 44px;
+  --hd-dialog-shadow: 0 16px 40px rgba(23, 36, 63, 0.28);
+  --hd-scrim: rgba(23, 36, 63, 0.55);
+}
+
+@media (max-width: 600px) {
+  :root {
+    --hd-page-pad: 14px;
+    --hd-tray-pad: 16px;
+  }
+}

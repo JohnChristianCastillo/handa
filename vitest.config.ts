@@ -24,7 +24,7 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
     setupFiles: ["./test/apply-migrations.ts"],
-    // Theme tests read the CSS source through `?raw`; Vitest stubs CSS otherwise.
-    css: { include: [/\/themes\/.+\.css/] },
+    // Theme tests read the client CSS through `?raw`; Vitest stubs CSS otherwise.
+    css: { include: [/\/src\/client\/.+\.css/] },
   },
 });

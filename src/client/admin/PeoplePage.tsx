@@ -1,0 +1,295 @@
+import { useState, type FormEvent } from "react";
+import type { AdminLinkResponse, AdminPeopleResponse, AdminPerson, AdminPersonResponse } from "../../shared/api";
+import { LIMITS } from "../../shared/rules";
+import { t } from "../i18n";
+import { api, apiPath } from "../lib/api";
+import { errorMessage } from "../lib/errors";
+import { useApiData } from "../lib/useApiData";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Dialog } from "../components/Dialog";
+import { TextAreaField, TextField } from "../components/Field";
+import { Loading } from "../pages/Shell";
+import { LoadError } from "../components/LoadError";
+import { useToast } from "../components/Toast";
+import { AdminShell } from "./AdminShell";
+
+/** `/admin/people`: add people, copy their links, mark yourself. */
+export function PeoplePage() {
+  const { state, setData } = useApiData<AdminPeopleResponse>("/api/admin/people");
+  return (
+    <AdminShell>
+      <h1 className="hd-title on-ground">{t("admin.people")}</h1>
+      {state.status === "loading" ? <Loading /> : null}
+      {state.status === "error" ? <LoadError message={errorMessage(state.error)} /> : null}
+      {state.status === "ready" ? <PeopleAdmin people={state.data.people} setData={setData} /> : null}
+    </AdminShell>
+  );
+}
+
+function PeopleAdmin({ people, setData }: { people: AdminPerson[]; setData: (data: AdminPeopleResponse) => void }) {
+  const toast = useToast();
+  const [names, setNames] = useState("");
+  const [addError, setAddError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [newLinkFor, setNewLinkFor] = useState<AdminPerson | null>(null);
+  const [lastNewLinkFor, setLastNewLinkFor] = useState<AdminPerson | null>(null);
+  const [manual, setManual] = useState<{ name: string; link: string } | null>(null);
+  const [lastManual, setLastManual] = useState<{ name: string; link: string } | null>(null);
+  const [renaming, setRenaming] = useState<AdminPerson | null>(null);
+  const [lastRenaming, setLastRenaming] = useState<AdminPerson | null>(null);
+  const [removing, setRemoving] = useState<AdminPerson | null>(null);
+  const [lastRemoving, setLastRemoving] = useState<AdminPerson | null>(null);
+
+  function replacePerson(person: AdminPerson) {
+    setData({ people: people.map((p) => (p.id === person.id ? person : p)) });
+  }
+
+  async function add(event: FormEvent) {
+    event.preventDefault();
+    const list = names
+      .split("\n")
+      .map((name) => name.trim())
+      .filter(Boolean);
+    if (list.length === 0) return setAddError(t("people.namesRequired"));
+    if (list.length > LIMITS.peoplePerRequest) return setAddError(t("people.tooMany", { max: LIMITS.peoplePerRequest }));
+    setBusy(true);
+    try {
+      setData(await api<AdminPeopleResponse>("/api/admin/people", { method: "POST", body: { names: list } }));
+      setNames("");
+      setAddError(undefined);
+      toast(t("people.added", { count: list.length }));
+    } catch (error) {
+      setAddError(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Gets the link and copies it; when copying is not allowed, shows it to copy by hand. */
+  async function copyLink(person: AdminPerson, fresh: boolean) {
+    setBusy(true);
+    try {
+      const path = apiPath`/api/admin/people/${person.id}` + (fresh ? "/new-link" : "/link");
+      const result = await api<AdminLinkResponse>(path, { method: "POST" });
+      replacePerson(result.person);
+      try {
+        await navigator.clipboard.writeText(result.link);
+        toast(t("people.copied", { name: person.name }));
+      } catch {
+        const shown = { name: person.name, link: result.link };
+        setManual(shown);
+        setLastManual(shown);
+      }
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+      setNewLinkFor(null);
+    }
+  }
+
+  /** Returns an error to show in the rename form, or null when done. */
+  async function rename(person: AdminPerson, name: string): Promise<string | null> {
+    setBusy(true);
+    try {
+      const result = await api<AdminPersonResponse>(apiPath`/api/admin/people/${person.id}`, { method: "PATCH", body: { name } });
+      replacePerson(result.person);
+      setRenaming(null);
+      toast(t("people.renamed", { name: result.person.name }));
+      return null;
+    } catch (error) {
+      return errorMessage(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(person: AdminPerson) {
+    setBusy(true);
+    try {
+      await api<void>(apiPath`/api/admin/people/${person.id}`, { method: "DELETE" });
+      setData({ people: people.filter((p) => p.id !== person.id) });
+      toast(t("people.removed", { name: person.name }));
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+      setRemoving(null);
+    }
+  }
+
+  async function markMe(person: AdminPerson) {
+    setBusy(true);
+    try {
+      setData(await api<AdminPeopleResponse>(apiPath`/api/admin/people/${person.id}/me`, { method: "POST" }));
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <section className="hd-admin-section">
+        <h2 className="hd-heading on-ground">{t("people.addTitle")}</h2>
+        <form className="hd-form hd-panel" onSubmit={add} noValidate>
+          <TextAreaField
+            label={t("people.names")}
+            value={names}
+            rows={4}
+            error={addError}
+            onChange={(event) => {
+              setNames(event.target.value);
+              setAddError(undefined);
+            }}
+          />
+          <div className="hd-actions">
+            <button type="submit" className="hd-btn hd-btn--primary" disabled={busy}>
+              {t("people.add")}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="hd-admin-section">
+        <h2 className="hd-heading on-ground">{t("people.listTitle")}</h2>
+        {people.length === 0 ? <p className="on-ground">{t("people.none")}</p> : null}
+        <ul className="hd-admin-list">
+          {people.map((person) => (
+            <li key={person.id} className="hd-panel hd-admin-row">
+              <div>
+                <h3 className="hd-dish-name">{person.name}</h3>
+                <p className="hd-dish-note">
+                  {person.isHost ? `${t("people.isMe")}. ` : ""}
+                  {person.hasLink ? t("people.hasLink") : t("people.noLink")}
+                </p>
+              </div>
+              <div className="hd-dish-actions">
+                <button type="button" className="hd-btn hd-btn--primary" disabled={busy} onClick={() => copyLink(person, false)}>
+                  {t("people.copyLink")}
+                </button>
+                <button
+                  type="button"
+                  className="hd-btn hd-btn--text"
+                  disabled={busy}
+                  onClick={() => {
+                    setNewLinkFor(person);
+                    setLastNewLinkFor(person);
+                  }}
+                >
+                  {t("people.newLink")}
+                </button>
+                {person.isHost ? null : (
+                  <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => markMe(person)}>
+                    {t("people.markMe")}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="hd-btn hd-btn--text"
+                  disabled={busy}
+                  onClick={() => {
+                    setRenaming(person);
+                    setLastRenaming(person);
+                  }}
+                >
+                  {t("people.rename")}
+                </button>
+                <button
+                  type="button"
+                  className="hd-btn hd-btn--text hd-danger-text"
+                  disabled={busy}
+                  onClick={() => {
+                    setRemoving(person);
+                    setLastRemoving(person);
+                  }}
+                >
+                  {t("people.remove")}
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <ConfirmDialog
+        open={newLinkFor !== null}
+        title={t("people.newLinkTitle", { name: lastNewLinkFor?.name ?? "" })}
+        confirmLabel={t("people.newLinkYes")}
+        danger
+        busy={busy}
+        onClose={() => setNewLinkFor(null)}
+        onConfirm={() => newLinkFor && void copyLink(newLinkFor, true)}
+      >
+        <p>{t("people.newLinkBody", { name: lastNewLinkFor?.name ?? "" })}</p>
+      </ConfirmDialog>
+
+      <Dialog open={renaming !== null} onClose={() => setRenaming(null)} title={t("people.renameTitle", { name: lastRenaming?.name ?? "" })}>
+        {renaming ? (
+          <RenameForm person={renaming} busy={busy} onSubmit={(name) => rename(renaming, name)} onCancel={() => setRenaming(null)} />
+        ) : null}
+      </Dialog>
+
+      <ConfirmDialog
+        open={removing !== null}
+        title={t("people.removeTitle", { name: lastRemoving?.name ?? "" })}
+        confirmLabel={t("people.remove")}
+        danger
+        busy={busy}
+        onClose={() => setRemoving(null)}
+        onConfirm={() => removing && void remove(removing)}
+      >
+        <p>{t("people.removeBody", { name: lastRemoving?.name ?? "" })}</p>
+      </ConfirmDialog>
+
+      <Dialog open={manual !== null} onClose={() => setManual(null)} title={t("people.copyTitle", { name: lastManual?.name ?? "" })}>
+        <p>{t("people.copyManual")}</p>
+        <TextField label={t("people.linkLabel")} value={lastManual?.link ?? ""} readOnly onFocus={(event) => event.target.select()} />
+      </Dialog>
+    </>
+  );
+}
+
+interface RenameFormProps {
+  person: AdminPerson;
+  busy: boolean;
+  onSubmit: (name: string) => Promise<string | null>;
+  onCancel: () => void;
+}
+
+function RenameForm({ person, busy, onSubmit, onCancel }: RenameFormProps) {
+  const [name, setName] = useState(person.name);
+  const [error, setError] = useState<string>();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!name.trim()) return setError(t("people.namesRequired"));
+    setError((await onSubmit(name.trim())) ?? undefined);
+  }
+
+  return (
+    <form className="hd-form" onSubmit={submit} noValidate>
+      <TextField
+        label={t("people.newName")}
+        value={name}
+        maxLength={LIMITS.name}
+        autoComplete="off"
+        data-autofocus
+        error={error}
+        onChange={(event) => {
+          setName(event.target.value);
+          setError(undefined);
+        }}
+      />
+      <div className="hd-actions">
+        <button type="submit" className="hd-btn hd-btn--primary" disabled={busy}>
+          {t("common.save")}
+        </button>
+        <button type="button" className="hd-btn hd-btn--quiet" onClick={onCancel}>
+          {t("common.cancel")}
+        </button>
+      </div>
+    </form>
+  );
+}

@@ -77,6 +77,20 @@ export function uniqueName(name: string): string {
   return `${name} ${++counter}${crypto.randomUUID().slice(0, 6)}`;
 }
 
+/**
+ * Local rate limit windows are aligned to the clock (one per whole minute), so a
+ * burst that crosses a minute boundary starts counting again halfway. Call this
+ * before a burst: when the current window ends within `marginMs`, it waits for
+ * the next one. Give the test a timeout above `marginMs`.
+ */
+export async function freshRateLimitWindow(marginMs = 10_000, periodMs = 60_000): Promise<void> {
+  const left = periodMs - (Date.now() % periodMs);
+  if (left < marginMs) await new Promise((resolve) => setTimeout(resolve, left + 50));
+}
+
+/** Timeout for a test that calls freshRateLimitWindow. */
+export const RATE_LIMIT_TEST_TIMEOUT = 30_000;
+
 export const HOUR = 60 * 60 * 1000;
 export const DAY = 24 * HOUR;
 
