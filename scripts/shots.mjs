@@ -45,7 +45,9 @@ const mixedIdeas = [
   idea("Chicken adobo", "main", anna, [marco, anna]),
   idea("Stuffed turkey", "main", marco, [], "Needs a big oven dish."),
   idea("Garlic rice", "side", lola, [lola]),
+  idea("Pancit canton", "side", rosa, [anna]),
   idea("Leche flan", "dessert", rosa, [rosa]),
+  idea("Bibingka", "dessert", marco, [anna]),
   idea("Chocolate mousse", "dessert", anna, []),
   idea("Calamansi juice", "drinks", marco, [anna]),
 ];
@@ -58,8 +60,12 @@ const parties = {
     guests,
     ideas: [
       idea("Pancit", "main", rosa, [anna]),
-      idea("Lumpia", "starter", marco, []),
+      idea("Lumpia", "starter", marco, [anna]),
+      idea("Shrimp crackers", "starter", rosa, [rosa]),
+      idea("Fresh spring rolls", "starter", lola, [lola, anna]),
       idea("Ube cake", "dessert", anna, [rosa, marco]),
+      idea("Halo-halo", "dessert", marco, [anna]),
+      idea("Fruit salad", "dessert", anna, []),
     ],
   },
 };
@@ -67,8 +73,8 @@ const parties = {
 const me = {
   me: anna,
   upcoming: [
-    { ...parties.locked.party, myDishes: [{ id: "x", name: "Pancit", course: "main" }] },
-    { ...parties.mixed.party, myDishes: [{ id: "y", name: "Chicken adobo", course: "main" }, { id: "z", name: "Calamansi juice", course: "drinks" }] },
+    { ...parties.locked.party, myDishes: [{ id: "x", name: "Pancit", course: "main" }, { id: "w", name: "Halo-halo", course: "dessert" }] },
+    { ...parties.mixed.party, myDishes: [{ id: "y", name: "Chicken adobo", course: "main" }, { id: "v", name: "Bibingka", course: "dessert" }, { id: "z", name: "Calamansi juice", course: "drinks" }] },
     { ...parties.empty.party, myDishes: [] },
   ],
   earlier: [{ ...party("old", "Easter picnic", -200 * 24 * HOUR), myDishes: [{ id: "o", name: "Potato salad", course: "side" }] }],

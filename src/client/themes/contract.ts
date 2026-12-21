@@ -22,6 +22,7 @@ export const THEME_VARIABLES = [
   "--hd-mine", // place card: you make it
   "--hd-mine-fold",
   "--hd-mine-ink",
+  "--hd-mine-row", // band across the whole row of a dish you make
   "--hd-open-line", // dashed outline of "Nobody yet"
   "--hd-danger", // errors and destructive actions (text on surfaces and button fill)
   "--hd-focus", // focus outline

@@ -169,6 +169,28 @@ body {
   border-top: var(--hd-line-width) solid var(--hd-line);
 }
 
+/* Your own dishes: a band across the whole tray, inside the rim and following
+   its corners. No overflow clipping on the tray, so focus outlines stay whole. */
+.hd-dish--mine {
+  background: var(--hd-mine-row);
+  margin-inline: calc(-1 * var(--hd-tray-pad));
+  padding-inline: var(--hd-tray-pad);
+}
+
+.hd-dish--mine:first-child {
+  margin-top: calc(-1 * var(--hd-space-1));
+  padding-top: calc(var(--hd-dish-pad) + var(--hd-space-1));
+  border-top-left-radius: calc(var(--hd-tray-radius) - var(--hd-tray-rim));
+  border-top-right-radius: calc(var(--hd-tray-radius) - var(--hd-tray-rim));
+}
+
+.hd-dish--mine:last-child {
+  margin-bottom: calc(-1 * var(--hd-space-1));
+  padding-bottom: calc(var(--hd-dish-pad) + var(--hd-space-1));
+  border-bottom-left-radius: calc(var(--hd-tray-radius) - var(--hd-tray-rim));
+  border-bottom-right-radius: calc(var(--hd-tray-radius) - var(--hd-tray-rim));
+}
+
 .hd-dish-name {
   font-weight: 700;
   font-size: var(--hd-size-dish);

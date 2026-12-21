@@ -169,7 +169,7 @@ function PartyBoard({ view, reload, setView }: BoardProps) {
               const canTake = !mine && canClaim(viewer, party, now) === null;
               const canChange = canChangeIdea(viewer, party, facts, now) === null;
               return (
-                <li className="hd-dish" key={idea.id}>
+                <li className={mine ? "hd-dish hd-dish--mine" : "hd-dish"} key={idea.id}>
                   <div>
                     <h3 className="hd-dish-name">{idea.name}</h3>
                     <p className="hd-dish-note">

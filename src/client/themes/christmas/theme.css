@@ -1,5 +1,5 @@
 /* Christmas: night sky with the full decoration, white trays with a red rim,
-   gold "You" cards and pale pine cards for others. */
+   green for your own dishes and pale cobalt cards for others. */
 [data-theme="christmas"] {
   --hd-ground: linear-gradient(180deg, #081430 0%, #10265a 45%, #2c4f8a 80%, #4f74ad 100%);
   --hd-ground-color: #0d1f4a;
@@ -16,12 +16,13 @@
   --hd-primary: #b8322a;
   --hd-primary-hover: #962820;
   --hd-primary-ink: #ffffff;
-  --hd-card: #dfeae3;
-  --hd-card-fold: #b9d0c1;
+  --hd-card: #e4eaf7;
+  --hd-card-fold: #c5d1ec;
   --hd-card-ink: #16232b;
-  --hd-mine: #e3b23c;
-  --hd-mine-fold: #c08f1c;
-  --hd-mine-ink: #2a1e04;
+  --hd-mine: #1d6b45;
+  --hd-mine-fold: #124a2f;
+  --hd-mine-ink: #ffffff;
+  --hd-mine-row: #e1f1e5;
   --hd-open-line: #7c8a92;
   --hd-danger: #b42318;
   --hd-focus: #e3b23c;

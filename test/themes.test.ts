@@ -86,6 +86,10 @@ describe.each(Object.entries(THEME_CSS))("theme %s", (id, css) => {
     ["--hd-card-ink", "--hd-card"],
     ["--hd-mine-ink", "--hd-mine"],
     ["--hd-surface", "--hd-ink"],
+    // Your own dish row: its text and the other cooks' names on the green band.
+    ["--hd-ink", "--hd-mine-row"],
+    ["--hd-ink-muted", "--hd-mine-row"],
+    ["--hd-card-ink", "--hd-mine-row"],
   ])("has readable text: %s on %s", (fg, bg) => {
     expect(contrast(color(fg), color(bg))).toBeGreaterThanOrEqual(4.5);
   });
@@ -99,13 +103,14 @@ describe.each(Object.entries(THEME_CSS))("theme %s", (id, css) => {
   it.each([
     ["--hd-input-line", "--hd-surface"],
     ["--hd-open-line", "--hd-surface"],
+    ["--hd-mine", "--hd-mine-row"],
   ])("has visible shapes: %s on %s", (fg, bg) => {
     expect(contrast(color(fg), color(bg))).toBeGreaterThanOrEqual(3);
   });
 
   // The halo ring sits between the element and the outline, so a light
   // outline on a light surface still shows if the halo is dark.
-  it.each(["--hd-surface", "--hd-ground-color", "--hd-primary"])("has a visible focus indicator on %s", (bg) => {
+  it.each(["--hd-surface", "--hd-ground-color", "--hd-primary", "--hd-mine-row"])("has a visible focus indicator on %s", (bg) => {
     const best = Math.max(contrast(color("--hd-focus"), color(bg)), contrast(color("--hd-focus-halo"), color(bg)));
     expect(best).toBeGreaterThanOrEqual(3);
   });
