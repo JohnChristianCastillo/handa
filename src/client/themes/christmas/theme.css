@@ -1,0 +1,154 @@
+/* Christmas: night sky with the full decoration, white trays with a red rim,
+   gold "You" cards and pale pine cards for others. */
+[data-theme="christmas"] {
+  --hd-ground: linear-gradient(180deg, #081430 0%, #10265a 45%, #2c4f8a 80%, #4f74ad 100%);
+  --hd-ground-color: #0d1f4a;
+  --hd-on-ground: #ffffff;
+  --hd-on-ground-muted: #dce5f5;
+  --hd-on-ground-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  --hd-link-on-ground: #e3b23c;
+  --hd-surface: #ffffff;
+  --hd-ink: #16232b;
+  --hd-ink-muted: #4c5a63;
+  --hd-rim: #b8322a;
+  --hd-line: #d9dfe3;
+  --hd-input-line: #7c8a92;
+  --hd-primary: #b8322a;
+  --hd-primary-hover: #962820;
+  --hd-primary-ink: #ffffff;
+  --hd-card: #dfeae3;
+  --hd-card-fold: #b9d0c1;
+  --hd-card-ink: #16232b;
+  --hd-mine: #e3b23c;
+  --hd-mine-fold: #c08f1c;
+  --hd-mine-ink: #2a1e04;
+  --hd-open-line: #7c8a92;
+  --hd-danger: #b42318;
+  --hd-focus: #e3b23c;
+  --hd-focus-halo: #081430;
+  --hd-bottom-space: max(110px, calc(100vw * 220 / 1440 + 24px));
+}
+
+/* ---------- decoration: stars, moon, clouds, Santa, hills and snow ----------
+   Rendered inside .hd-ground, which already paints the sky gradient. */
+[data-theme="christmas"] .theme-decor {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.xmas-stars {
+  position: absolute;
+  inset: 0 0 30% 0;
+  background: url("./stars.svg") repeat;
+  background-size: 480px 480px;
+  animation: xmas-twinkle 6s ease-in-out infinite alternate;
+}
+
+.xmas-moon {
+  position: absolute;
+  top: 5%;
+  right: 8%;
+  width: clamp(110px, 16vw, 220px);
+  aspect-ratio: 1;
+  background: url("./moon.svg") center / contain no-repeat;
+}
+
+.xmas-cloud {
+  position: absolute;
+  left: 0;
+  background-position: center;
+  background-size: contain;
+  background-repeat: no-repeat;
+  will-change: transform;
+}
+.xmas-cloud.c1 { top: 14%; width: clamp(180px, 26vw, 420px); aspect-ratio: 424 / 150; background-image: url("./cloud-a.svg"); opacity: .55; animation: xmas-drift 140s linear infinite; animation-delay: -40s; }
+.xmas-cloud.c2 { top: 30%; width: clamp(150px, 22vw, 360px); aspect-ratio: 374 / 136; background-image: url("./cloud-b.svg"); opacity: .40; animation: xmas-drift 190s linear infinite; animation-delay: -120s; }
+.xmas-cloud.c3 { top: 8%;  width: clamp(140px, 18vw, 300px); aspect-ratio: 374 / 136; background-image: url("./cloud-b.svg"); opacity: .30; animation: xmas-drift 240s linear infinite; animation-delay: -10s; }
+
+/* Phones: a small moon between the header and the title, partly off the right
+   edge. The title keeps clear of it. */
+@media (max-width: 600px) {
+  .xmas-moon { top: 52px; right: -12px; width: 60px; }
+  [data-theme="christmas"] .hd-title { padding-right: 52px; }
+}
+
+/* Santa: the outer element moves left to right, the inner element follows an arc.
+   Timing: the crossing takes ~45% of the 30 s cycle, then the sleigh waits off screen.
+   The arc rises toward the top right so the sleigh passes in front of the moon. */
+.xmas-santa {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: clamp(200px, 30vw, 420px);
+  aspect-ratio: 640 / 200;
+  animation: xmas-fly-x 30s linear infinite;
+  will-change: transform;
+}
+.xmas-santa > .xmas-santa-arc {
+  width: 100%;
+  height: 100%;
+  background: url("./santa-sleigh.svg") center / contain no-repeat;
+  animation: xmas-fly-y 30s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(255, 244, 194, .35));
+}
+
+.xmas-hills {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* Follow the artwork's 1440:220 ratio so wide screens never crop the tops
+     of the trees and houses; narrow screens keep 90px and crop the sides. */
+  height: max(90px, calc(100vw * 220 / 1440));
+  background: url("./hills.svg") bottom center / cover no-repeat;
+}
+
+/* Snow: three layers of radial gradients scrolling down at different speeds. */
+.xmas-snow, .xmas-snow::before, .xmas-snow::after {
+  position: absolute;
+  inset: -100% 0 0 0;
+  content: "";
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 140px 90px, #fff 50%, transparent 51%),
+    radial-gradient(3px 3px at 80px 160px, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 200px 220px, #fff 50%, transparent 51%),
+    radial-gradient(3px 3px at 260px 60px, #fff 50%, transparent 51%);
+  background-size: 300px 260px;
+  opacity: .8;
+  animation: xmas-snow 22s linear infinite;
+}
+.xmas-snow::before { background-size: 220px 200px; opacity: .55; animation-duration: 32s; inset: 0; }
+.xmas-snow::after  { background-size: 400px 330px; opacity: .9;  animation-duration: 16s; inset: 0; }
+
+@keyframes xmas-twinkle { from { opacity: .65; } to { opacity: 1; } }
+@keyframes xmas-drift { from { transform: translateX(-40vw); } to { transform: translateX(110vw); } }
+@keyframes xmas-fly-x {
+  0%   { transform: translateX(-45vw); }
+  45%  { transform: translateX(110vw); }
+  100% { transform: translateX(110vw); }
+}
+@keyframes xmas-fly-y {
+  0%   { transform: translateY(42vh) rotate(-4deg); }
+  22%  { transform: translateY(24vh) rotate(-7deg); }
+  45%  { transform: translateY(4vh)  rotate(-9deg); }
+  100% { transform: translateY(4vh)  rotate(-9deg); }
+}
+@keyframes xmas-snow { from { transform: translateY(0); } to { transform: translateY(50%); } }
+
+/* Reduced motion: a still scene. Santa rests in front of the moon. */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="christmas"] .theme-decor *,
+  [data-theme="christmas"] .theme-decor *::before,
+  [data-theme="christmas"] .theme-decor *::after { animation: none !important; }
+  .xmas-santa { left: auto; right: 4%; top: 12%; transform: none; }
+  .xmas-santa > .xmas-santa-arc { transform: rotate(-8deg); }
+  .xmas-snow { display: none; }
+}
+
+/* Phones with reduced motion: a small Santa in front of the small moon, in the
+   gap between the header and the title. */
+@media (prefers-reduced-motion: reduce) and (max-width: 600px) {
+  .xmas-santa { right: 8px; top: 64px; width: 110px; }
+}

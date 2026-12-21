@@ -2,7 +2,14 @@
 
 Handa (Tagalog for "ready", and for the food prepared for a celebration) is a small, private food planner for family parties. Everyone invited adds dish ideas per course and takes the ones they will make, so the whole family sees who brings what.
 
-Work in progress.
+## How it works
+
+- The admin adds people, creates a party (date, time, theme) and ticks who is invited.
+- Every person has one permanent personal link. Opening it once on a device logs them in for all their parties; there are no accounts or passwords.
+- Each course is a tray. Guests add dish ideas to it (an idea is not a promise) and take the dishes they will make. A dish can have several cooks, and empty spots stay visible until someone takes them.
+- Before the party a lock time passes: after it nobody can back out or change their own ideas, but open dishes can still be taken until the party starts. The admin can change anything at any time, and can add ideas and take dishes for people who never use their link.
+- Two themes: Everyday and Christmas. Times are shown in Europe/Brussels.
+- Nothing is sent to third parties: no analytics, fonts or other outside requests. Search engines are asked not to index the site.
 
 ## Stack
 
@@ -44,6 +51,11 @@ With `ENVIRONMENT=development` in `.dev.vars`, the admin API skips the Cloudflar
 | `npm run build` | Production build into `dist/` |
 | `npm run typegen` | Regenerate `worker-configuration.d.ts` after changing `wrangler.jsonc` |
 | `npm run db:migrate:local` | Apply both migration sets locally, `PEOPLE` first |
+| `npm run shots` | Screenshots of the main pages at desktop and phone width, with made-up data (needs `npm run dev` running and Microsoft Edge installed) |
+
+## Tests
+
+`npm test` runs every test inside the Workers runtime against fresh local D1 databases: the API and its permission rules for every party phase, personal links and logins, the admin Access check, security headers, theme colour contrast, and the client helpers.
 
 ## Deployment
 

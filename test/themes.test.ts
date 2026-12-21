@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { SHARED_VARIABLES, THEME_VARIABLES } from "../src/client/themes/contract";
+import christmasCss from "../src/client/themes/christmas/theme.css?raw";
 import everydayCss from "../src/client/themes/everyday/theme.css?raw";
 import sharedCss from "../src/client/themes/shared.css?raw";
 import stylesCss from "../src/client/styles.css?raw";
@@ -8,6 +9,7 @@ import { THEMES } from "../src/shared/rules";
 /** Themes with their own CSS. A theme the API accepts without CSS yet shows in Everyday. */
 const THEME_CSS: Record<string, string> = {
   everyday: everydayCss,
+  christmas: christmasCss,
 };
 
 /** Reads the --hd-* declarations from the theme's [data-theme="<id>"] block. */
@@ -88,8 +90,13 @@ describe.each(Object.entries(THEME_CSS))("theme %s", (id, css) => {
     expect(contrast(color(fg), color(bg))).toBeGreaterThanOrEqual(4.5);
   });
 
+  // The tray's edge shows through its rim or, on a dark ground, its white fill.
+  it("has a visible tray edge on the ground", () => {
+    const best = Math.max(contrast(color("--hd-rim"), ground), contrast(color("--hd-surface"), ground));
+    expect(best).toBeGreaterThanOrEqual(3);
+  });
+
   it.each([
-    ["--hd-rim", "--hd-ground-color"],
     ["--hd-input-line", "--hd-surface"],
     ["--hd-open-line", "--hd-surface"],
   ])("has visible shapes: %s on %s", (fg, bg) => {
@@ -105,6 +112,25 @@ describe.each(Object.entries(THEME_CSS))("theme %s", (id, css) => {
 
   it("keeps the focus outline visible against its halo", () => {
     expect(contrast(color("--hd-focus"), color("--hd-focus-halo"))).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("christmas decoration", () => {
+  const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*)\}\s*$/.exec(christmasCss)?.[1] ?? "";
+
+  it("stops every animation under reduced motion", () => {
+    expect(reduced).toMatch(/\.theme-decor \*,[\s\S]*::before,[\s\S]*::after\s*\{\s*animation: none !important;/);
+  });
+
+  it("hides the snow and rests Santa under reduced motion", () => {
+    expect(reduced).toMatch(/\.xmas-snow\s*\{\s*display: none;/);
+    expect(reduced).toMatch(/\.xmas-santa\s*\{[^}]*transform: none;/);
+  });
+
+  it("animates only inside the decoration", () => {
+    const animated = [...christmasCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{[^}]*\banimation:\s*xmas-/g)].map((m) => (m[1] as string).trim());
+    expect(animated.length).toBeGreaterThan(0);
+    for (const selector of animated) expect(selector).toMatch(/^\.xmas-/);
   });
 });
 

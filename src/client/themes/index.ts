@@ -2,6 +2,8 @@ import type { ComponentType } from "react";
 import type { Theme as ThemeId } from "../../shared/rules";
 import "./shared.css";
 import "./everyday/theme.css";
+import "./christmas/theme.css";
+import { ChristmasDecoration } from "./christmas/Decoration";
 
 export type { ThemeId };
 
@@ -16,7 +18,7 @@ export interface Theme {
  * Themes with their own CSS. A party with a theme that is not listed here yet
  * shows in Everyday.
  */
-export const THEMES: readonly Theme[] = [{ id: "everyday" }];
+export const THEMES: readonly Theme[] = [{ id: "everyday" }, { id: "christmas", Decoration: ChristmasDecoration }];
 
 export const DEFAULT_THEME: ThemeId = "everyday";
 

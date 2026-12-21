@@ -51,7 +51,7 @@ const mixedIdeas = [
 ];
 
 const parties = {
-  mixed: { party: party("mixed", "Christmas dinner", 5 * 24 * HOUR), guests, ideas: mixedIdeas },
+  mixed: { party: party("mixed", "Christmas dinner", 5 * 24 * HOUR, "christmas"), guests, ideas: mixedIdeas },
   empty: { party: party("empty", "New Year’s brunch", 12 * 24 * HOUR), guests, ideas: [] },
   locked: {
     party: party("locked", "Sunday lunch", 10 * HOUR),
@@ -107,6 +107,7 @@ const SHOTS = [
   { name: "home", path: "/" },
   { name: "signed-out", path: "/", signedOut: true },
   { name: "party-mixed", path: "/p/mixed" },
+  { name: "party-mixed-still", path: "/p/mixed", reducedMotion: "reduce", fullPage: false },
   { name: "party-empty", path: "/p/empty" },
   { name: "party-locked", path: "/p/locked" },
   { name: "party-add-dialog", path: "/p/mixed", click: "Add an idea", fullPage: false },
@@ -135,7 +136,12 @@ async function main() {
     for (const viewport of VIEWPORTS) {
       const { name: viewportName, width, height, ...device } = viewport;
       for (const shot of SHOTS) {
-        const context = await browser.newContext({ viewport: { width, height }, hasTouch: device.isMobile, ...device });
+        const context = await browser.newContext({
+          viewport: { width, height },
+          hasTouch: device.isMobile,
+          reducedMotion: shot.reducedMotion ?? "no-preference",
+          ...device,
+        });
         const page = await context.newPage();
         await page.route(new URL("/api/**", base).href, async (route) => {
           const [status, json] = answer(new URL(route.request().url()).pathname, shot);
