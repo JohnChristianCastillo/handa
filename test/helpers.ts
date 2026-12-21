@@ -1,5 +1,6 @@
 import { env } from "cloudflare:test";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
+import type { AdminLinkResponse, AdminPeopleResponse, AdminPerson, PartyView } from "../src/shared/api";
 import { createApp } from "../src/worker/app";
 
 export const ORIGIN = "https://handa.test";
@@ -56,4 +57,124 @@ export async function adminRequest(path: string, request: AdminRequest = {}): Pr
     body = JSON.stringify(request.body ?? {});
   }
   return testApp.request(`${ORIGIN}/api/admin${path}`, { method, headers, body }, { ...env, ...request.env });
+}
+
+/** Like adminRequest, but expects a 2xx response and returns its JSON. */
+export async function adminJson<T>(path: string, request: AdminRequest = {}): Promise<T> {
+  const res = await adminRequest(path, request);
+  if (!res.ok) {
+    throw new Error(`${request.method ?? "GET"} ${path} returned ${res.status}: ${await res.text()}`);
+  }
+  return res.json<T>();
+}
+
+// ---------- people and parties ----------
+
+// Storage is shared by all tests in a run, and live names are unique, so
+// every name gets a short unique suffix.
+let counter = 0;
+export function uniqueName(name: string): string {
+  return `${name} ${++counter}${crypto.randomUUID().slice(0, 6)}`;
+}
+
+export const HOUR = 60 * 60 * 1000;
+export const DAY = 24 * HOUR;
+
+/** Adds people through the admin API; returns them in the order given. */
+export async function addPeople(...names: string[]): Promise<AdminPerson[]> {
+  const unique = names.map(uniqueName);
+  const { people } = await adminJson<AdminPeopleResponse>("/people", { method: "POST", body: { names: unique } });
+  return unique.map((name) => people.find((person) => person.name === name)!);
+}
+
+interface PartyOptions {
+  startsAt?: number;
+  lockAt?: number;
+  guests?: AdminPerson[];
+}
+
+/** Creates a party a week from now (lock a day earlier unless given) with these guests. */
+export async function createParty(options: PartyOptions = {}): Promise<PartyView> {
+  const startsAt = options.startsAt ?? Date.now() + 7 * DAY;
+  const view = await adminJson<PartyView>("/parties", {
+    method: "POST",
+    body: { name: uniqueName("Party"), startsAt, lockAt: options.lockAt ?? startsAt - DAY },
+  });
+  if (!options.guests) return view;
+  return setGuests(view.party.id, options.guests);
+}
+
+export function setGuests(partyId: string, guests: AdminPerson[]): Promise<PartyView> {
+  return adminJson<PartyView>(`/parties/${partyId}/guests`, {
+    method: "PUT",
+    body: { personIds: guests.map((guest) => guest.id) },
+  });
+}
+
+/** Moves a party into a phase by changing its times. */
+export function setPhase(partyId: string, phase: "open" | "locked" | "over"): Promise<PartyView> {
+  const now = Date.now();
+  const times = {
+    open: { startsAt: now + 7 * DAY, lockAt: now + 6 * DAY },
+    locked: { startsAt: now + DAY, lockAt: now - HOUR },
+    over: { startsAt: now - HOUR, lockAt: now - 2 * HOUR },
+  }[phase];
+  return adminJson<PartyView>(`/parties/${partyId}`, { method: "PATCH", body: times });
+}
+
+// ---------- links and logins ----------
+
+/** Copies a person's link and returns its token. */
+export async function linkToken(personId: string, path = "link"): Promise<string> {
+  const { link } = await adminJson<AdminLinkResponse>(`/people/${personId}/${path}`, { method: "POST" });
+  return link.slice(link.indexOf("/j/") + 3);
+}
+
+/** Opens a personal link like a browser does (without following the redirect). */
+export async function openLink(
+  token: string,
+  headers: Record<string, string> = {},
+  envOverrides: Partial<Env> = {},
+): Promise<Response> {
+  return testApp.request(`${ORIGIN}/j/${token}`, { redirect: "manual", headers }, { ...env, ...envOverrides });
+}
+
+/** "name=value" from a response's Set-Cookie header, ready for a Cookie header. */
+export function cookieFrom(res: Response): string {
+  return (res.headers.get("Set-Cookie") ?? "").split(";")[0] ?? "";
+}
+
+/** Copies and opens a person's link; returns the login cookie. */
+export async function loginAs(person: AdminPerson): Promise<string> {
+  return cookieFrom(await openLink(await linkToken(person.id)));
+}
+
+interface SiteRequest {
+  method?: string;
+  body?: unknown;
+  cookie?: string | null;
+  headers?: Record<string, string>;
+}
+
+/** Calls any path on the site, optionally logged in. */
+export async function siteRequest(path: string, request: SiteRequest = {}): Promise<Response> {
+  const method = request.method ?? "GET";
+  const headers: Record<string, string> = { ...request.headers };
+  if (request.cookie) headers["Cookie"] = request.cookie;
+  let body: string | undefined;
+  if (method !== "GET") {
+    headers["Origin"] ??= ORIGIN;
+    headers["Content-Type"] ??= "application/json";
+    body = JSON.stringify(request.body ?? {});
+  }
+  return testApp.request(`${ORIGIN}${path}`, { method, headers, body }, env);
+}
+
+/** Like siteRequest on /api, but expects a 2xx response and returns its JSON. */
+export async function apiJson<T>(path: string, request: SiteRequest = {}): Promise<T> {
+  const res = await siteRequest(`/api${path}`, request);
+  if (!res.ok) {
+    throw new Error(`${request.method ?? "GET"} ${path} returned ${res.status}: ${await res.text()}`);
+  }
+  return res.json<T>();
 }

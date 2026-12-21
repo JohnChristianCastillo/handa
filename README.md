@@ -16,7 +16,7 @@ Work in progress.
 ```
 src/client/          React app
 src/worker/          Hono API and Worker entry point
-src/shared/          Types shared by client and Worker
+src/shared/          Types and party rules shared by client and Worker
 migrations-people/   D1 migrations for the PEOPLE database
 migrations/          D1 migrations for the DB database
 public/              Static files, including _headers

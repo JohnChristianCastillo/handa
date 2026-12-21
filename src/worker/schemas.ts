@@ -1,0 +1,50 @@
+// Request bodies, shared by the admin and participant APIs.
+
+import type { Context } from "hono";
+import { z } from "zod";
+import { COURSES, LIMITS, THEMES, type Refusal } from "../shared/rules";
+import { apiError } from "./lib/http";
+
+export const name = z.string().trim().min(1).max(LIMITS.name);
+/** Empty text clears the note. */
+const note = z
+  .string()
+  .trim()
+  .max(LIMITS.note)
+  .nullable()
+  .transform((value) => (value ? value : null));
+const course = z.enum(COURSES);
+const time = z.number().int().min(0).max(8.64e15);
+
+export const emptyBody = z.object({}).strict();
+
+export const ideaBody = z.object({ name, course, note: note.optional(), claim: z.boolean().optional() }).strict();
+
+export const ideaPatchBody = z
+  .object({ name: name.optional(), course: course.optional(), note: note.optional() })
+  .strict()
+  .refine((body) => Object.values(body).some((value) => value !== undefined));
+
+export const adminIdeaBody = ideaBody.extend({ suggestedBy: z.string().min(1) });
+
+export const peopleBody = z.object({ names: z.array(name).min(1).max(LIMITS.peoplePerRequest) }).strict();
+
+export const renameBody = z.object({ name }).strict();
+
+export const partyBody = z
+  .object({ name, startsAt: time, lockAt: time.optional(), theme: z.enum(THEMES).optional() })
+  .strict();
+
+export const partyPatchBody = z
+  .object({ name: name.optional(), startsAt: time.optional(), lockAt: time.optional(), theme: z.enum(THEMES).optional() })
+  .strict()
+  .refine((body) => Object.values(body).some((value) => value !== undefined));
+
+export const guestsBody = z.object({ personIds: z.array(z.string().min(1)).max(500) }).strict();
+
+/** The response for something the rules refuse. A party you are not invited to does not exist. */
+export function refusalResponse(c: Context, refusal: Refusal): Response {
+  if (refusal === "not_guest") return apiError(c, 404, "not_found");
+  if (refusal === "not_author") return apiError(c, 403, refusal);
+  return apiError(c, 409, refusal);
+}

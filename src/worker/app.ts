@@ -3,6 +3,8 @@ import type { HealthResponse } from "../shared/api";
 import { remoteAccessKeys, type AccessKeys } from "./admin/auth";
 import { adminRoutes } from "./admin/routes";
 import { apiError, noStore, requireSameOriginJson } from "./lib/http";
+import { joinWithToken } from "./participant/auth";
+import { participantRoutes } from "./participant/routes";
 import { securityHeaders } from "./security";
 
 export interface AppOptions {
@@ -19,6 +21,10 @@ export function createApp({ accessKeys = remoteAccessKeys }: AppOptions = {}) {
 
   app.get("/api/health", (c) => c.json<HealthResponse>({ ok: true }));
   app.route("/api/admin", adminRoutes(accessKeys));
+  app.route("/api", participantRoutes());
+
+  // Personal links. The token never appears in the redirect.
+  app.get("/j/:token", (c) => joinWithToken(c, c.req.param("token")));
 
   app.notFound((c) => {
     if (c.req.path.startsWith("/api/")) {
