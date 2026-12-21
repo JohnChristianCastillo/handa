@@ -1,0 +1,53 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "handa",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+
+  // Production is served only from the custom domain.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "handa.johnchristiancastillo.com", "custom_domain": true }],
+
+  "assets": {
+    "not_found_handling": "single-page-application",
+    // These paths always reach the Worker; everything else is a static asset
+    // or the SPA fallback.
+    "run_worker_first": ["/api/*", "/j/*"]
+  },
+
+  // PEOPLE holds people and logins only, nothing specific to this app, so other
+  // apps can bind the same database. DB holds parties, dishes and claims.
+  // Migrations: PEOPLE first, then DB.
+  "d1_databases": [
+    {
+      "binding": "PEOPLE",
+      "database_name": "family-people",
+      "database_id": "039624da-b88b-4301-8360-1c05757f87d2",
+      "migrations_dir": "migrations-people"
+    },
+    {
+      "binding": "DB",
+      "database_name": "handa",
+      "database_id": "701cd68e-0117-4978-959a-25a202e84b6f",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Per-IP limits (Workers rate limiting, counted per Cloudflare location).
+  // Personal links and writes; the period is in seconds.
+  "ratelimits": [
+    { "name": "JOIN_LIMIT", "namespace_id": "7401", "simple": { "limit": 20, "period": 60 } },
+    { "name": "WRITE_LIMIT", "namespace_id": "7402", "simple": { "limit": 60, "period": 60 } }
+  ],
+
+  // Non-secret settings. Local overrides go in .dev.vars.
+  // ADMIN_EMAILS (comma-separated) and LINK_SECRET are Worker secrets, so they
+  // stay out of the repo.
+  "vars": {
+    "ENVIRONMENT": "production",
+    "ACCESS_TEAM_DOMAIN": "solitary-feather-26cb.cloudflareaccess.com",
+    "ACCESS_AUD": "135efeb6c800a12d0358cb09bc0c2176cb638f7ce117031921da14089a879c6d"
+  }
+}

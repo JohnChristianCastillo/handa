@@ -1,0 +1,7 @@
+# Copy to .dev.vars for local development. Never commit .dev.vars.
+ENVIRONMENT=development
+# Comma-separated. In production this is a Worker secret, not a var.
+ADMIN_EMAILS=admin@example.com
+# Any made-up value of 32+ characters for local links. In production this is a
+# Worker secret; never reuse the production value here.
+LINK_SECRET=local-development-only-link-secret-change-me
