@@ -5,7 +5,14 @@ import type { AdminPartySummary, Idea, MyParty, Party, PartyView, PersonRef } fr
 import { THEMES, type Course, type IdeaFacts, type Theme } from "../../shared/rules";
 import { newId } from "../lib/crypto";
 import { namesById, personRef as ref } from "./people";
-import { shoppingPersonIds, shoppingStatement, toShoppingItems, type ShoppingRow } from "./shopping";
+import {
+  ingredientStatements,
+  shoppingPersonIds,
+  shoppingStatement,
+  toShoppingItems,
+  type IngredientInput,
+  type ShoppingRow,
+} from "./shopping";
 
 interface PartyRow {
   id: string;
@@ -240,7 +247,10 @@ export interface IdeaInput {
   note: string | null;
 }
 
-/** Adds a dish and its idea in the party; with `cook`, that person takes it at once. */
+/**
+ * Adds a dish and its idea in the party, with its ingredients, all or nothing.
+ * With `cook`, that person takes it at once.
+ */
 export async function addIdea(
   db: D1Database,
   partyId: string,
@@ -248,6 +258,7 @@ export async function addIdea(
   suggestedBy: string,
   cook: string | null,
   now: number,
+  ingredients: readonly IngredientInput[] = [],
 ): Promise<string> {
   const dishId = newId();
   const ideaId = newId();
@@ -263,6 +274,7 @@ export async function addIdea(
       .bind(ideaId, partyId, dishId, input.name, input.course, input.note, suggestedBy, now, now),
   ];
   if (cook) statements.push(claimStatement(db, ideaId, cook, now));
+  statements.push(...ingredientStatements(db, partyId, ideaId, ingredients, suggestedBy, now));
   await db.batch(statements);
   return ideaId;
 }
@@ -305,7 +317,11 @@ export async function updateIdea(
   return result.meta.changes > 0;
 }
 
-/** Deletes an idea, ends its claims and unlinks its shopping items. With `authorId`, only if the author guard still holds. */
+/**
+ * Deletes an idea and ends its claims. Its ingredients that nobody has or is
+ * getting go too; the others stay on the list without the dish. With
+ * `authorId`, only if the author guard still holds.
+ */
 export async function deleteIdea(db: D1Database, ideaId: string, now: number, authorId: string | null): Promise<boolean> {
   const [deleted] = await db.batch([
     db
@@ -320,7 +336,13 @@ export async function deleteIdea(db: D1Database, ideaId: string, now: number, au
          AND EXISTS (SELECT 1 FROM party_dish WHERE id = ? AND deleted_at IS NOT NULL)`,
       )
       .bind(now, ideaId, ideaId),
-    // Its shopping items stay, without the link to the dish.
+    db
+      .prepare(
+        `UPDATE shopping_item SET deleted_at = ?1, updated_at = ?1
+         WHERE party_dish_id = ?2 AND deleted_at IS NULL AND bought_at IS NULL AND getting_by IS NULL
+         AND EXISTS (SELECT 1 FROM party_dish WHERE id = ?2 AND deleted_at IS NOT NULL)`,
+      )
+      .bind(now, ideaId),
     db
       .prepare(
         `UPDATE shopping_item SET party_dish_id = NULL, updated_at = ?1 WHERE party_dish_id = ?2

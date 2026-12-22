@@ -111,9 +111,13 @@ export function participantRoutes() {
     if ((await parties.liveIdeaCount(c.env.DB, loaded.party.id)) >= LIMITS.ideasPerParty) {
       return apiError(c, 409, "too_many_ideas");
     }
+    const ingredients = body.data.ingredients ?? [];
+    if (ingredients.length > 0 && (await shopping.liveItemCount(c.env.DB, loaded.party.id)) + ingredients.length > LIMITS.itemsPerParty) {
+      return apiError(c, 409, "too_many_items");
+    }
     const me = c.get("me").id;
     const { name, course, note = null, claim } = body.data;
-    await parties.addIdea(c.env.DB, loaded.party.id, { name, course, note }, me, claim ? me : null, now);
+    await parties.addIdea(c.env.DB, loaded.party.id, { name, course, note }, me, claim ? me : null, now, ingredients);
     return partyResponse(c, loaded.party.id, 201);
   });
 
@@ -195,7 +199,8 @@ export function participantRoutes() {
     const refusal = canUseShopping(loaded.viewer, loaded.party, now);
     if (refusal) return refusalResponse(c, refusal);
     const { name, amount = null, dishId = null } = body.data;
-    if (dishId && !(await shopping.isLiveDish(c.env.DB, loaded.party.id, dishId))) return apiError(c, 409, "not_found");
+    const dishProblem = await shopping.dishProblem(c.env.DB, loaded.party.id, dishId);
+    if (dishProblem) return apiError(c, 409, dishProblem);
     if ((await shopping.liveItemCount(c.env.DB, loaded.party.id)) >= LIMITS.itemsPerParty) {
       return apiError(c, 409, "too_many_items");
     }
@@ -211,8 +216,8 @@ export function participantRoutes() {
     const now = Date.now();
     const refusal = canChangeItem(loaded.viewer, loaded.party, loaded.item, now);
     if (refusal) return refusalResponse(c, refusal);
-    const dishId = body.data.dishId;
-    if (dishId && !(await shopping.isLiveDish(c.env.DB, loaded.party.id, dishId))) return apiError(c, 409, "not_found");
+    const dishProblem = await shopping.dishProblem(c.env.DB, loaded.party.id, body.data.dishId ?? null, loaded.itemId);
+    if (dishProblem) return apiError(c, 409, dishProblem);
     await shopping.updateItem(c.env.DB, loaded.itemId, body.data, now);
     return partyResponse(c, loaded.party.id);
   });

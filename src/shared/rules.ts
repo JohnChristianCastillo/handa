@@ -20,6 +20,8 @@ export const LIMITS = {
   amount: 40,
   /** Shopping items in one party that are not deleted. */
   itemsPerParty: 200,
+  /** Ingredients of one dish: the live shopping items linked to it. */
+  ingredientsPerDish: 40,
 } as const;
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -124,6 +126,19 @@ export interface ShoppingFacts {
   addedBy: string;
   gettingBy: string | null;
   boughtBy: string | null;
+  /** The live dish the item is an ingredient of, if any. */
+  dish?: IdeaFacts | null;
+}
+
+/** The author and the cooks of a dish: they look after its ingredients. */
+export function isDishTeam(viewer: Viewer, idea: IdeaFacts): boolean {
+  return viewer.kind === "guest" && (idea.suggestedBy === viewer.personId || idea.cookIds.includes(viewer.personId));
+}
+
+/** "Add ingredients" on a dish without any: for its author, its cooks and the host. */
+export function offersIngredients(viewer: Viewer, party: PartyTimes, idea: IdeaFacts, now: number): boolean {
+  if (canUseShopping(viewer, party, now) !== null || viewer.kind !== "guest") return false;
+  return viewer.isHost === true || isDishTeam(viewer, idea);
 }
 
 /** Adding items and marking any item as bought or not bought. */
@@ -133,11 +148,12 @@ export function canUseShopping(viewer: Viewer, party: PartyTimes, now: number): 
   return isUpcoming(party, now) ? null : "ended";
 }
 
-/** Editing or deleting an item: whoever added it, and the host. */
+/** Editing or deleting an item: whoever added it, the host, and the author and cooks of its dish. */
 export function canChangeItem(viewer: Viewer, party: PartyTimes, item: ShoppingFacts, now: number): Refusal | null {
   const refusal = canUseShopping(viewer, party, now);
   if (refusal || viewer.kind !== "guest") return refusal;
-  return viewer.isHost || item.addedBy === viewer.personId ? null : "not_author";
+  if (viewer.isHost || item.addedBy === viewer.personId) return null;
+  return item.dish && isDishTeam(viewer, item.dish) ? null : "not_author";
 }
 
 /** "I'll get this": one person per item, only while it is not bought. Saying it twice is fine. */

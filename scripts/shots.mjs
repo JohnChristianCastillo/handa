@@ -61,12 +61,19 @@ function item(name, amount, addedBy, { dish = null, gettingBy = null, boughtBy =
 
 const adobo = { id: mixedIdeas[0].id, name: "Chicken adobo" };
 const flan = { id: mixedIdeas[4].id, name: "Leche flan" };
+const turkey = { id: mixedIdeas[1].id, name: "Stuffed turkey" };
+const mousse = { id: mixedIdeas[6].id, name: "Chocolate mousse" };
 const mixedShopping = [
   item("Soy sauce", "1 bottle", marco, { dish: adobo, gettingBy: anna }),
+  item("Chicken thighs", "1.5 kg", anna, { dish: adobo }),
+  item("Garlic", "1 head", anna, { dish: adobo }),
   item("Condensed milk", "2 cans", rosa, { dish: flan, gettingBy: rosa }),
   item("Ice", "3 bags", anna),
   item("Calamansi", "1 kg", marco, { gettingBy: lola }),
   item("Paper plates", null, lola),
+  item("Whole turkey", "5 kg", marco, { dish: turkey }),
+  item("Bread for the stuffing", "1 loaf", marco, { dish: turkey }),
+  item("Dark chocolate", "200 g", anna, { dish: mousse }),
   item("Bay leaves", null, anna, { dish: adobo, boughtBy: marco }),
   item("Eggs", "12", rosa, { dish: flan, boughtBy: anna, gettingBy: anna }),
 ];
@@ -146,9 +153,14 @@ const SHOTS = [
   { name: "party-empty", path: "/p/empty" },
   { name: "party-locked", path: "/p/locked" },
   { name: "party-add-dialog", path: "/p/mixed", click: "Add an idea", fullPage: false },
+  { name: "party-add-ingredients", path: "/p/mixed-everyday", click: ["Add an idea", "Ingredients (optional)", "Add another"], fullPage: false },
+  { name: "party-ingredients-christmas", path: "/p/mixed", click: "Ingredients (", fullPage: false },
+  { name: "party-ingredients-everyday", path: "/p/mixed-everyday", click: "Ingredients (", fullPage: false },
   { name: "shopping-mixed-christmas", path: "/p/mixed/shopping" },
   { name: "shopping-mixed-everyday", path: "/p/mixed-everyday/shopping" },
   { name: "shopping-mixed-christmas-fold", path: "/p/mixed/shopping", fullPage: false },
+  { name: "shopping-waiting-christmas", path: "/p/mixed/shopping", click: "Show (" },
+  { name: "shopping-waiting-everyday", path: "/p/mixed-everyday/shopping", click: "Show (" },
   { name: "shopping-empty-everyday", path: "/p/empty/shopping" },
   { name: "shopping-empty-christmas", path: "/p/empty-christmas/shopping" },
   { name: "shopping-bought-everyday", path: "/p/locked/shopping" },
@@ -195,8 +207,8 @@ async function main() {
         });
         await page.goto(new URL(shot.path, base).href, { waitUntil: "networkidle" });
         await page.evaluate(() => document.fonts.ready);
-        if (shot.click) {
-          await page.getByRole("button", { name: shot.click }).first().click();
+        for (const name of [shot.click ?? []].flat()) {
+          await page.getByRole("button", { name }).first().click();
           await page.waitForTimeout(100);
         }
         const file = path.join(outDir, `${shot.name}-${viewportName}.png`);

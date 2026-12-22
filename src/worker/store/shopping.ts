@@ -2,7 +2,7 @@
 // instead of toggling it, so two people doing the same thing at once agree.
 
 import type { ShoppingItem } from "../../shared/api";
-import type { ShoppingFacts } from "../../shared/rules";
+import { LIMITS, type ShoppingFacts } from "../../shared/rules";
 import { newId } from "../lib/crypto";
 import { personRef } from "./people";
 
@@ -50,13 +50,24 @@ export function toShoppingItems(rows: readonly ShoppingRow[], names: Map<string,
   }));
 }
 
-/** The facts the rules need about one live item in a party, or null. */
+/** The facts the rules need about one live item in a party, with the live dish it belongs to, or null. */
 export async function itemFacts(db: D1Database, partyId: string, itemId: string): Promise<ShoppingFacts | null> {
   const row = await db
-    .prepare("SELECT added_by, getting_by, bought_by FROM shopping_item WHERE id = ? AND party_id = ? AND deleted_at IS NULL")
+    .prepare(
+      `SELECT s.added_by, s.getting_by, s.bought_by, d.suggested_by,
+         (SELECT json_group_array(c.person_id) FROM claim c WHERE c.party_dish_id = d.id AND c.ended_at IS NULL) AS cooks
+       FROM shopping_item s LEFT JOIN party_dish d ON d.id = s.party_dish_id AND d.deleted_at IS NULL
+       WHERE s.id = ? AND s.party_id = ? AND s.deleted_at IS NULL`,
+    )
     .bind(itemId, partyId)
-    .first<{ added_by: string; getting_by: string | null; bought_by: string | null }>();
-  return row ? { addedBy: row.added_by, gettingBy: row.getting_by, boughtBy: row.bought_by } : null;
+    .first<{ added_by: string; getting_by: string | null; bought_by: string | null; suggested_by: string | null; cooks: string | null }>();
+  if (!row) return null;
+  return {
+    addedBy: row.added_by,
+    gettingBy: row.getting_by,
+    boughtBy: row.bought_by,
+    dish: row.suggested_by ? { suggestedBy: row.suggested_by, cookIds: JSON.parse(row.cooks ?? "[]") as string[] } : null,
+  };
 }
 
 export async function liveItemCount(db: D1Database, partyId: string): Promise<number> {
@@ -65,6 +76,30 @@ export async function liveItemCount(db: D1Database, partyId: string): Promise<nu
     .bind(partyId)
     .first<{ n: number }>();
   return row?.n ?? 0;
+}
+
+/** Live items of a dish, apart from `exceptItemId` (the item being moved to it). */
+export async function dishItemCount(db: D1Database, dishId: string, exceptItemId = ""): Promise<number> {
+  const row = await db
+    .prepare("SELECT COUNT(*) AS n FROM shopping_item WHERE party_dish_id = ? AND id != ? AND deleted_at IS NULL")
+    .bind(dishId, exceptItemId)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+/**
+ * Why an item cannot belong to this dish, or null: it must be a live dish of
+ * the party, holding fewer than 40 other ingredients.
+ */
+export async function dishProblem(
+  db: D1Database,
+  partyId: string,
+  dishId: string | null,
+  itemId = "",
+): Promise<"not_found" | "too_many_ingredients" | null> {
+  if (!dishId) return null;
+  if (!(await isLiveDish(db, partyId, dishId))) return "not_found";
+  return (await dishItemCount(db, dishId, itemId)) >= LIMITS.ingredientsPerDish ? "too_many_ingredients" : null;
 }
 
 /** True when the dish is a live idea in this party. */
@@ -80,6 +115,33 @@ export interface ItemInput {
   name: string;
   amount: string | null;
   dishId: string | null;
+}
+
+/** An ingredient typed in the "Add an idea" form. `have`: it is already there. */
+export interface IngredientInput {
+  name: string;
+  amount: string | null;
+  have: boolean;
+}
+
+/** Inserts the ingredients of a new dish, to run in the same batch as the dish itself. */
+export function ingredientStatements(
+  db: D1Database,
+  partyId: string,
+  dishId: string,
+  ingredients: readonly IngredientInput[],
+  addedBy: string,
+  now: number,
+): D1PreparedStatement[] {
+  return ingredients.map((ingredient, index) =>
+    db
+      .prepare(
+        `INSERT INTO shopping_item (id, party_id, party_dish_id, name, amount, added_by, bought_by, bought_at, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)`,
+      )
+      // One millisecond apart, so they keep the order they were typed in.
+      .bind(newId(), partyId, dishId, ingredient.name, ingredient.amount, addedBy, ingredient.have ? addedBy : null, ingredient.have ? now : null, now + index),
+  );
 }
 
 export async function addItem(db: D1Database, partyId: string, input: ItemInput, addedBy: string, now: number): Promise<string> {

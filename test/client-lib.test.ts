@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Idea, ShoppingItem } from "../src/shared/api";
+import type { Idea, PersonRef, ShoppingItem } from "../src/shared/api";
 import type { Course } from "../src/shared/rules";
 import { brusselsParts, formatWhen, fromBrussels } from "../src/client/lib/dates";
 import { ideasByCourse, stillOpenSentence } from "../src/client/lib/party";
-import { itemLine, splitItems, toBuyCount, withMarks } from "../src/client/lib/shopping";
+import { deleteIngredientsText, dishIngredients, itemLine, splitItems, toBuyCount, withMarks } from "../src/client/lib/shopping";
 
 let seq = 0;
 function idea(course: Course, cooks: string[] = []): Idea {
@@ -83,17 +83,57 @@ describe("shopping list helpers", () => {
     return { id, name: id, amount: null, dish: null, addedBy: ana, gettingBy: null, boughtBy: null, boughtAt: null, createdAt: 1, ...extra };
   }
 
-  it("put items to buy oldest first and bought items newest first", () => {
+  const cooked = dishIdea("cooked", "main", [rosa]);
+  const uncooked = dishIdea("uncooked", "starter", []);
+  const later = dishIdea("later", "dessert", [ana]);
+  const ideas = [later, uncooked, cooked];
+  function dishIdea(id: string, course: Course, cooks: PersonRef[]): Idea {
+    return { id, name: id, course, note: null, suggestedBy: ana, cooks, createdAt: 1 };
+  }
+  const dishOf = (dish: Idea) => ({ id: dish.id, name: dish.name });
+
+  it("put items to buy by dish in party order, other things last, and what is there newest first", () => {
     const items = [
-      item("b", { createdAt: 2 }),
-      item("a", { createdAt: 1, gettingBy: rosa }),
+      item("ice", { createdAt: 1 }),
+      item("cream", { createdAt: 2, dish: dishOf(later) }),
+      item("soy-2", { createdAt: 4, dish: dishOf(cooked) }),
+      item("soy-1", { createdAt: 3, dish: dishOf(cooked), gettingBy: rosa }),
       item("x", { boughtBy: rosa, boughtAt: 10 }),
-      item("y", { boughtBy: rosa, boughtAt: 20 }),
+      item("y", { boughtBy: rosa, boughtAt: 20, dish: dishOf(uncooked) }),
     ];
-    const { toBuy, bought } = splitItems(items);
-    expect(toBuy.map((i) => i.id)).toEqual(["a", "b"]);
-    expect(bought.map((i) => i.id)).toEqual(["y", "x"]);
-    expect(toBuyCount(items)).toBe(2);
+    const { toBuy, waiting, gotIt } = splitItems(items, ideas);
+    expect(toBuy.map((group) => [group.dish?.id ?? null, group.items.map((i) => i.id)])).toEqual([
+      ["cooked", ["soy-1", "soy-2"]],
+      ["later", ["cream"]],
+      [null, ["ice"]],
+    ]);
+    expect(waiting).toEqual([]);
+    expect(gotIt.map((i) => i.id)).toEqual(["y", "x"]);
+    expect(toBuyCount(items, ideas)).toBe(4);
+  });
+
+  it("keep ingredients of a dish nobody makes waiting, unless someone is getting them", () => {
+    const items = [item("a", { dish: dishOf(uncooked) }), item("b", { dish: dishOf(uncooked), gettingBy: rosa }), item("c")];
+    const { toBuy, waiting } = splitItems(items, ideas);
+    expect(waiting.map((group) => [group.dish?.id, group.items.map((i) => i.id)])).toEqual([["uncooked", ["a"]]]);
+    expect(toBuy.map((group) => group.items.map((i) => i.id))).toEqual([["b"], ["c"]]);
+    expect(toBuyCount(items, ideas)).toBe(2);
+    // Someone takes the dish: its ingredients move to "To buy". Backing out moves them back.
+    const taken = ideas.map((each) => (each.id === "uncooked" ? { ...each, cooks: [ana] } : each));
+    expect(splitItems(items, taken).waiting).toEqual([]);
+    expect(toBuyCount(items, taken)).toBe(3);
+  });
+
+  it("count the ingredients of a dish that are there", () => {
+    const items = [item("a", { dish: dishOf(cooked), createdAt: 2 }), item("b", { dish: dishOf(cooked), boughtBy: rosa, boughtAt: 3, createdAt: 1 }), item("c")];
+    const { items: list, have } = dishIngredients(items, "cooked");
+    expect(list.map((i) => i.id)).toEqual(["b", "a"]);
+    expect(have).toBe(1);
+  });
+
+  it("say what deleting a dish does to its ingredients", () => {
+    expect(deleteIngredientsText([item("a")])).toBe("Its ingredients are removed from the shopping list too.");
+    expect(deleteIngredientsText([item("a"), item("b", { gettingBy: rosa })])).toMatch(/^Its ingredients that nobody has or is getting/);
   });
 
   it("show a mark at once, before the server answers", () => {
@@ -104,11 +144,14 @@ describe("shopping list helpers", () => {
     expect(withMarks(items, {}, ana, 99)).toEqual(items);
   });
 
-  it("say who added or bought an item, and for which dish", () => {
+  it("say who added an item or has it, and for which dish when asked", () => {
     const dish = { id: "d", name: "Chicken adobo" };
-    expect(itemLine(item("a", { dish, addedBy: rosa }), "ana")).toBe("For Chicken adobo, added by Rosa");
-    expect(itemLine(item("a"), "ana")).toBe("Added by you");
-    expect(itemLine(item("a", { boughtBy: rosa, boughtAt: 1 }), "ana")).toBe("Bought by Rosa");
-    expect(itemLine(item("a", { dish, boughtBy: ana, boughtAt: 1 }), "ana")).toBe("For Chicken adobo, bought by you");
+    expect(itemLine(item("a", { dish, addedBy: rosa }), "ana", true)).toBe("For Chicken adobo, added by Rosa");
+    expect(itemLine(item("a", { dish, addedBy: rosa }), "ana", false)).toBe("Added by Rosa");
+    expect(itemLine(item("a"), "ana", true)).toBe("");
+    expect(itemLine(item("a", { dish }), "ana", true)).toBe("For Chicken adobo");
+    expect(itemLine(item("a", { boughtBy: rosa, boughtAt: 1 }), "ana", false)).toBe("Rosa has it");
+    expect(itemLine(item("a", { dish, boughtBy: ana, boughtAt: 1 }), "ana", true)).toBe("For Chicken adobo, you have it");
+    expect(itemLine(item("a", { dish, boughtBy: ana, boughtAt: 1 }), "ana", false)).toBe("You have it");
   });
 });

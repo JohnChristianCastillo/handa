@@ -68,6 +68,8 @@ export const SHARED_VARIABLES = [
   "--hd-dialog-max",
   "--hd-course-gap",
   "--hd-dish-pad",
+  "--hd-item-pad", // shopping rows: compact, for use in the shop
+  "--hd-group-head-space", // above a dish heading inside a shopping tray
   "--hd-space-1",
   "--hd-space-2",
   "--hd-space-3",

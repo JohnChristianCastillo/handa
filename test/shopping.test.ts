@@ -265,22 +265,6 @@ describe("shopping list: getting it", () => {
     expect((await adminRequest(`/people/${w.ben.id}`, { method: "DELETE" })).status).toBe(204);
     expect(await itemNow(w, salt.id)).toMatchObject({ gettingBy: null });
   });
-
-  it("keeps the items of a deleted dish and drops the link to it", async () => {
-    const w = await setup();
-    const view = await apiJson<PartyView>(`/parties/${w.partyId}/ideas`, {
-      method: "POST",
-      cookie: w.cookies.ana,
-      body: { name: "Adobo", course: "main" },
-    });
-    const adobo = view.ideas[0]!;
-    const soy = await addItem(w, w.cookies.ben, "Soy sauce", { dishId: adobo.id });
-    expect(soy.dish).toEqual({ id: adobo.id, name: "Adobo" });
-    await apiJson(`/parties/${w.partyId}/ideas/${adobo.id}`, { method: "DELETE", cookie: w.cookies.ana });
-    expect(await itemNow(w, soy.id)).toMatchObject({ name: "Soy sauce", dish: null });
-    const row = await env.DB.prepare("SELECT party_dish_id FROM shopping_item WHERE id = ?").bind(soy.id).first();
-    expect(row).toEqual({ party_dish_id: null });
-  });
 });
 
 describe("shopping list: admin", () => {

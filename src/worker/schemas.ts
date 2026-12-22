@@ -19,15 +19,6 @@ const time = z.number().int().min(0).max(8.64e15);
 
 export const emptyBody = z.object({}).strict();
 
-export const ideaBody = z.object({ name, course, note: note.optional(), claim: z.boolean().optional() }).strict();
-
-export const ideaPatchBody = z
-  .object({ name: name.optional(), course: course.optional(), note: note.optional() })
-  .strict()
-  .refine((body) => Object.values(body).some((value) => value !== undefined));
-
-export const adminIdeaBody = ideaBody.extend({ suggestedBy: z.string().min(1) });
-
 /** Empty text clears the amount. */
 const amount = z
   .string()
@@ -36,6 +27,27 @@ const amount = z
   .nullable()
   .transform((value) => (value ? value : null));
 const dishId = z.string().min(1).max(100).nullable();
+
+/** The ingredients typed with a new idea. One invalid row refuses the whole idea. */
+const ingredients = z
+  .array(
+    z
+      .object({ name, amount: amount.optional(), have: z.boolean().optional() })
+      .strict()
+      .transform(({ name, amount = null, have = false }) => ({ name, amount, have })),
+  )
+  .max(LIMITS.ingredientsPerDish);
+
+export const ideaBody = z
+  .object({ name, course, note: note.optional(), claim: z.boolean().optional(), ingredients: ingredients.optional() })
+  .strict();
+
+export const ideaPatchBody = z
+  .object({ name: name.optional(), course: course.optional(), note: note.optional() })
+  .strict()
+  .refine((body) => Object.values(body).some((value) => value !== undefined));
+
+export const adminIdeaBody = ideaBody.extend({ suggestedBy: z.string().min(1) });
 
 export const shoppingBody = z.object({ name, amount: amount.optional(), dishId: dishId.optional() }).strict();
 

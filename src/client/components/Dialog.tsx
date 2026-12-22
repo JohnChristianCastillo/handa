@@ -36,8 +36,9 @@ export function Dialog({ open, onClose, title, children, actions }: DialogProps)
       ref={ref}
       className="hd-dialog"
       aria-labelledby={titleId}
-      onClose={() => {
-        if (open) onClose();
+      onClose={(event) => {
+        // A dialog opened from inside this one closes on its own.
+        if (open && event.target === event.currentTarget) onClose();
       }}
       onPointerDown={(event) => {
         pressOnBackdrop.current = event.target === event.currentTarget;

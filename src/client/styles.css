@@ -153,6 +153,7 @@ body {
 }
 
 .hd-empty {
+  margin: 0;
   padding: var(--hd-dish-pad) 0;
   color: var(--hd-ink-muted);
 }
@@ -177,14 +178,17 @@ body {
   padding-inline: var(--hd-tray-pad);
 }
 
-.hd-dish--mine:first-child {
+/* The first and last row of a tray, also inside dish groups on the shopping list. */
+.hd-tray > .hd-dish--mine:first-child,
+.hd-tray > .hd-group:first-child > .hd-group-list:first-child > .hd-dish--mine:first-child {
   margin-top: calc(-1 * var(--hd-space-1));
   padding-top: calc(var(--hd-dish-pad) + var(--hd-space-1));
   border-top-left-radius: calc(var(--hd-tray-radius) - var(--hd-tray-rim));
   border-top-right-radius: calc(var(--hd-tray-radius) - var(--hd-tray-rim));
 }
 
-.hd-dish--mine:last-child {
+.hd-tray > .hd-dish--mine:last-child,
+.hd-tray > .hd-group:last-child > .hd-group-list > .hd-dish--mine:last-child {
   margin-bottom: calc(-1 * var(--hd-space-1));
   padding-bottom: calc(var(--hd-dish-pad) + var(--hd-space-1));
   border-bottom-left-radius: calc(var(--hd-tray-radius) - var(--hd-tray-rim));
@@ -303,9 +307,21 @@ body {
   gap: var(--hd-space-4);
 }
 
+/* Compact, because people use the list in the shop. */
 .hd-item {
   grid-template-columns: var(--hd-touch) 1fr auto auto;
-  gap: var(--hd-space-2) var(--hd-space-4);
+  gap: var(--hd-space-1) var(--hd-space-4);
+  padding-block: var(--hd-item-pad);
+}
+
+.hd-tray > .hd-item.hd-dish--mine:first-child,
+.hd-tray > .hd-group:first-child > .hd-group-list:first-child > .hd-item.hd-dish--mine:first-child {
+  padding-top: calc(var(--hd-item-pad) + var(--hd-space-1));
+}
+
+.hd-tray > .hd-item.hd-dish--mine:last-child,
+.hd-tray > .hd-group:last-child > .hd-group-list > .hd-item.hd-dish--mine:last-child {
+  padding-bottom: calc(var(--hd-item-pad) + var(--hd-space-1));
 }
 
 .hd-item-check {
@@ -373,6 +389,95 @@ body {
 .hd-item--bought .hd-dish-name,
 .hd-item--bought .hd-item-amount {
   color: var(--hd-ink-muted);
+}
+
+/* Items of one dish under its name as a small heading. */
+.hd-group + .hd-group {
+  border-top: var(--hd-line-width) solid var(--hd-line);
+}
+
+/* Space above and below, so a green band never touches the heading. */
+.hd-group-name {
+  margin: var(--hd-group-head-space) 0 var(--hd-space-2);
+  font-weight: 700;
+  font-size: var(--hd-size-body);
+  line-height: var(--hd-line-heading);
+  color: var(--hd-ink);
+  overflow-wrap: anywhere;
+}
+
+.hd-group-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hd-waiting-hint {
+  margin: 0 var(--hd-space-1) var(--hd-space-3);
+}
+
+/* The ingredients dialog: the same rows, with the band reaching the dialog's edges. */
+.hd-ingredients .hd-dish--mine {
+  margin-inline: calc(-1 * var(--hd-space-5));
+  padding-inline: var(--hd-space-5);
+}
+
+.hd-ingredients .hd-group-list {
+  margin-top: var(--hd-space-2);
+}
+
+.hd-shop-form--dish {
+  margin-top: var(--hd-space-4);
+  padding-top: var(--hd-space-4);
+  border-top: var(--hd-line-width) solid var(--hd-line);
+}
+
+.hd-shop-form--dish .hd-shop-fields {
+  grid-template-columns: 2fr 1fr;
+}
+
+.hd-shop-form--dish .hd-shop-add {
+  justify-self: start;
+}
+
+/* "Ingredients (optional)" in the add form: closed until asked for, then rows in place. */
+.hd-open-part {
+  justify-self: start;
+}
+
+.hd-part {
+  display: grid;
+  gap: var(--hd-space-2);
+  justify-items: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.hd-part > legend {
+  padding: 0;
+}
+
+.hd-ingredient-rows {
+  justify-self: stretch;
+  display: grid;
+  gap: var(--hd-space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hd-ingredient-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--hd-space-1) var(--hd-space-3);
+  align-items: end;
+}
+
+.hd-ingredient-error,
+.hd-ingredient-have {
+  grid-column: 1 / -1;
 }
 
 /* "Who gets it": a place card a size smaller than on the dishes. */

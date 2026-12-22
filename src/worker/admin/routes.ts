@@ -233,7 +233,11 @@ export function adminRoutes(accessKeys: AccessKeys) {
     const { suggestedBy, claim, name, course, note = null } = body.data;
     if (!(await parties.isGuest(c.env.DB, party.id, suggestedBy))) return apiError(c, 400, "not_a_guest");
     if ((await parties.liveIdeaCount(c.env.DB, party.id)) >= LIMITS.ideasPerParty) return apiError(c, 409, "too_many_ideas");
-    await parties.addIdea(c.env.DB, party.id, { name, course, note }, suggestedBy, claim ? suggestedBy : null, now);
+    const ingredients = body.data.ingredients ?? [];
+    if (ingredients.length > 0 && (await shopping.liveItemCount(c.env.DB, party.id)) + ingredients.length > LIMITS.itemsPerParty) {
+      return apiError(c, 409, "too_many_items");
+    }
+    await parties.addIdea(c.env.DB, party.id, { name, course, note }, suggestedBy, claim ? suggestedBy : null, now, ingredients);
     return partyResponse(c, party.id, 201);
   });
 
@@ -306,7 +310,8 @@ export function adminRoutes(accessKeys: AccessKeys) {
     const host = await people.getHost(c.env.PEOPLE);
     if (!host) return apiError(c, 409, "no_host");
     const { name, amount = null, dishId = null } = body.data;
-    if (dishId && !(await shopping.isLiveDish(c.env.DB, party.id, dishId))) return apiError(c, 409, "not_found");
+    const dishProblem = await shopping.dishProblem(c.env.DB, party.id, dishId);
+    if (dishProblem) return apiError(c, 409, dishProblem);
     if ((await shopping.liveItemCount(c.env.DB, party.id)) >= LIMITS.itemsPerParty) return apiError(c, 409, "too_many_items");
     await shopping.addItem(c.env.DB, party.id, { name, amount, dishId }, host.id, now);
     return partyResponse(c, party.id, 201);

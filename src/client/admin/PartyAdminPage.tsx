@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import { api, apiPath } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { ideasByCourse } from "../lib/party";
-import { itemLine, splitItems } from "../lib/shopping";
+import { deleteIngredientsText, dishIngredients, itemLine, splitItems } from "../lib/shopping";
 import { useApiData } from "../lib/useApiData";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "../components/Field";
@@ -82,7 +82,9 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
   const ideaPath = (ideaId: string) => `${base}/ideas/${encodeURIComponent(ideaId)}`;
   const cookPath = (ideaId: string, personId: string) => `${ideaPath(ideaId)}/cooks/${encodeURIComponent(personId)}`;
   const itemPath = (itemId: string, part = "") => `${base}/shopping/${encodeURIComponent(itemId)}${part}`;
-  const { toBuy, bought } = splitItems(shopping);
+  const sections = splitItems(shopping, ideas);
+  const listed = [...sections.toBuy, ...sections.waiting].flatMap((group) => group.items).concat(sections.gotIt);
+  const deletingIngredients = lastDeleting ? dishIngredients(shopping, lastDeleting.id).items : [];
 
   return (
     <>
@@ -145,13 +147,13 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
         <h2 className="hd-heading on-ground">{t("adminParty.shoppingTitle")}</h2>
         {shopping.length === 0 ? <p className="on-ground">{t("adminParty.noItems")}</p> : null}
         <ul className="hd-admin-list">
-          {[...toBuy, ...bought].map((item) => (
+          {listed.map((item) => (
             <li key={item.id} className="hd-panel hd-admin-idea">
               <h3 className="hd-dish-name">
                 {item.name}
                 {item.amount ? `, ${item.amount}` : ""}
               </h3>
-              <p className="hd-dish-note">{itemLine(item, "")}</p>
+              <p className="hd-dish-note">{itemLine(item, "", true)}</p>
               {!item.boughtBy && item.gettingBy ? <p>{t("adminParty.gettingBy", { name: item.gettingBy.name })}</p> : null}
               <div className="hd-dish-actions">
                 <button
@@ -221,6 +223,7 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
         }}
       >
         <p>{t("confirm.delete")}</p>
+        {deletingIngredients.length > 0 ? <p>{deleteIngredientsText(deletingIngredients)}</p> : null}
       </ConfirmDialog>
     </>
   );

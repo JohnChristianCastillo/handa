@@ -1,13 +1,22 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import type { Idea, ParticipantPartyResponse } from "../../shared/api";
-import { canAddIdea, canChangeIdea, canClaim, canUnclaim, partyPhase, type Course, type Viewer } from "../../shared/rules";
+import {
+  canAddIdea,
+  canChangeIdea,
+  canClaim,
+  canUnclaim,
+  offersIngredients,
+  partyPhase,
+  type Course,
+  type Viewer,
+} from "../../shared/rules";
 import { t } from "../i18n";
 import { api, ApiRequestError, apiPath } from "../lib/api";
 import { formatWhen } from "../lib/dates";
 import { changedMessage, errorMessage } from "../lib/errors";
 import { ideasByCourse, stillOpenSentence } from "../lib/party";
-import { toBuyCount, withMarks, type PendingMarks } from "../lib/shopping";
+import { deleteIngredientsText, dishIngredients, toBuyCount, withMarks, type PendingMarks } from "../lib/shopping";
 import { useApiData, useNow } from "../lib/useApiData";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
@@ -15,7 +24,7 @@ import { LoadError } from "../components/LoadError";
 import { useToast } from "../components/Toast";
 import { IdeaForm, type IdeaValues } from "./IdeaForm";
 import { Loading, Message, Shell, SignedOut } from "./Shell";
-import { ShoppingList } from "./ShoppingList";
+import { IngredientsDialog, ShoppingList } from "./ShoppingList";
 
 export type PartyTab = "dishes" | "shopping";
 
@@ -63,7 +72,8 @@ type Pending =
   | { kind: "edit"; idea: Idea }
   | { kind: "late"; idea: Idea }
   | { kind: "backOut"; idea: Idea }
-  | { kind: "delete"; idea: Idea };
+  | { kind: "delete"; idea: Idea }
+  | { kind: "ingredients"; idea: Idea };
 
 interface BoardProps {
   tab: PartyTab;
@@ -85,6 +95,8 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
 
   const viewer: Viewer = { kind: "guest", personId: me.id, isHost: view.meIsHost };
   const phase = partyPhase(party, now);
+  const items = withMarks(view.shopping, marks, me, now);
+  const shoppingProps = { view, now, viewer, marks, setMarks, setView, reload };
   const base = apiPath`/api/parties/${party.id}`;
   const ideaPath = (ideaId: string, claim = false) => `${base}/ideas/${encodeURIComponent(ideaId)}${claim ? "/claim" : ""}`;
 
@@ -130,13 +142,15 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
     if (pending?.kind === "edit") {
       return write(ideaPath(pending.idea.id), "PATCH", { name: values.name, course: values.course, note });
     }
-    const error = await write(`${base}/ideas`, "POST", { name: values.name, course: values.course, note, claim: values.claim });
+    const ingredients = values.ingredients.map((row) => ({ name: row.name, amount: row.amount || null, have: row.have }));
+    const error = await write(`${base}/ideas`, "POST", { name: values.name, course: values.course, note, claim: values.claim, ingredients });
     if (!error) toast(t("idea.added", { name: values.name }));
     return error;
   }
 
   const close = () => setPending(null);
   const confirmIdea = shown && shown.kind !== "add" ? shown.idea : null;
+  const confirmIngredients = confirmIdea ? dishIngredients(items, confirmIdea.id).items : [];
 
   return (
     <Shell theme={party.theme} me={me}>
@@ -151,11 +165,9 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
         {tab === "dishes" && phase !== "over" ? <p className="hd-gaps">{stillOpenSentence(ideas)}</p> : null}
       </div>
 
-      <PartyTabs partyId={party.id} tab={tab} toBuy={toBuyCount(withMarks(view.shopping, marks, me, now))} />
+      <PartyTabs partyId={party.id} tab={tab} toBuy={toBuyCount(items, ideas)} />
 
-      {tab === "shopping" ? (
-        <ShoppingList view={view} now={now} viewer={viewer} marks={marks} setMarks={setMarks} setView={setView} reload={reload} />
-      ) : null}
+      {tab === "shopping" ? <ShoppingList {...shoppingProps} /> : null}
 
       {tab === "dishes" && ideasByCourse(ideas).map(([course, list]) => (
         <section className="hd-course" key={course} aria-labelledby={`course-${course}`}>
@@ -181,6 +193,9 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
               const facts = { suggestedBy: idea.suggestedBy.id, cookIds: idea.cooks.map((cook) => cook.id) };
               const canTake = !mine && canClaim(viewer, party, now) === null;
               const canChange = canChangeIdea(viewer, party, facts, now) === null;
+              const ingredients = dishIngredients(items, idea.id);
+              const total = ingredients.items.length;
+              const showIngredients = total > 0 || offersIngredients(viewer, party, facts, now);
               return (
                 <li className={mine ? "hd-dish hd-dish--mine" : "hd-dish"} key={idea.id}>
                   <div>
@@ -204,7 +219,7 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
                     )}
                     {idea.cooks.length === 0 ? <li className="hd-place hd-place--open">{t("party.nobody")}</li> : null}
                   </ul>
-                  {canTake || (mine && canUnclaim(viewer, party, now) === null) || canChange ? (
+                  {canTake || (mine && canUnclaim(viewer, party, now) === null) || canChange || showIngredients ? (
                     <div className="hd-dish-actions">
                       {canTake && idea.cooks.length === 0 ? (
                         <button type="button" className="hd-btn hd-btn--primary" disabled={busy} onClick={() => take(idea)}>
@@ -219,6 +234,11 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
                       {mine && canUnclaim(viewer, party, now) === null ? (
                         <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => open({ kind: "backOut", idea })}>
                           {t("party.backOut")}
+                        </button>
+                      ) : null}
+                      {showIngredients ? (
+                        <button type="button" className="hd-btn hd-btn--text" onClick={() => open({ kind: "ingredients", idea })}>
+                          {total > 0 ? t("ingredients.button", { have: ingredients.have, total }) : t("ingredients.add")}
                         </button>
                       ) : null}
                       {canChange ? (
@@ -249,8 +269,8 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
           <IdeaForm
             initial={
               shown.kind === "edit"
-                ? { name: shown.idea.name, course: shown.idea.course, note: shown.idea.note ?? "", claim: false }
-                : { name: "", course: shown.course, note: "", claim: false }
+                ? { name: shown.idea.name, course: shown.idea.course, note: shown.idea.note ?? "", claim: false, ingredients: [] }
+                : { name: "", course: shown.course, note: "", claim: false, ingredients: [] }
             }
             withClaim={shown.kind === "add"}
             locked={phase === "locked"}
@@ -280,7 +300,11 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
         onClose={close}
         onConfirm={() => confirmIdea && void writeAndToast(ideaPath(confirmIdea.id, true), "DELETE")}
       >
-        <p>{t("confirm.backOut")}</p>
+        <p>
+          {confirmIdea?.cooks.length === 1 && confirmIngredients.some((item) => item.boughtAt === null)
+            ? t("confirm.backOutLast")
+            : t("confirm.backOut")}
+        </p>
       </ConfirmDialog>
 
       <ConfirmDialog
@@ -293,7 +317,15 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
         onConfirm={() => confirmIdea && void writeAndToast(ideaPath(confirmIdea.id), "DELETE")}
       >
         <p>{t("confirm.delete")}</p>
+        {confirmIngredients.length > 0 ? <p>{deleteIngredientsText(confirmIngredients)}</p> : null}
       </ConfirmDialog>
+
+      <IngredientsDialog
+        {...shoppingProps}
+        open={pending?.kind === "ingredients"}
+        idea={shown?.kind === "ingredients" ? (ideas.find((idea) => idea.id === shown.idea.id) ?? shown.idea) : null}
+        onClose={close}
+      />
     </Shell>
   );
 }
