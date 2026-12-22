@@ -38,7 +38,7 @@ function party(id, name, startsIn, theme = "everyday") {
 let ideaSeq = 0;
 function idea(name, course, suggestedBy, cooks, note = null) {
   ideaSeq++;
-  return { id: `idea-${ideaSeq}`, name, course, note, suggestedBy, cooks, photoId: null, createdAt: now - (100 - ideaSeq) * HOUR };
+  return { id: `idea-${ideaSeq}`, name, course, note, suggestedBy, cooks, photoId: null, hasRecipe: false, createdAt: now - (100 - ideaSeq) * HOUR };
 }
 
 const mixedIdeas = [
@@ -56,6 +56,22 @@ const mixedIdeas = [
 mixedIdeas[0].photoId = "photo-adobo";
 mixedIdeas[2].photoId = "photo-rice";
 mixedIdeas[4].photoId = "photo-flan";
+// Recipes: link and text (adobo), only a link (garlic rice), only text (leche flan).
+const RECIPES = {
+  [mixedIdeas[0].id]: {
+    url: "https://www.example.com/recipes/chicken-adobo",
+    body: "1 kg chicken thighs\n1/2 cup soy sauce\n1/3 cup cane vinegar\n1 head garlic, crushed\n3 bay leaves\n\nMarinate the chicken in soy sauce and garlic for an hour. Simmer everything with the vinegar, uncovered, for 30 minutes, then let the sauce reduce until glossy.",
+    updatedAt: now,
+  },
+  [mixedIdeas[2].id]: { url: "https://panlasangpinoy.example.org/garlic-fried-rice/", body: null, updatedAt: now },
+  [mixedIdeas[4].id]: {
+    url: null,
+    body: "Lola's way, for one llanera:\n\n10 egg yolks\n1 can condensed milk\n1 can evaporated milk\n1 tsp calamansi zest\n\nCaramel first: melt 1/2 cup sugar in the llanera until amber. Mix the rest gently, without foam, strain it twice and pour it over the caramel. Steam on low heat for 40 minutes with a cloth under the lid. Cool, then chill overnight before turning it out.",
+    updatedAt: now,
+  },
+};
+for (const id of Object.keys(RECIPES)) mixedIdeas.find((one) => one.id === id).hasRecipe = true;
+
 const PHOTOS = {
   "photo-adobo": { width: 1600, height: 1200, ground: "#7a4a2a", shapes: ['<ellipse cx="50%" cy="55%" rx="38%" ry="34%" fill="#f4efe4"/>', '<circle cx="42%" cy="50%" r="11%" fill="#5b3418"/>', '<circle cx="58%" cy="60%" r="10%" fill="#6e4021"/>', '<circle cx="55%" cy="42%" r="7%" fill="#4a2a12"/>'] },
   "photo-rice": { width: 1200, height: 1200, ground: "#3f6e8c", shapes: ['<circle cx="50%" cy="50%" r="40%" fill="#ffffff"/>', '<circle cx="50%" cy="50%" r="30%" fill="#f3ead2"/>', '<circle cx="44%" cy="46%" r="3%" fill="#c99a3b"/>', '<circle cx="57%" cy="55%" r="3%" fill="#c99a3b"/>'] },
@@ -162,6 +178,8 @@ function answer(pathname, { signedOut }) {
     const svg = photoSvg(photo[1], Boolean(photo[2]));
     return svg ? [200, svg] : [404, { error: "not_found" }];
   }
+  const recipe = /^\/api\/parties\/[\w-]+\/ideas\/([\w-]+)\/recipe$/.exec(pathname);
+  if (recipe) return [200, { recipe: RECIPES[recipe[1]] ?? null }];
   if (pathname === "/api/me") return signedOut ? [401, { error: "not_logged_in" }] : [200, me];
   const participant = /^\/api\/parties\/([\w-]+)$/.exec(pathname);
   if (participant) {
@@ -190,6 +208,14 @@ const SHOTS = [
   { name: "party-add-ingredients", path: "/p/mixed-everyday", click: ["Add an idea", "Ingredients (optional)", "Add another"], fullPage: false },
   { name: "party-ingredients-christmas", path: "/p/mixed", click: "Ingredients (", fullPage: false },
   { name: "party-ingredients-everyday", path: "/p/mixed-everyday", click: "Ingredients (", fullPage: false },
+  { name: "recipe-both-christmas", path: "/p/mixed", dish: "Chicken adobo", click: "Recipe", fullPage: false },
+  { name: "recipe-both-everyday", path: "/p/mixed-everyday", dish: "Chicken adobo", click: "Recipe", fullPage: false },
+  { name: "recipe-link", path: "/p/mixed-everyday", dish: "Garlic rice", click: "Recipe", fullPage: false },
+  { name: "recipe-text", path: "/p/mixed", dish: "Leche flan", click: "Recipe", fullPage: false },
+  { name: "recipe-edit-christmas", path: "/p/mixed", dish: "Chicken adobo", click: "Edit photo and recipe", fullPage: false },
+  { name: "recipe-edit-everyday", path: "/p/mixed-everyday", dish: "Chicken adobo", click: "Edit photo and recipe", fullPage: false },
+  { name: "recipe-edit-bad-link", path: "/p/mixed-everyday", dish: "Chocolate mousse", click: "Add photo or recipe", fill: ["Link to the recipe (optional)", "javascript:alert(1)"], submit: "Save", fullPage: false },
+  { name: "recipe-edit-discard", path: "/p/mixed-everyday", dish: "Chocolate mousse", click: "Add photo or recipe", fill: ["Recipe (optional)", "Mix, chill, serve."], press: "Escape", fullPage: false },
   { name: "shopping-mixed-christmas", path: "/p/mixed/shopping" },
   { name: "shopping-mixed-everyday", path: "/p/mixed-everyday/shopping" },
   { name: "shopping-mixed-christmas-fold", path: "/p/mixed/shopping", fullPage: false },
@@ -247,10 +273,16 @@ async function main() {
         await page.goto(new URL(shot.path, base).href, { waitUntil: "networkidle" });
         await page.evaluate(() => document.fonts.ready);
         if (shot.check) await page.getByRole("checkbox", { name: shot.check }).check();
+        // With `dish`, buttons are looked up by their exact name inside that dish's row.
+        const scope = shot.dish ? page.locator("li.hd-dish", { has: page.getByRole("heading", { name: shot.dish, exact: true }) }) : page;
         for (const name of [shot.click ?? []].flat()) {
-          await page.getByRole("button", { name }).first().click();
+          await scope.getByRole("button", { name, exact: Boolean(shot.dish) }).first().click();
           await page.waitForTimeout(100);
         }
+        if (shot.fill) await page.getByLabel(shot.fill[0], { exact: true }).fill(shot.fill[1]);
+        if (shot.submit) await page.getByRole("button", { name: shot.submit, exact: true }).click();
+        if (shot.press) await page.keyboard.press(shot.press);
+        if (shot.fill || shot.submit || shot.press) await page.waitForTimeout(150);
         const file = path.join(outDir, `${shot.name}-${viewportName}.png`);
         await page.screenshot({ path: file, fullPage: shot.fullPage ?? true, animations: "disabled" });
         count++;

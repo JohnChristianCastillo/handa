@@ -8,11 +8,16 @@ interface DialogProps {
   children: ReactNode;
   /** Buttons shown at the bottom, e.g. cancel and confirm. */
   actions?: ReactNode;
+  /**
+   * Escape asks `onClose` instead of closing at once, so the owner can ask
+   * first, e.g. when typed text is not saved yet.
+   */
+  guarded?: boolean;
 }
 
 // Modal dialog built on the native <dialog> element (focus trap, Escape, backdrop).
 // Keep it mounted and switch `open`: closing it returns focus to where it was.
-export function Dialog({ open, onClose, title, children, actions }: DialogProps) {
+export function Dialog({ open, onClose, title, children, actions, guarded = false }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   // Whether the current press started on the backdrop. A text selection that
@@ -36,9 +41,18 @@ export function Dialog({ open, onClose, title, children, actions }: DialogProps)
       ref={ref}
       className="hd-dialog"
       aria-labelledby={titleId}
+      onCancel={(event) => {
+        if (guarded && event.target === event.currentTarget) {
+          event.preventDefault();
+          onClose();
+        }
+      }}
       onClose={(event) => {
         // A dialog opened from inside this one closes on its own.
-        if (open && event.target === event.currentTarget) onClose();
+        if (!open || event.target !== event.currentTarget) return;
+        // Browsers close anyway on a second Escape: open it again and let the owner decide.
+        if (guarded) event.currentTarget.showModal();
+        onClose();
       }}
       onPointerDown={(event) => {
         pressOnBackdrop.current = event.target === event.currentTarget;

@@ -56,6 +56,8 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
   const [lastDeleting, setLastDeleting] = useState<Idea | null>(null);
   const [removingPhoto, setRemovingPhoto] = useState<Idea | null>(null);
   const [lastRemovingPhoto, setLastRemovingPhoto] = useState<Idea | null>(null);
+  const [removingRecipe, setRemovingRecipe] = useState<Idea | null>(null);
+  const [lastRemovingRecipe, setLastRemovingRecipe] = useState<Idea | null>(null);
   const [deletingItem, setDeletingItem] = useState<ShoppingItem | null>(null);
   const [lastDeletingItem, setLastDeletingItem] = useState<ShoppingItem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -132,6 +134,10 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
                     onRemovePhoto={() => {
                       setRemovingPhoto(idea);
                       setLastRemovingPhoto(idea);
+                    }}
+                    onRemoveRecipe={() => {
+                      setRemovingRecipe(idea);
+                      setLastRemovingRecipe(idea);
                     }}
                   />
                 ))}
@@ -247,6 +253,21 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
       >
         <p>{t("photo.removeBody")}</p>
       </ConfirmDialog>
+
+      <ConfirmDialog
+        open={removingRecipe !== null}
+        title={t("recipe.removeTitle", { name: lastRemovingRecipe?.name ?? "" })}
+        confirmLabel={t("recipe.remove")}
+        danger
+        busy={busy}
+        onClose={() => setRemovingRecipe(null)}
+        onConfirm={() => {
+          if (!removingRecipe) return;
+          void act(`${ideaPath(removingRecipe.id)}/recipe`, "DELETE").then(() => setRemovingRecipe(null));
+        }}
+      >
+        <p>{t("recipe.removeBody")}</p>
+      </ConfirmDialog>
     </>
   );
 }
@@ -308,9 +329,10 @@ interface AdminIdeaProps {
   onRemoveCook: (personId: string) => void;
   onDelete: () => void;
   onRemovePhoto: () => void;
+  onRemoveRecipe: () => void;
 }
 
-function AdminIdea({ idea, guests, busy, onClaim, onRemoveCook, onDelete, onRemovePhoto }: AdminIdeaProps) {
+function AdminIdea({ idea, guests, busy, onClaim, onRemoveCook, onDelete, onRemovePhoto, onRemoveRecipe }: AdminIdeaProps) {
   const free = guests.filter((guest) => !idea.cooks.some((cook) => cook.id === guest.id));
   const [claimFor, setClaimFor] = useState(free[0]?.id ?? "");
   const selected = free.some((guest) => guest.id === claimFor) ? claimFor : (free[0]?.id ?? "");
@@ -354,6 +376,11 @@ function AdminIdea({ idea, guests, busy, onClaim, onRemoveCook, onDelete, onRemo
         {idea.photoId ? (
           <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={onRemovePhoto}>
             {t("photo.remove")}
+          </button>
+        ) : null}
+        {idea.hasRecipe ? (
+          <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={onRemoveRecipe}>
+            {t("recipe.remove")}
           </button>
         ) : null}
         <button type="button" className="hd-btn hd-btn--text hd-danger-text" disabled={busy} onClick={onDelete}>

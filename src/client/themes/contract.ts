@@ -66,6 +66,7 @@ export const SHARED_VARIABLES = [
   "--hd-page-max",
   "--hd-page-pad",
   "--hd-dialog-max",
+  "--hd-measure", // longest line of a typed recipe
   "--hd-course-gap",
   "--hd-dish-pad",
   "--hd-item-pad", // shopping rows: compact, for use in the shop

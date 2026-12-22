@@ -8,12 +8,14 @@ interface ConfirmDialogProps {
   confirmLabel: string;
   danger?: boolean;
   busy?: boolean;
+  /** Defaults to "Cancel". */
+  cancelLabel?: string;
   onConfirm: () => void;
   onClose: () => void;
   children: ReactNode;
 }
 
-export function ConfirmDialog({ open, title, confirmLabel, danger, busy, onConfirm, onClose, children }: ConfirmDialogProps) {
+export function ConfirmDialog({ open, title, confirmLabel, danger, busy, cancelLabel, onConfirm, onClose, children }: ConfirmDialogProps) {
   return (
     <Dialog
       open={open}
@@ -25,7 +27,7 @@ export function ConfirmDialog({ open, title, confirmLabel, danger, busy, onConfi
             {confirmLabel}
           </button>
           <button type="button" className="hd-btn hd-btn--quiet" onClick={onClose}>
-            {t("common.cancel")}
+            {cancelLabel ?? t("common.cancel")}
           </button>
         </>
       }

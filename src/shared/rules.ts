@@ -25,6 +25,9 @@ export const LIMITS = {
   /** Bytes of a dish photo's large version and its thumbnail (both JPEG, made in the browser). */
   photoBytes: 3 * 1024 * 1024,
   thumbBytes: 200 * 1024,
+  /** Recipe of a dish: the link and the typed text. */
+  recipeUrl: 2000,
+  recipeBody: 10_000,
 } as const;
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -121,14 +124,14 @@ export function canUnclaim(viewer: Viewer, party: PartyTimes, now: number): Refu
   return guestPhaseRefusal(viewer, partyPhase(party, now), ["open"]);
 }
 
-// ---------- dish photo ----------
+// ---------- dish photo and recipe ----------
 
 /**
- * Adding, changing or removing a dish's photo: its author, its cooks, the host
- * and the admin. No time limit: a photo changes nothing about who makes what,
- * so it may come before the lock, during the party and long after it.
+ * Adding, changing or removing a dish's photo or recipe: its author, its cooks,
+ * the host and the admin. No time limit: neither changes anything about who
+ * makes what, so they may come before the lock, during the party and long after it.
  */
-export function canChangePhoto(viewer: Viewer, idea: IdeaFacts): Refusal | null {
+export function canChangePhotoAndRecipe(viewer: Viewer, idea: IdeaFacts): Refusal | null {
   if (viewer.kind === "outsider") return "not_guest";
   if (viewer.kind === "admin" || viewer.isHost) return null;
   return isDishTeam(viewer, idea) ? null : "not_author";

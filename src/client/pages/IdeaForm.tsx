@@ -236,7 +236,7 @@ interface PhotoFieldProps {
 }
 
 /** "Photo (optional)": a small plate preview of the chosen photo (or today's), and a button to choose one. */
-function PhotoField({ photo, current, disabled, onChange }: PhotoFieldProps) {
+export function PhotoField({ photo, current, disabled, onChange }: PhotoFieldProps) {
   const labelId = useId();
   const [error, setError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);

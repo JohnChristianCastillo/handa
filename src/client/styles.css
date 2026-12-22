@@ -724,6 +724,22 @@ body {
   cursor: default;
 }
 
+/* A recipe: the link as a primary button, then the typed text with its own line breaks. */
+.hd-recipe-link {
+  display: inline-flex;
+  align-items: center;
+  margin-top: var(--hd-space-3);
+  text-decoration: none;
+}
+
+.hd-dialog-body .hd-recipe-text {
+  max-width: var(--hd-measure);
+  margin-top: var(--hd-space-4);
+  font-size: var(--hd-size-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .hd-photo-field {
   display: flex;
   flex-wrap: wrap;

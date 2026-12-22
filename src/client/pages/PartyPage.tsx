@@ -4,7 +4,7 @@ import type { Idea, ParticipantPartyResponse } from "../../shared/api";
 import {
   canAddIdea,
   canChangeIdea,
-  canChangePhoto,
+  canChangePhotoAndRecipe,
   canClaim,
   canUnclaim,
   offersIngredients,
@@ -27,6 +27,7 @@ import { PhotoButton, PhotoView } from "../components/Photo";
 import { useToast } from "../components/Toast";
 import { IdeaForm, type IdeaValues } from "./IdeaForm";
 import { Loading, Message, Shell, SignedOut } from "./Shell";
+import { PhotoRecipeDialog, RecipeDialog, type RecipeValues } from "./Recipe";
 import { IngredientsDialog, ShoppingList } from "./ShoppingList";
 
 export type PartyTab = "dishes" | "shopping";
@@ -77,7 +78,9 @@ type Pending =
   | { kind: "backOut"; idea: Idea }
   | { kind: "delete"; idea: Idea }
   | { kind: "ingredients"; idea: Idea }
-  | { kind: "removePhoto"; idea: Idea };
+  | { kind: "removePhoto"; idea: Idea }
+  | { kind: "recipe"; idea: Idea }
+  | { kind: "photoRecipe"; idea: Idea };
 
 interface BoardProps {
   tab: PartyTab;
@@ -109,6 +112,7 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
   const ideaPath = (ideaId: string, claim = false) => `${base}/ideas/${encodeURIComponent(ideaId)}${claim ? "/claim" : ""}`;
 
   const photoPath = (ideaId: string) => `${ideaPath(ideaId)}/photo`;
+  const recipePath = (ideaId: string) => `${ideaPath(ideaId)}/recipe`;
   const ideaFacts = (idea: Idea) => ({ suggestedBy: idea.suggestedBy.id, cookIds: idea.cooks.map((cook) => cook.id) });
   const viewed = viewing ? ideas.find((idea) => idea.id === viewing && idea.photoId !== null) : undefined;
 
@@ -161,7 +165,38 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
     }
   }
 
-  /** "Add a photo" and "Change photo": makes both sizes of the chosen file and uploads them. One upload at a time. */
+  /**
+   * The message for a failed save in the photo and recipe dialog. When the
+   * dish changed meanwhile: closes the dialog, says what changed, reloads and returns "".
+   */
+  function dialogError(error: unknown): string {
+    const changed = changedMessage(error);
+    if (!changed) return errorMessage(error);
+    setPending(null);
+    toast(changed, "error");
+    void reload();
+    return "";
+  }
+
+  async function saveRecipe(ideaId: string, recipe: RecipeValues): Promise<string | null> {
+    try {
+      setView(await api<ParticipantPartyResponse>(recipePath(ideaId), { method: "PUT", body: recipe }));
+      return null;
+    } catch (error) {
+      return dialogError(error);
+    }
+  }
+
+  async function savePhoto(ideaId: string, photo: PreparedPhoto): Promise<string | null> {
+    try {
+      setView(await upload<ParticipantPartyResponse>(photoPath(ideaId), photoForm(photo)));
+      return null;
+    } catch (error) {
+      return dialogError(error);
+    }
+  }
+
+  /** "Change photo" in the large view: makes both sizes of the chosen file and uploads them. One upload at a time. */
   async function choosePhoto(ideaId: string, file: File): Promise<string | null> {
     if (uploading) return null;
     setUploading(ideaId);
@@ -212,6 +247,8 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
 
   const close = () => setPending(null);
   const confirmIdea = shown && shown.kind !== "add" ? shown.idea : null;
+  // The dialog's dish as it is now, so a rename or a new photo shows at once.
+  const shownIdea = confirmIdea ? (ideas.find((idea) => idea.id === confirmIdea.id) ?? confirmIdea) : null;
   const confirmIngredients = confirmIdea ? dishIngredients(items, confirmIdea.id).items : [];
 
   return (
@@ -258,7 +295,7 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
               const ingredients = dishIngredients(items, idea.id);
               const total = ingredients.items.length;
               const showIngredients = total > 0 || offersIngredients(viewer, party, facts, now);
-              const addPhoto = idea.photoId === null && canChangePhoto(viewer, facts) === null;
+              const changeExtras = canChangePhotoAndRecipe(viewer, facts) === null;
               return (
                 <li className={mine ? "hd-dish hd-dish--mine" : "hd-dish"} key={idea.id}>
                   <div className="hd-dish-main">
@@ -297,7 +334,7 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
                     )}
                     {idea.cooks.length === 0 ? <li className="hd-place hd-place--open">{t("party.nobody")}</li> : null}
                   </ul>
-                  {canTake || (mine && canUnclaim(viewer, party, now) === null) || canChange || showIngredients || addPhoto ? (
+                  {canTake || (mine && canUnclaim(viewer, party, now) === null) || canChange || showIngredients || idea.hasRecipe || changeExtras ? (
                     <div className="hd-dish-actions">
                       {canTake && idea.cooks.length === 0 ? (
                         <button type="button" className="hd-btn hd-btn--primary" disabled={busy} onClick={() => take(idea)}>
@@ -319,14 +356,10 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
                           {total > 0 ? t("ingredients.button", { have: ingredients.have, total }) : t("ingredients.add")}
                         </button>
                       ) : null}
-                      {addPhoto ? (
-                        <PhotoButton
-                          className="hd-btn hd-btn--text"
-                          label={t("photo.add")}
-                          uploading={uploading === idea.id}
-                          disabled={uploading !== null}
-                          onFile={(file) => void choosePhoto(idea.id, file).then((error) => error && toast(error, "error"))}
-                        />
+                      {idea.hasRecipe ? (
+                        <button type="button" className="hd-btn hd-btn--text" onClick={() => open({ kind: "recipe", idea })}>
+                          {t("recipe.button")}
+                        </button>
                       ) : null}
                       {canChange ? (
                         <>
@@ -337,6 +370,11 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
                             {t("party.delete")}
                           </button>
                         </>
+                      ) : null}
+                      {changeExtras ? (
+                        <button type="button" className="hd-btn hd-btn--text" disabled={uploading !== null} onClick={() => open({ kind: "photoRecipe", idea })}>
+                          {idea.photoId === null && !idea.hasRecipe ? t("recipe.add") : t("recipe.edit")}
+                        </button>
                       ) : null}
                     </div>
                   ) : null}
@@ -414,7 +452,7 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
         onClosed={() => setViewing(null)}
         error={photoError}
         actions={
-          viewed && canChangePhoto(viewer, ideaFacts(viewed)) === null ? (
+          viewed && canChangePhotoAndRecipe(viewer, ideaFacts(viewed)) === null ? (
             <>
               <PhotoButton
                 className="hd-btn hd-btn--quiet"
@@ -453,6 +491,23 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
       >
         <p>{t("photo.removeBody")}</p>
       </ConfirmDialog>
+
+      <RecipeDialog
+        open={pending?.kind === "recipe"}
+        idea={shown?.kind === "recipe" ? shownIdea : null}
+        path={shownIdea ? recipePath(shownIdea.id) : ""}
+        onClose={close}
+      />
+
+      <PhotoRecipeDialog
+        open={pending?.kind === "photoRecipe"}
+        idea={shown?.kind === "photoRecipe" ? shownIdea : null}
+        path={shownIdea ? recipePath(shownIdea.id) : ""}
+        currentPhoto={shownIdea?.photoId ? photoUrl(party.id, shownIdea.photoId, "thumb") : null}
+        saveRecipe={(recipe) => (shownIdea ? saveRecipe(shownIdea.id, recipe) : Promise.resolve(null))}
+        savePhoto={(photo) => (shownIdea ? savePhoto(shownIdea.id, photo) : Promise.resolve(null))}
+        onClose={close}
+      />
 
       <IngredientsDialog
         {...shoppingProps}

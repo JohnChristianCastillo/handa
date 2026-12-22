@@ -30,6 +30,8 @@ export function errorMessage(error: unknown): string {
       return t("photo.tooLarge");
     case "photo_type":
       return t("photo.unreadable");
+    case "recipe_url":
+      return t("recipe.badLink");
     case "name_taken":
       return t("people.taken", { names: joinList(error.names) });
     case "no_host":

@@ -3,6 +3,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import type { ApiError } from "../shared/api";
+import { normaliseRecipeBody } from "../shared/recipe";
 import { COURSES, LIMITS, THEMES, type Refusal } from "../shared/rules";
 import { apiError } from "./lib/http";
 
@@ -83,6 +84,18 @@ export const guestsBody = z.object({ personIds: z.array(z.string().min(1)).max(5
  * The response for something the rules refuse. A party you are not invited to does not exist.
  * With getting: `names` says who is getting the item.
  */
+/**
+ * A recipe: a link, typed text, or both; both empty removes it. The link is
+ * still raw here: the route checks it, so a bad one gets its own error.
+ */
+export const recipeBody = z
+  .object({
+    url: z.string().max(LIMITS.recipeUrl).nullable().optional(),
+    body: z.string().max(LIMITS.recipeBody).nullable().optional(),
+  })
+  .strict()
+  .transform(({ url, body }) => ({ url: url?.trim() || null, body: body ? normaliseRecipeBody(body) : null }));
+
 export function refusalResponse(c: Context, refusal: Refusal, names?: string[]): Response {
   if (refusal === "not_guest") return apiError(c, 404, "not_found");
   if (refusal === "not_author") return apiError(c, 403, refusal);

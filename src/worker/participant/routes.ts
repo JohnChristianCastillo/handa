@@ -1,10 +1,11 @@
 import { Hono, type Context } from "hono";
-import type { MeResponse, Party, ParticipantPartyResponse, ShoppingResponse } from "../../shared/api";
+import type { MeResponse, Party, ParticipantPartyResponse, RecipeResponse, ShoppingResponse } from "../../shared/api";
+import { normaliseRecipeUrl } from "../../shared/recipe";
 import {
   canAddIdea,
   canChangeIdea,
   canChangeItem,
-  canChangePhoto,
+  canChangePhotoAndRecipe,
   canClaim,
   canDropGetting,
   canGetItem,
@@ -19,10 +20,11 @@ import {
 } from "../../shared/rules";
 import { apiError, readJson } from "../lib/http";
 import { rateLimit } from "../lib/rateLimit";
-import { emptyBody, ideaBody, ideaPatchBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
+import { emptyBody, ideaBody, ideaPatchBody, recipeBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
 import * as photos from "../store/photos";
+import * as recipes from "../store/recipes";
 import * as shopping from "../store/shopping";
 import { participantAuth, type ParticipantVariables } from "./auth";
 
@@ -75,14 +77,14 @@ async function withHost(c: ParticipantContext, viewer: Viewer): Promise<Viewer> 
   return viewer.kind === "guest" ? { ...viewer, isHost: await meIsHost(c) } : viewer;
 }
 
-/** The party and idea from the URL, if the logged-in person may change the idea's photo. */
-async function loadPhotoIdea(c: ParticipantContext): Promise<{ party: Party; ideaId: string } | Response> {
+/** The party and idea from the URL, if the logged-in person may change the idea's photo and recipe. */
+async function loadChangeableIdea(c: ParticipantContext): Promise<{ party: Party; ideaId: string } | Response> {
   const loaded = await loadParty(c);
   if (loaded instanceof Response) return loaded;
   const ideaId = c.req.param("ideaId") ?? "";
   const idea = await parties.ideaFacts(c.env.DB, loaded.party.id, ideaId);
   if (!idea) return apiError(c, 404, "not_found");
-  const refusal = canChangePhoto(await withHost(c, loaded.viewer), idea);
+  const refusal = canChangePhotoAndRecipe(await withHost(c, loaded.viewer), idea);
   if (refusal) return refusalResponse(c, refusal);
   return { party: loaded.party, ideaId };
 }
@@ -203,7 +205,7 @@ export function participantRoutes() {
   // Multipart with `full` and `thumb`, both made in the browser. Store first,
   // then point the idea at the new id, then delete the old files.
   api.put("/parties/:partyId/ideas/:ideaId/photo", rateLimit("UPLOAD_LIMIT"), async (c) => {
-    const loaded = await loadPhotoIdea(c);
+    const loaded = await loadChangeableIdea(c);
     if (loaded instanceof Response) return loaded;
     const files = await readPhotoUpload(c);
     if (files instanceof Response) return files;
@@ -217,11 +219,43 @@ export function participantRoutes() {
   });
 
   api.delete("/parties/:partyId/ideas/:ideaId/photo", async (c) => {
-    const loaded = await loadPhotoIdea(c);
+    const loaded = await loadChangeableIdea(c);
     if (loaded instanceof Response) return loaded;
     const replaced = await photos.setIdeaPhoto(c.env.DB, loaded.party.id, loaded.ideaId, null, Date.now());
     if (!replaced) return apiError(c, 404, "not_found");
     await photos.deletePhotoFiles(c.env.PHOTOS, loaded.party.id, replaced.previous);
+    return partyResponse(c, loaded.party.id);
+  });
+
+  // ---------- recipe ----------
+  // It belongs to the dish, so it comes along to later parties. Every guest
+  // reads it; writing follows the photo rule, also without a time limit.
+
+  api.get("/parties/:partyId/ideas/:ideaId/recipe", async (c) => {
+    const loaded = await loadParty(c);
+    if (loaded instanceof Response) return loaded;
+    const ideaId = c.req.param("ideaId");
+    if (!(await parties.ideaFacts(c.env.DB, loaded.party.id, ideaId))) return apiError(c, 404, "not_found");
+    return c.json<RecipeResponse>({ recipe: await recipes.getRecipe(c.env.DB, ideaId) });
+  });
+
+  // Both parts empty removes the recipe.
+  api.put("/parties/:partyId/ideas/:ideaId/recipe", async (c) => {
+    const loaded = await loadChangeableIdea(c);
+    if (loaded instanceof Response) return loaded;
+    const body = await readJson(c, recipeBody);
+    if (!body.ok) return body.response;
+    const url = body.data.url === null ? null : normaliseRecipeUrl(body.data.url);
+    if (body.data.url !== null && url === null) return apiError(c, 400, "recipe_url");
+    const saved = await recipes.setRecipe(c.env.DB, loaded.ideaId, { url, body: body.data.body }, c.get("me").id, Date.now());
+    if (!saved) return apiError(c, 404, "not_found");
+    return partyResponse(c, loaded.party.id);
+  });
+
+  api.delete("/parties/:partyId/ideas/:ideaId/recipe", async (c) => {
+    const loaded = await loadChangeableIdea(c);
+    if (loaded instanceof Response) return loaded;
+    if (!(await recipes.deleteRecipe(c.env.DB, loaded.ideaId))) return apiError(c, 404, "not_found");
     return partyResponse(c, loaded.party.id);
   });
 

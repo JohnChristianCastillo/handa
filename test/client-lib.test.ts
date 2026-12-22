@@ -27,6 +27,7 @@ function idea(course: Course, cooks: string[] = []): Idea {
     suggestedBy: { id: "p1", name: "Anna" },
     cooks: cooks.map((id) => ({ id, name: id })),
     photoId: null,
+    hasRecipe: false,
     createdAt: seq,
   };
 }
@@ -100,7 +101,7 @@ describe("shopping list helpers", () => {
   const later = dishIdea("later", "dessert", [ana]);
   const ideas = [later, uncooked, cooked];
   function dishIdea(id: string, course: Course, cooks: PersonRef[]): Idea {
-    return { id, name: id, course, note: null, suggestedBy: ana, cooks, photoId: null, createdAt: 1 };
+    return { id, name: id, course, note: null, suggestedBy: ana, cooks, photoId: null, hasRecipe: false, createdAt: 1 };
   }
   const dishOf = (dish: Idea) => ({ id: dish.id, name: dish.name });
 

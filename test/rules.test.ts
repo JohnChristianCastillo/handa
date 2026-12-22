@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canAddIdea,
   canChangeIdea,
-  canChangePhoto,
+  canChangePhotoAndRecipe,
   canClaim,
   canUnclaim,
   canViewParty,
@@ -133,11 +133,11 @@ describe("dish photo", () => {
   const idea = { suggestedBy: "ana", cookIds: ["ben"] };
 
   it("the author, a cook, the host and the admin may change it; others may not", () => {
-    expect(canChangePhoto({ kind: "guest", personId: "ana" }, idea)).toBeNull();
-    expect(canChangePhoto({ kind: "guest", personId: "ben" }, idea)).toBeNull();
-    expect(canChangePhoto({ kind: "guest", personId: "john", isHost: true }, idea)).toBeNull();
-    expect(canChangePhoto({ kind: "admin" }, idea)).toBeNull();
-    expect(canChangePhoto({ kind: "guest", personId: "cy" }, idea)).toBe("not_author");
-    expect(canChangePhoto({ kind: "outsider" }, idea)).toBe("not_guest");
+    expect(canChangePhotoAndRecipe({ kind: "guest", personId: "ana" }, idea)).toBeNull();
+    expect(canChangePhotoAndRecipe({ kind: "guest", personId: "ben" }, idea)).toBeNull();
+    expect(canChangePhotoAndRecipe({ kind: "guest", personId: "john", isHost: true }, idea)).toBeNull();
+    expect(canChangePhotoAndRecipe({ kind: "admin" }, idea)).toBeNull();
+    expect(canChangePhotoAndRecipe({ kind: "guest", personId: "cy" }, idea)).toBe("not_author");
+    expect(canChangePhotoAndRecipe({ kind: "outsider" }, idea)).toBe("not_guest");
   });
 });

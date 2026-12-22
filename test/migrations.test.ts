@@ -23,7 +23,7 @@ function addPerson(id: string, name: string, extra: { isHost?: 0 | 1; removedAt?
 describe("migrations", () => {
   it("keep people and party data in separate databases", async () => {
     expect(await tables(env.PEOPLE)).toEqual(["login", "person"]);
-    expect(await tables(env.DB)).toEqual(["claim", "dish", "party", "party_dish", "party_guest", "shopping_item"]);
+    expect(await tables(env.DB)).toEqual(["claim", "dish", "party", "party_dish", "party_guest", "recipe", "shopping_item"]);
   });
 });
 

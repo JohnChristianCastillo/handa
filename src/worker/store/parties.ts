@@ -54,6 +54,7 @@ interface IdeaRow {
   note: string | null;
   suggested_by: string;
   photo_id: string | null;
+  has_recipe: number;
   created_at: number;
 }
 
@@ -66,8 +67,9 @@ export async function partyView(env: Env, partyId: string, now: number): Promise
       partyId,
     ),
     env.DB.prepare(
-      `SELECT id, name, course, note, suggested_by, photo_id, created_at FROM party_dish
-       WHERE party_id = ? AND deleted_at IS NULL ORDER BY created_at, id`,
+      `SELECT id, name, course, note, suggested_by, photo_id, created_at,
+         EXISTS (SELECT 1 FROM recipe r WHERE r.dish_id = party_dish.dish_id) AS has_recipe
+       FROM party_dish WHERE party_id = ? AND deleted_at IS NULL ORDER BY created_at, id`,
     ).bind(partyId),
     env.DB.prepare(
       `SELECT c.party_dish_id, c.person_id FROM claim c JOIN party_dish d ON d.id = c.party_dish_id
@@ -104,6 +106,7 @@ export async function partyView(env: Env, partyId: string, now: number): Promise
         suggestedBy: ref(names, row.suggested_by),
         cooks: cooks.get(row.id) ?? [],
         photoId: row.photo_id,
+        hasRecipe: row.has_recipe === 1,
         createdAt: row.created_at,
       }),
     ),

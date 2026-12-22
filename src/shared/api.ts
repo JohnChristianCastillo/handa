@@ -41,7 +41,23 @@ export interface Idea {
   cooks: PersonRef[];
   /** The dish photo, served at /api/parties/:partyId/photos/:photoId (and /thumb), or null. */
   photoId: string | null;
+  /** Whether the dish has a recipe. The recipe itself loads when it is opened. */
+  hasRecipe: boolean;
   createdAt: number;
+}
+
+/** A dish's recipe: a link, typed text, or both. It belongs to the dish, so it follows it to later parties. */
+export interface Recipe {
+  /** Always http or https. */
+  url: string | null;
+  /** Plain text with line breaks. */
+  body: string | null;
+  updatedAt: number;
+}
+
+/** GET .../ideas/:ideaId/recipe. */
+export interface RecipeResponse {
+  recipe: Recipe | null;
 }
 
 /** One thing to buy on a party's shared shopping list. */
