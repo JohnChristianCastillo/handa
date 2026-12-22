@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canAddIdea,
   canChangeIdea,
+  canChangePhoto,
   canClaim,
   canUnclaim,
   canViewParty,
@@ -125,5 +126,18 @@ describe("shopping list rules", () => {
     expect(canDropGetting(host, party, benGets, NOW.open)).toBeNull();
     expect(canDropGetting(admin, party, benGets, NOW.open)).toBeNull();
     expect(canDropGetting(other, party, benGets, ended)).toBe("ended");
+  });
+});
+
+describe("dish photo", () => {
+  const idea = { suggestedBy: "ana", cookIds: ["ben"] };
+
+  it("the author, a cook, the host and the admin may change it; others may not", () => {
+    expect(canChangePhoto({ kind: "guest", personId: "ana" }, idea)).toBeNull();
+    expect(canChangePhoto({ kind: "guest", personId: "ben" }, idea)).toBeNull();
+    expect(canChangePhoto({ kind: "guest", personId: "john", isHost: true }, idea)).toBeNull();
+    expect(canChangePhoto({ kind: "admin" }, idea)).toBeNull();
+    expect(canChangePhoto({ kind: "guest", personId: "cy" }, idea)).toBe("not_author");
+    expect(canChangePhoto({ kind: "outsider" }, idea)).toBe("not_guest");
   });
 });

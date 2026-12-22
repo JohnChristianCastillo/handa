@@ -39,6 +39,8 @@ export interface Idea {
   suggestedBy: PersonRef;
   /** Everyone who said "I'll make this", oldest first. */
   cooks: PersonRef[];
+  /** The dish photo, served at /api/parties/:partyId/photos/:photoId (and /thumb), or null. */
+  photoId: string | null;
   createdAt: number;
 }
 

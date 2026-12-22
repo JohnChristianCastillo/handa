@@ -4,6 +4,7 @@ import {
   canAddIdea,
   canChangeIdea,
   canChangeItem,
+  canChangePhoto,
   canClaim,
   canDropGetting,
   canGetItem,
@@ -21,6 +22,7 @@ import { rateLimit } from "../lib/rateLimit";
 import { emptyBody, ideaBody, ideaPatchBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
+import * as photos from "../store/photos";
 import * as shopping from "../store/shopping";
 import { participantAuth, type ParticipantVariables } from "./auth";
 
@@ -71,6 +73,47 @@ async function loadItem(c: ParticipantContext): Promise<LoadedItem | Response> {
 
 async function withHost(c: ParticipantContext, viewer: Viewer): Promise<Viewer> {
   return viewer.kind === "guest" ? { ...viewer, isHost: await meIsHost(c) } : viewer;
+}
+
+/** The party and idea from the URL, if the logged-in person may change the idea's photo. */
+async function loadPhotoIdea(c: ParticipantContext): Promise<{ party: Party; ideaId: string } | Response> {
+  const loaded = await loadParty(c);
+  if (loaded instanceof Response) return loaded;
+  const ideaId = c.req.param("ideaId") ?? "";
+  const idea = await parties.ideaFacts(c.env.DB, loaded.party.id, ideaId);
+  if (!idea) return apiError(c, 404, "not_found");
+  const refusal = canChangePhoto(await withHost(c, loaded.viewer), idea);
+  if (refusal) return refusalResponse(c, refusal);
+  return { party: loaded.party, ideaId };
+}
+
+/** Room for the multipart boundaries and headers around the two files. */
+const UPLOAD_OVERHEAD_BYTES = 64 * 1024;
+
+/**
+ * The two JPEG files of a photo upload (`full` and `thumb`), checked for size
+ * and, from their first bytes, for type.
+ */
+async function readPhotoUpload(c: ParticipantContext): Promise<{ full: Uint8Array; thumb: Uint8Array } | Response> {
+  const declared = Number(c.req.header("Content-Length"));
+  if (Number.isFinite(declared) && declared > LIMITS.photoBytes + LIMITS.thumbBytes + UPLOAD_OVERHEAD_BYTES) {
+    return apiError(c, 413, "photo_too_large");
+  }
+  let form: FormData;
+  try {
+    form = await c.req.formData();
+  } catch {
+    return apiError(c, 400, "invalid_input");
+  }
+  const full = form.get("full");
+  const thumb = form.get("thumb");
+  if (!(full instanceof File) || !(thumb instanceof File) || full.size === 0 || thumb.size === 0) {
+    return apiError(c, 400, "invalid_input");
+  }
+  if (full.size > LIMITS.photoBytes || thumb.size > LIMITS.thumbBytes) return apiError(c, 413, "photo_too_large");
+  const files = { full: new Uint8Array(await full.arrayBuffer()), thumb: new Uint8Array(await thumb.arrayBuffer()) };
+  if (!photos.isJpeg(files.full) || !photos.isJpeg(files.thumb)) return apiError(c, 415, "photo_type");
+  return files;
 }
 
 /** Participant API, mounted at /api. Every route needs a login. */
@@ -148,11 +191,58 @@ export function participantRoutes() {
     const now = Date.now();
     const refusal = canChangeIdea(loaded.viewer, loaded.party, idea, now);
     if (refusal) return refusalResponse(c, refusal);
-    if (!(await parties.deleteIdea(c.env.DB, ideaId, now, c.get("me").id))) {
-      return apiError(c, 409, "taken");
-    }
+    const deleted = await parties.deleteIdea(c.env.DB, ideaId, now, c.get("me").id);
+    if (!deleted) return apiError(c, 409, "taken");
+    await photos.deletePhotoFiles(c.env.PHOTOS, loaded.party.id, deleted.photoId);
     return partyResponse(c, loaded.party.id);
   });
+
+  // ---------- dish photo ----------
+  // No time limit, unlike everything else about a dish.
+
+  // Multipart with `full` and `thumb`, both made in the browser. Store first,
+  // then point the idea at the new id, then delete the old files.
+  api.put("/parties/:partyId/ideas/:ideaId/photo", rateLimit("UPLOAD_LIMIT"), async (c) => {
+    const loaded = await loadPhotoIdea(c);
+    if (loaded instanceof Response) return loaded;
+    const files = await readPhotoUpload(c);
+    if (files instanceof Response) return files;
+    const partyId = loaded.party.id;
+    const photoId = await photos.storePhoto(c.env.PHOTOS, partyId, files.full, files.thumb);
+    const replaced = await photos.setIdeaPhoto(c.env.DB, partyId, loaded.ideaId, photoId, Date.now());
+    // Deleted meanwhile: the new files have nothing to belong to.
+    await photos.deletePhotoFiles(c.env.PHOTOS, partyId, replaced ? replaced.previous : photoId);
+    if (!replaced) return apiError(c, 404, "not_found");
+    return partyResponse(c, partyId);
+  });
+
+  api.delete("/parties/:partyId/ideas/:ideaId/photo", async (c) => {
+    const loaded = await loadPhotoIdea(c);
+    if (loaded instanceof Response) return loaded;
+    const replaced = await photos.setIdeaPhoto(c.env.DB, loaded.party.id, loaded.ideaId, null, Date.now());
+    if (!replaced) return apiError(c, 404, "not_found");
+    await photos.deletePhotoFiles(c.env.PHOTOS, loaded.party.id, replaced.previous);
+    return partyResponse(c, loaded.party.id);
+  });
+
+  // Only for guests of the party, and only while a live dish of it uses the photo.
+  const servePhoto = (size: photos.PhotoSize) => async (c: ParticipantContext) => {
+    const loaded = await loadParty(c);
+    if (loaded instanceof Response) return loaded;
+    const photoId = c.req.param("photoId") ?? "";
+    if (!(await photos.isLivePhoto(c.env.DB, loaded.party.id, photoId))) return apiError(c, 404, "not_found");
+    const object = await c.env.PHOTOS.get(photos.photoKey(loaded.party.id, photoId, size));
+    if (!object) return apiError(c, 404, "not_found");
+    return c.body(object.body, 200, {
+      "Content-Type": "image/jpeg",
+      // A photo id never changes content: a new photo gets a new id.
+      "Cache-Control": "private, max-age=604800, immutable",
+      "X-Content-Type-Options": "nosniff",
+      ETag: object.httpEtag,
+    });
+  };
+  api.get("/parties/:partyId/photos/:photoId", servePhoto("full"));
+  api.get("/parties/:partyId/photos/:photoId/thumb", servePhoto("thumb"));
 
   // "I'll make this". Taking it twice changes nothing.
   api.post("/parties/:partyId/ideas/:ideaId/claim", async (c) => {

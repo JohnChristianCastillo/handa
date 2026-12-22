@@ -22,6 +22,9 @@ export const LIMITS = {
   itemsPerParty: 200,
   /** Ingredients of one dish: the live shopping items linked to it. */
   ingredientsPerDish: 40,
+  /** Bytes of a dish photo's large version and its thumbnail (both JPEG, made in the browser). */
+  photoBytes: 3 * 1024 * 1024,
+  thumbBytes: 200 * 1024,
 } as const;
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -116,6 +119,19 @@ export function canClaim(viewer: Viewer, party: PartyTimes, now: number): Refusa
 /** Backing out is allowed only before the lock. */
 export function canUnclaim(viewer: Viewer, party: PartyTimes, now: number): Refusal | null {
   return guestPhaseRefusal(viewer, partyPhase(party, now), ["open"]);
+}
+
+// ---------- dish photo ----------
+
+/**
+ * Adding, changing or removing a dish's photo: its author, its cooks, the host
+ * and the admin. No time limit: a photo changes nothing about who makes what,
+ * so it may come before the lock, during the party and long after it.
+ */
+export function canChangePhoto(viewer: Viewer, idea: IdeaFacts): Refusal | null {
+  if (viewer.kind === "outsider") return "not_guest";
+  if (viewer.kind === "admin" || viewer.isHost) return null;
+  return isDishTeam(viewer, idea) ? null : "not_author";
 }
 
 // ---------- shopping list ----------

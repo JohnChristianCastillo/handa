@@ -9,10 +9,18 @@ export function apiError(c: Context, status: ContentfulStatusCode, error: string
   return c.json<ApiError>({ error }, status);
 }
 
+/** The one route that takes a file upload instead of JSON: PUT of a dish photo. */
+const UPLOAD_PATH = /^\/api\/parties\/[^/]+\/ideas\/[^/]+\/photo$/;
+
+function isUpload(method: string, path: string): boolean {
+  return method === "PUT" && UPLOAD_PATH.test(path);
+}
+
 /**
  * CSRF guard for state-changing API calls, on top of SameSite=Lax cookies:
  * the Origin header must be this site and the body must be JSON (a plain HTML
- * form cannot send either).
+ * form cannot send either). The photo upload sends multipart instead; it is a
+ * PUT, which a plain form cannot send, and it needs the same Origin all the same.
  */
 export const requireSameOriginJson: MiddlewareHandler = async (c, next) => {
   if (SAFE_METHODS.has(c.req.method)) {
@@ -23,6 +31,10 @@ export const requireSameOriginJson: MiddlewareHandler = async (c, next) => {
     return apiError(c, 403, "bad_origin");
   }
   const contentType = c.req.header("Content-Type") ?? "";
+  if (isUpload(c.req.method, c.req.path)) {
+    if (!/^multipart\/form-data\s*;/i.test(contentType)) return apiError(c, 415, "multipart_required");
+    return next();
+  }
   if (!/^application\/json\s*(;|$)/i.test(contentType)) {
     return apiError(c, 415, "json_required");
   }

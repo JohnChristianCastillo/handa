@@ -15,6 +15,7 @@ import {
   canAddIdea,
   canChangeIdea,
   canChangeItem,
+  canChangePhoto,
   canClaim,
   canDropGetting,
   canUnclaim,
@@ -40,6 +41,7 @@ import {
 } from "../schemas";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
+import * as photos from "../store/photos";
 import * as shopping from "../store/shopping";
 import { adminAuth, type AccessKeys, type AdminVariables } from "./auth";
 
@@ -265,7 +267,22 @@ export function adminRoutes(accessKeys: AccessKeys) {
     const now = Date.now();
     const refusal = canChangeIdea(ADMIN, party, idea, now);
     if (refusal) return refusalResponse(c, refusal);
-    await parties.deleteIdea(c.env.DB, ideaId, now, null);
+    const deleted = await parties.deleteIdea(c.env.DB, ideaId, now, null);
+    await photos.deletePhotoFiles(c.env.PHOTOS, party.id, deleted?.photoId ?? null);
+    return partyResponse(c, party.id);
+  });
+
+  admin.delete("/parties/:partyId/ideas/:ideaId/photo", async (c) => {
+    const party = await loadParty(c);
+    if (party instanceof Response) return party;
+    const ideaId = c.req.param("ideaId");
+    const idea = await parties.ideaFacts(c.env.DB, party.id, ideaId);
+    if (!idea) return apiError(c, 404, "not_found");
+    const refusal = canChangePhoto(ADMIN, idea);
+    if (refusal) return refusalResponse(c, refusal);
+    const replaced = await photos.setIdeaPhoto(c.env.DB, party.id, ideaId, null, Date.now());
+    if (!replaced) return apiError(c, 404, "not_found");
+    await photos.deletePhotoFiles(c.env.PHOTOS, party.id, replaced.previous);
     return partyResponse(c, party.id);
   });
 

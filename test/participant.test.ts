@@ -66,6 +66,7 @@ describe("participant: my parties", () => {
         note: "with honey",
         suggestedBy: { id: ana!.id, name: ana!.name },
         cooks: [{ id: ana!.id, name: ana!.name }],
+        photoId: null,
         createdAt: expect.any(Number),
       },
     ]);

@@ -35,11 +35,16 @@
     }
   ],
 
+  // Dish photos, private: served only through the Worker to guests of the party.
+  // Keys are "<partyId>/<photoId>" and "<partyId>/<photoId>-thumb".
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "handa-photos" }],
+
   // Per-IP limits (Workers rate limiting, counted per Cloudflare location).
-  // Personal links and writes; the period is in seconds.
+  // Personal links, writes and photo uploads; the period is in seconds.
   "ratelimits": [
     { "name": "JOIN_LIMIT", "namespace_id": "7401", "simple": { "limit": 20, "period": 60 } },
-    { "name": "WRITE_LIMIT", "namespace_id": "7402", "simple": { "limit": 60, "period": 60 } }
+    { "name": "WRITE_LIMIT", "namespace_id": "7402", "simple": { "limit": 60, "period": 60 } },
+    { "name": "UPLOAD_LIMIT", "namespace_id": "7403", "simple": { "limit": 30, "period": 60 } }
   ],
 
   // Non-secret settings. Local overrides go in .dev.vars.

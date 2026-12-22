@@ -2,7 +2,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { apiError } from "./http";
 
 /** The rate limit bindings in wrangler.jsonc. Limits are per client IP and minute. */
-export type RateLimitName = "JOIN_LIMIT" | "WRITE_LIMIT";
+export type RateLimitName = "JOIN_LIMIT" | "WRITE_LIMIT" | "UPLOAD_LIMIT";
 
 /**
  * Whether this request is over the given limit. Cloudflare sets

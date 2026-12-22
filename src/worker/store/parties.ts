@@ -53,6 +53,7 @@ interface IdeaRow {
   course: Course;
   note: string | null;
   suggested_by: string;
+  photo_id: string | null;
   created_at: number;
 }
 
@@ -65,7 +66,7 @@ export async function partyView(env: Env, partyId: string, now: number): Promise
       partyId,
     ),
     env.DB.prepare(
-      `SELECT id, name, course, note, suggested_by, created_at FROM party_dish
+      `SELECT id, name, course, note, suggested_by, photo_id, created_at FROM party_dish
        WHERE party_id = ? AND deleted_at IS NULL ORDER BY created_at, id`,
     ).bind(partyId),
     env.DB.prepare(
@@ -102,6 +103,7 @@ export async function partyView(env: Env, partyId: string, now: number): Promise
         note: row.note,
         suggestedBy: ref(names, row.suggested_by),
         cooks: cooks.get(row.id) ?? [],
+        photoId: row.photo_id,
         createdAt: row.created_at,
       }),
     ),
@@ -320,13 +322,20 @@ export async function updateIdea(
 /**
  * Deletes an idea and ends its claims. Its ingredients that nobody has or is
  * getting go too; the others stay on the list without the dish. With
- * `authorId`, only if the author guard still holds.
+ * `authorId`, only if the author guard still holds. Returns null when nothing
+ * was deleted, else the photo the idea had, whose files the caller deletes.
  */
-export async function deleteIdea(db: D1Database, ideaId: string, now: number, authorId: string | null): Promise<boolean> {
-  const [deleted] = await db.batch([
+export async function deleteIdea(
+  db: D1Database,
+  ideaId: string,
+  now: number,
+  authorId: string | null,
+): Promise<{ photoId: string | null } | null> {
+  const [photo, deleted] = await db.batch([
+    db.prepare("SELECT photo_id FROM party_dish WHERE id = ? AND deleted_at IS NULL").bind(ideaId),
     db
       .prepare(
-        `UPDATE party_dish SET deleted_at = ?2, updated_at = ?2
+        `UPDATE party_dish SET deleted_at = ?2, updated_at = ?2, photo_id = NULL
          WHERE id = ?3 AND deleted_at IS NULL ${authorId ? AUTHOR_GUARD : "AND ?1 IS NULL"}`,
       )
       .bind(authorId, now, ideaId),
@@ -350,7 +359,9 @@ export async function deleteIdea(db: D1Database, ideaId: string, now: number, au
       )
       .bind(now, ideaId),
   ]);
-  return deleted!.meta.changes > 0;
+  if (deleted!.meta.changes === 0) return null;
+  const row = photo!.results[0] as { photo_id: string | null } | undefined;
+  return { photoId: row?.photo_id ?? null };
 }
 
 /** Takes a dish. Taking it again changes nothing; several cooks are fine. */
