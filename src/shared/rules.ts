@@ -137,6 +137,18 @@ export function canChangePhotoAndRecipe(viewer: Viewer, idea: IdeaFacts): Refusa
   return isDishTeam(viewer, idea) ? null : "not_author";
 }
 
+// ---------- order ----------
+
+/**
+ * Changing the order of the dishes in a course: the host and the admin only,
+ * so guests never undo each other's moves. Allowed in every phase, as it
+ * changes nothing about who makes what.
+ */
+export function canChangeOrder(viewer: Viewer): Refusal | null {
+  if (viewer.kind === "outsider") return "not_guest";
+  return viewer.kind === "admin" || viewer.isHost ? null : "not_author";
+}
+
 // ---------- shopping list ----------
 // The lock does not apply here: the list stays editable while the party is
 // upcoming (until 12 hours after the start).

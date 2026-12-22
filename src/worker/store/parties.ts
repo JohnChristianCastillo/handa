@@ -58,6 +58,9 @@ interface IdeaRow {
   created_at: number;
 }
 
+/** The shared order of dishes in a course; see migrations/0005_dish_order.sql. */
+const DISH_ORDER = "COALESCE(sort_order, created_at), id";
+
 /** Everything in a party that its guests may see. */
 export async function partyView(env: Env, partyId: string, now: number): Promise<PartyView | null> {
   const party = await getParty(env.DB, partyId);
@@ -69,7 +72,7 @@ export async function partyView(env: Env, partyId: string, now: number): Promise
     env.DB.prepare(
       `SELECT id, name, course, note, suggested_by, photo_id, created_at,
          EXISTS (SELECT 1 FROM recipe r WHERE r.dish_id = party_dish.dish_id) AS has_recipe
-       FROM party_dish WHERE party_id = ? AND deleted_at IS NULL ORDER BY created_at, id`,
+       FROM party_dish WHERE party_id = ? AND deleted_at IS NULL ORDER BY ${DISH_ORDER}`,
     ).bind(partyId),
     env.DB.prepare(
       `SELECT c.party_dish_id, c.person_id FROM claim c JOIN party_dish d ON d.id = c.party_dish_id
@@ -238,6 +241,35 @@ export async function ideaFacts(db: D1Database, partyId: string, ideaId: string)
   };
 }
 
+/** The live ideas of one course in a party, in their shown order. */
+export async function courseIdeaIds(db: D1Database, partyId: string, course: Course): Promise<string[]> {
+  const rows = await db
+    .prepare(`SELECT id FROM party_dish WHERE party_id = ? AND course = ? AND deleted_at IS NULL ORDER BY ${DISH_ORDER}`)
+    .bind(partyId, course)
+    .all<{ id: string }>();
+  return rows.results.map((row) => row.id);
+}
+
+/**
+ * Puts the given ideas of a course in this order. Every id must be a live idea
+ * of that course, once; live ideas missing from the list (added meanwhile)
+ * keep no value and follow them. Not an edit: `updated_at` stays. False when
+ * the list does not fit the course, and then nothing changes.
+ */
+export async function reorderCourse(db: D1Database, partyId: string, course: Course, ids: readonly string[]): Promise<boolean> {
+  const live = new Set(await courseIdeaIds(db, partyId, course));
+  if (new Set(ids).size !== ids.length || ids.some((id) => !live.has(id))) return false;
+  // The course is checked again in the write, in case an idea moves meanwhile.
+  await db.batch(
+    ids.map((id, index) =>
+      db
+        .prepare("UPDATE party_dish SET sort_order = ? WHERE id = ? AND party_id = ? AND course = ? AND deleted_at IS NULL")
+        .bind(index, id, partyId, course),
+    ),
+  );
+  return true;
+}
+
 export async function liveIdeaCount(db: D1Database, partyId: string): Promise<number> {
   const row = await db
     .prepare("SELECT COUNT(*) AS n FROM party_dish WHERE party_id = ? AND deleted_at IS NULL")
@@ -292,7 +324,10 @@ export async function addIdea(
 const AUTHOR_GUARD = `AND suggested_by = ?1
   AND NOT EXISTS (SELECT 1 FROM claim WHERE party_dish_id = party_dish.id AND ended_at IS NULL AND person_id != ?1)`;
 
-/** Edits the party's copy of the idea. With `authorId`, only if the author guard still holds. */
+/**
+ * Edits the party's copy of the idea. With `authorId`, only if the author guard
+ * still holds. A new course puts it at the end of that course.
+ */
 export async function updateIdea(
   db: D1Database,
   ideaId: string,
@@ -305,6 +340,7 @@ export async function updateIdea(
       `UPDATE party_dish SET
          name = COALESCE(?2, name),
          course = COALESCE(?3, course),
+         sort_order = CASE WHEN ?3 IS NOT NULL AND ?3 != course THEN ?6 ELSE sort_order END,
          note = CASE WHEN ?4 THEN ?5 ELSE note END,
          updated_at = ?6
        WHERE id = ?7 AND deleted_at IS NULL ${authorId ? AUTHOR_GUARD : "AND ?1 IS NULL"}`,

@@ -1043,6 +1043,84 @@ body {
   gap: 0 var(--hd-space-5);
 }
 
+/* ---------- changing the order (host only) ---------- */
+
+.hd-course-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--hd-space-1) var(--hd-space-4);
+}
+
+.hd-course-actions .hd-btn--text {
+  color: var(--hd-link-on-ground);
+}
+
+/* Handle left, name in the middle, the move buttons right; no place cards or actions. */
+.hd-dish--ordering {
+  grid-template-columns: var(--hd-touch) 1fr auto;
+  gap: var(--hd-space-2) var(--hd-space-3);
+  position: relative;
+}
+
+/* Only the handle starts a drag, so swiping anywhere else still scrolls. */
+.hd-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--hd-touch);
+  height: var(--hd-touch);
+  color: var(--hd-ink-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.hd-move {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--hd-space-1) var(--hd-space-4);
+}
+
+.hd-move .hd-btn--text {
+  white-space: nowrap;
+}
+
+/* The dragged row keeps its shape on the surface colour: no tilt, no shadow. */
+.hd-dish--dragged {
+  z-index: 1;
+  background: var(--hd-surface);
+  outline: var(--hd-line-width) solid var(--hd-line);
+}
+
+.hd-dish--dragged .hd-handle {
+  cursor: grabbing;
+}
+
+/* Where the dragged row will land, centred on the line between two rows.
+   It stays visible over the dragged row, which is always near it. */
+.hd-drop-before::before,
+.hd-drop-after::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  height: var(--hd-drop-line);
+  background: var(--hd-rim);
+}
+
+.hd-drop-before::before {
+  top: calc(-0.5 * (var(--hd-drop-line) + var(--hd-line-width)));
+}
+
+.hd-drop-after::after {
+  bottom: calc(-0.5 * var(--hd-drop-line));
+}
+
 @media (max-width: 600px) {
   .hd-dish {
     grid-template-columns: 1fr;
@@ -1077,6 +1155,20 @@ body {
   }
 
   .hd-admin-row .hd-dish-actions {
+    justify-content: flex-start;
+  }
+
+  /* The move buttons go under the name, so long names keep their room. */
+  .hd-dish--ordering {
+    grid-template-columns: var(--hd-touch) 1fr;
+  }
+
+  .hd-handle {
+    grid-row: 1 / span 2;
+  }
+
+  .hd-move {
+    grid-column: 2;
     justify-content: flex-start;
   }
 }

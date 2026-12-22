@@ -5,6 +5,7 @@ import {
   canAddIdea,
   canChangeIdea,
   canChangeItem,
+  canChangeOrder,
   canChangePhotoAndRecipe,
   canClaim,
   canDropGetting,
@@ -20,7 +21,7 @@ import {
 } from "../../shared/rules";
 import { apiError, readJson } from "../lib/http";
 import { rateLimit } from "../lib/rateLimit";
-import { emptyBody, ideaBody, ideaPatchBody, recipeBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
+import { emptyBody, ideaBody, ideaPatchBody, orderBody, recipeBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
 import * as photos from "../store/photos";
@@ -196,6 +197,20 @@ export function participantRoutes() {
     const deleted = await parties.deleteIdea(c.env.DB, ideaId, now, c.get("me").id);
     if (!deleted) return apiError(c, 409, "taken");
     await photos.deletePhotoFiles(c.env.PHOTOS, loaded.party.id, deleted.photoId);
+    return partyResponse(c, loaded.party.id);
+  });
+
+  // The host's order of one course, for everyone. Allowed in every phase.
+  api.put("/parties/:partyId/order", async (c) => {
+    const loaded = await loadParty(c);
+    if (loaded instanceof Response) return loaded;
+    const body = await readJson(c, orderBody);
+    if (!body.ok) return body.response;
+    const refusal = canChangeOrder(await withHost(c, loaded.viewer));
+    if (refusal) return refusalResponse(c, refusal);
+    if (!(await parties.reorderCourse(c.env.DB, loaded.party.id, body.data.course, body.data.ids))) {
+      return apiError(c, 409, "order_changed");
+    }
     return partyResponse(c, loaded.party.id);
   });
 

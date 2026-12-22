@@ -58,6 +58,7 @@
   --hd-plate-size: 56px;
   --hd-plate-rim: 3px;
   --hd-plate-gap: 14px;
+  --hd-drop-line: 2px;
   /* The large photo: 90% of the screen, less the room for its name, the close button and the actions. */
   --hd-photo-max-height: calc(90svh - 3 * var(--hd-touch) - 3 * var(--hd-space-3));
 }

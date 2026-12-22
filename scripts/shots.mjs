@@ -172,7 +172,7 @@ const adminParties = {
 };
 
 /** The API answer for a path, as [status, body]. */
-function answer(pathname, { signedOut }) {
+function answer(pathname, { signedOut, host = false }) {
   const photo = /^\/api\/parties\/[\w-]+\/photos\/([\w-]+)(\/thumb)?$/.exec(pathname);
   if (photo) {
     const svg = photoSvg(photo[1], Boolean(photo[2]));
@@ -184,7 +184,7 @@ function answer(pathname, { signedOut }) {
   const participant = /^\/api\/parties\/([\w-]+)$/.exec(pathname);
   if (participant) {
     const view = parties[participant[1]];
-    return view ? [200, { ...view, me: anna, meIsHost: false, now }] : [404, { error: "not_found" }];
+    return view ? [200, { ...view, me: anna, meIsHost: host, now }] : [404, { error: "not_found" }];
   }
   if (pathname === "/api/admin/people") return [200, adminPeople];
   if (pathname === "/api/admin/parties") return [200, adminParties];
@@ -216,6 +216,11 @@ const SHOTS = [
   { name: "recipe-edit-everyday", path: "/p/mixed-everyday", dish: "Chicken adobo", click: "Edit photo and recipe", fullPage: false },
   { name: "recipe-edit-bad-link", path: "/p/mixed-everyday", dish: "Chocolate mousse", click: "Add photo or recipe", fill: ["Link to the recipe (optional)", "javascript:alert(1)"], submit: "Save", fullPage: false },
   { name: "recipe-edit-discard", path: "/p/mixed-everyday", dish: "Chocolate mousse", click: "Add photo or recipe", fill: ["Recipe (optional)", "Mix, chill, serve."], press: "Escape", fullPage: false },
+  { name: "order-christmas", path: "/p/mixed", host: true, section: "Desserts", click: "Change order" },
+  { name: "order-everyday", path: "/p/mixed-everyday", host: true, section: "Desserts", click: "Change order" },
+  { name: "order-mains-everyday", path: "/p/mixed-everyday", host: true, section: "Mains", click: "Change order", fullPage: false },
+  { name: "order-drag-christmas", path: "/p/mixed", host: true, section: "Desserts", click: "Change order", drag: ["Chocolate mousse", -1.4] },
+  { name: "order-drag-everyday", path: "/p/mixed-everyday", host: true, section: "Desserts", click: "Change order", drag: ["Leche flan", 1.6] },
   { name: "shopping-mixed-christmas", path: "/p/mixed/shopping" },
   { name: "shopping-mixed-everyday", path: "/p/mixed-everyday/shopping" },
   { name: "shopping-mixed-christmas-fold", path: "/p/mixed/shopping", fullPage: false },
@@ -273,10 +278,27 @@ async function main() {
         await page.goto(new URL(shot.path, base).href, { waitUntil: "networkidle" });
         await page.evaluate(() => document.fonts.ready);
         if (shot.check) await page.getByRole("checkbox", { name: shot.check }).check();
-        // With `dish`, buttons are looked up by their exact name inside that dish's row.
-        const scope = shot.dish ? page.locator("li.hd-dish", { has: page.getByRole("heading", { name: shot.dish, exact: true }) }) : page;
+        // With `dish`, buttons are looked up by their exact name inside that dish's row; with `section`, inside that course.
+        const row = (name) => page.locator("li.hd-dish", { has: page.getByRole("heading", { name, exact: true }) });
+        const scope = shot.dish
+          ? row(shot.dish)
+          : shot.section
+            ? page.locator("section.hd-course", { has: page.getByRole("heading", { name: shot.section, exact: true }) })
+            : page;
         for (const name of [shot.click ?? []].flat()) {
           await scope.getByRole("button", { name, exact: Boolean(shot.dish) }).first().click();
+          await page.waitForTimeout(100);
+        }
+        // `drag`: [dish, rows] holds that dish's handle and moves it by that many row heights, without letting go.
+        if (shot.drag) {
+          // In the middle of the screen, so the page does not scroll by itself near an edge.
+          await row(shot.drag[0]).evaluate((element) => element.scrollIntoView({ block: "center" }));
+          const box = await row(shot.drag[0]).locator(".hd-handle").boundingBox();
+          const rowBox = await row(shot.drag[0]).boundingBox();
+          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+          await page.mouse.move(x, y);
+          await page.mouse.down();
+          await page.mouse.move(x, y + shot.drag[1] * rowBox.height, { steps: 8 });
           await page.waitForTimeout(100);
         }
         if (shot.fill) await page.getByLabel(shot.fill[0], { exact: true }).fill(shot.fill[1]);

@@ -48,6 +48,11 @@ export const ideaPatchBody = z
   .strict()
   .refine((body) => Object.values(body).some((value) => value !== undefined));
 
+/** A course and its dish ids in their new order. Duplicates are refused by the route. */
+export const orderBody = z
+  .object({ course, ids: z.array(z.string().min(1).max(100)).min(1).max(LIMITS.ideasPerParty) })
+  .strict();
+
 export const adminIdeaBody = ideaBody.extend({ suggestedBy: z.string().min(1) });
 
 export const shoppingBody = z.object({ name, amount: amount.optional(), dishId: dishId.optional() }).strict();
@@ -81,10 +86,6 @@ export const partyPatchBody = z
 export const guestsBody = z.object({ personIds: z.array(z.string().min(1)).max(500) }).strict();
 
 /**
- * The response for something the rules refuse. A party you are not invited to does not exist.
- * With getting: `names` says who is getting the item.
- */
-/**
  * A recipe: a link, typed text, or both; both empty removes it. The link is
  * still raw here: the route checks it, so a bad one gets its own error.
  */
@@ -96,6 +97,10 @@ export const recipeBody = z
   .strict()
   .transform(({ url, body }) => ({ url: url?.trim() || null, body: body ? normaliseRecipeBody(body) : null }));
 
+/**
+ * The response for something the rules refuse. A party you are not invited to does not exist.
+ * With getting: `names` says who is getting the item.
+ */
 export function refusalResponse(c: Context, refusal: Refusal, names?: string[]): Response {
   if (refusal === "not_guest") return apiError(c, 404, "not_found");
   if (refusal === "not_author") return apiError(c, 403, refusal);

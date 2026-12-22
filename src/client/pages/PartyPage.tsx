@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import type { Idea, ParticipantPartyResponse } from "../../shared/api";
 import {
@@ -16,12 +16,13 @@ import { t } from "../i18n";
 import { api, ApiRequestError, apiPath, upload } from "../lib/api";
 import { formatWhen } from "../lib/dates";
 import { changedMessage, errorMessage } from "../lib/errors";
-import { ideasByCourse, stillOpenSentence } from "../lib/party";
+import { ideasByCourse, moveItem, stillOpenSentence, withCourseOrder } from "../lib/party";
 import { photoForm, photoUrl, preparePhoto, type PreparedPhoto } from "../lib/photo";
 import { deleteIngredientsText, dishIngredients, ingredientNames, toBuyCount, withMarks, type PendingMarks } from "../lib/shopping";
 import { useApiData, useNow } from "../lib/useApiData";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
+import { HandleIcon, useDragOrder } from "../components/DragOrder";
 import { LoadError } from "../components/LoadError";
 import { PhotoButton, PhotoView } from "../components/Photo";
 import { useToast } from "../components/Toast";
@@ -103,6 +104,12 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
   const [viewing, setViewing] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  // The course whose order the host is changing, what was last moved (for screen
+  // readers), and the move button to focus again after its row moved.
+  const [ordering, setOrdering] = useState<Course | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const refocus = useRef<{ id: string; down: boolean } | null>(null);
+  const moveSeq = useRef(0);
 
   const viewer: Viewer = { kind: "guest", personId: me.id, isHost: view.meIsHost };
   const phase = partyPhase(party, now);
@@ -115,6 +122,54 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
   const recipePath = (ideaId: string) => `${ideaPath(ideaId)}/recipe`;
   const ideaFacts = (idea: Idea) => ({ suggestedBy: idea.suggestedBy.id, cookIds: idea.cooks.map((cook) => cook.id) });
   const viewed = viewing ? ideas.find((idea) => idea.id === viewing && idea.photoId !== null) : undefined;
+
+  const orderList = ordering ? ideas.filter((idea) => idea.course === ordering) : [];
+  const drag = useDragOrder(
+    orderList.map((idea) => idea.id),
+    (from, to) => void move(orderList, from, to),
+  );
+
+  // A row that moved is put back in the DOM, which drops focus: return it to the same button,
+  // or to the other one when the row reached the top or the bottom.
+  useEffect(() => {
+    const target = refocus.current;
+    if (!target) return;
+    refocus.current = null;
+    const row = drag.listRef.current?.querySelector(`:scope > [data-order-id="${CSS.escape(target.id)}"]`);
+    const buttons = Array.from(row?.querySelectorAll<HTMLButtonElement>("button[data-move]") ?? []);
+    const wanted = buttons.find((button) => button.dataset["move"] === (target.down ? "down" : "up") && !button.disabled);
+    (wanted ?? buttons.find((button) => !button.disabled))?.focus();
+  }, [ideas, drag.listRef]);
+
+  /**
+   * Moves one dish within its course: shown at once, saved at once. Only the
+   * answer to the latest move is shown, so quick moves never jump back.
+   */
+  async function move(list: Idea[], from: number, to: number) {
+    const moved = list[from];
+    if (!moved || to < 0 || to >= list.length || from === to) return;
+    const next = moveItem(list, from, to);
+    setAnnouncement(t("order.moved", { name: moved.name, position: to + 1, total: next.length }));
+    setView({ ...view, ideas: withCourseOrder(ideas, moved.course, next) });
+    const seq = ++moveSeq.current;
+    try {
+      const saved = await api<ParticipantPartyResponse>(`${base}/order`, {
+        method: "PUT",
+        body: { course: moved.course, ids: next.map((idea) => idea.id) },
+      });
+      if (seq === moveSeq.current) setView(saved);
+    } catch (error) {
+      toast(changedMessage(error) ?? errorMessage(error), "error");
+      await reload();
+    }
+  }
+
+  function moveByButton(list: Idea[], index: number, down: boolean) {
+    const idea = list[index];
+    if (!idea) return;
+    refocus.current = { id: idea.id, down };
+    void move(list, index, index + (down ? 1 : -1));
+  }
 
   function open(next: Pending) {
     setPending(next);
@@ -268,122 +323,194 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
 
       {tab === "shopping" ? <ShoppingList {...shoppingProps} /> : null}
 
-      {tab === "dishes" && ideasByCourse(ideas).map(([course, list]) => (
-        <section className="hd-course" key={course} aria-labelledby={`course-${course}`}>
-          <div className="hd-course-head on-ground">
-            <h2 className="hd-heading" id={`course-${course}`}>
-              {t(`course.${course}`)}
-            </h2>
-            {canAddIdea(viewer, party, now) === null ? (
-              <button type="button" className="hd-btn hd-btn--quiet" onClick={() => open({ kind: "add", course })}>
-                {t("party.addIdea")}
-              </button>
-            ) : null}
-          </div>
-          <ul className="hd-tray">
-            {list.length === 0 ? (
-              <li className="hd-empty">
-                {t(`courseEmpty.${course}`)}
-                {canAddIdea(viewer, party, now) === null ? ` ${t("party.emptyAdd")}` : ""}
-              </li>
-            ) : null}
-            {list.map((idea) => {
-              const mine = idea.cooks.some((cook) => cook.id === me.id);
-              const facts = ideaFacts(idea);
-              const canTake = !mine && canClaim(viewer, party, now) === null;
-              const canChange = canChangeIdea(viewer, party, facts, now) === null;
-              const ingredients = dishIngredients(items, idea.id);
-              const total = ingredients.items.length;
-              const showIngredients = total > 0 || offersIngredients(viewer, party, facts, now);
-              const changeExtras = canChangePhotoAndRecipe(viewer, facts) === null;
-              return (
-                <li className={mine ? "hd-dish hd-dish--mine" : "hd-dish"} key={idea.id}>
-                  <div className="hd-dish-main">
-                    {idea.photoId ? (
-                      <button
-                        type="button"
-                        className="hd-plate"
-                        aria-label={t("photo.show", { name: idea.name })}
-                        onClick={() => {
-                          setPhotoError(null);
-                          setViewing(idea.id);
-                        }}
-                      >
-                        <img src={photoUrl(party.id, idea.photoId, "thumb")} alt="" loading="lazy" decoding="async" />
-                      </button>
+      {tab === "dishes" && ideasByCourse(ideas).map(([course, list]) => {
+        const isOrdering = ordering === course && list.length > 1;
+        return (
+          <section className="hd-course" key={course} aria-labelledby={`course-${course}`}>
+            <div className="hd-course-head on-ground">
+              <h2 className="hd-heading" id={`course-${course}`}>
+                {t(`course.${course}`)}
+              </h2>
+              <div className="hd-course-actions">
+                {view.meIsHost && list.length > 1 ? (
+                  <button type="button" className="hd-btn hd-btn--text" onClick={() => setOrdering(isOrdering ? null : course)}>
+                    {isOrdering ? t("order.done") : t("order.change")}
+                  </button>
+                ) : null}
+                {!isOrdering && canAddIdea(viewer, party, now) === null ? (
+                  <button type="button" className="hd-btn hd-btn--quiet" onClick={() => open({ kind: "add", course })}>
+                    {t("party.addIdea")}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            {isOrdering ? (
+              <ul className="hd-tray" ref={drag.listRef}>
+                {list.map((idea, index) => {
+                  const mine = idea.cooks.some((cook) => cook.id === me.id);
+                  const dragged = drag.drag?.id === idea.id;
+                  const classes = ["hd-dish", "hd-dish--ordering"];
+                  if (mine) classes.push("hd-dish--mine");
+                  if (dragged) classes.push("hd-dish--dragged");
+                  if (drag.line?.id === idea.id) classes.push(drag.line.after ? "hd-drop-after" : "hd-drop-before");
+                  return (
+                    <li
+                      className={classes.join(" ")}
+                      key={idea.id}
+                      data-order-id={idea.id}
+                      style={dragged ? { transform: `translateY(${drag.drag?.dy ?? 0}px)` } : undefined}
+                    >
+                      <span className="hd-handle" aria-hidden="true" {...drag.handleProps(idea.id)}>
+                        <HandleIcon />
+                      </span>
+                      <div className="hd-dish-main">
+                        {idea.photoId ? (
+                          <span className="hd-plate hd-plate--preview">
+                            <img src={photoUrl(party.id, idea.photoId, "thumb")} alt="" decoding="async" />
+                          </span>
+                        ) : null}
+                        <div>
+                          <h3 className="hd-dish-name">{idea.name}</h3>
+                          {idea.note ? <p className="hd-dish-note">{idea.note}</p> : null}
+                        </div>
+                      </div>
+                      <div className="hd-move">
+                        <button
+                          type="button"
+                          className="hd-btn hd-btn--text"
+                          data-move="up"
+                          disabled={index === 0}
+                          onClick={() => moveByButton(list, index, false)}
+                        >
+                          {t("order.up")}
+                          <span className="hd-visually-hidden">: {idea.name}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="hd-btn hd-btn--text"
+                          data-move="down"
+                          disabled={index === list.length - 1}
+                          onClick={() => moveByButton(list, index, true)}
+                        >
+                          {t("order.down")}
+                          <span className="hd-visually-hidden">: {idea.name}</span>
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <ul className="hd-tray">
+                {list.length === 0 ? (
+                  <li className="hd-empty">
+                    {t(`courseEmpty.${course}`)}
+                    {canAddIdea(viewer, party, now) === null ? ` ${t("party.emptyAdd")}` : ""}
+                  </li>
+                ) : null}
+                {list.map((idea) => {
+                  const mine = idea.cooks.some((cook) => cook.id === me.id);
+                  const facts = ideaFacts(idea);
+                  const canTake = !mine && canClaim(viewer, party, now) === null;
+                  const canChange = canChangeIdea(viewer, party, facts, now) === null;
+                  const ingredients = dishIngredients(items, idea.id);
+                  const total = ingredients.items.length;
+                  const showIngredients = total > 0 || offersIngredients(viewer, party, facts, now);
+                  const changeExtras = canChangePhotoAndRecipe(viewer, facts) === null;
+                  return (
+                    <li className={mine ? "hd-dish hd-dish--mine" : "hd-dish"} key={idea.id}>
+                      <div className="hd-dish-main">
+                        {idea.photoId ? (
+                          <button
+                            type="button"
+                            className="hd-plate"
+                            aria-label={t("photo.show", { name: idea.name })}
+                            onClick={() => {
+                              setPhotoError(null);
+                              setViewing(idea.id);
+                            }}
+                          >
+                            <img src={photoUrl(party.id, idea.photoId, "thumb")} alt="" loading="lazy" decoding="async" />
+                          </button>
+                        ) : null}
+                        <div>
+                          <h3 className="hd-dish-name">{idea.name}</h3>
+                          <p className="hd-dish-note">
+                            {idea.note ? `${idea.note} ` : ""}
+                            {idea.suggestedBy.id === me.id ? t("party.suggestedByYou") : t("party.suggestedBy", { name: idea.suggestedBy.name })}
+                          </p>
+                        </div>
+                      </div>
+                      <ul className="hd-places" aria-label={t("party.cooks")}>
+                        {idea.cooks.map((cook) =>
+                          cook.id === me.id ? (
+                            <li key={cook.id} className="hd-place hd-place--mine">
+                              {t("party.you")}
+                            </li>
+                          ) : (
+                            <li key={cook.id} className="hd-place">
+                              {cook.name}
+                            </li>
+                          ),
+                      )}
+                      {idea.cooks.length === 0 ? <li className="hd-place hd-place--open">{t("party.nobody")}</li> : null}
+                    </ul>
+                    {canTake || (mine && canUnclaim(viewer, party, now) === null) || canChange || showIngredients || idea.hasRecipe || changeExtras ? (
+                      <div className="hd-dish-actions">
+                        {canTake && idea.cooks.length === 0 ? (
+                          <button type="button" className="hd-btn hd-btn--primary" disabled={busy} onClick={() => take(idea)}>
+                            {t("party.take")}
+                          </button>
+                        ) : null}
+                        {canTake && idea.cooks.length > 0 ? (
+                          <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => take(idea)}>
+                            {t("party.together")}
+                          </button>
+                        ) : null}
+                        {mine && canUnclaim(viewer, party, now) === null ? (
+                          <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => open({ kind: "backOut", idea })}>
+                            {t("party.backOut")}
+                          </button>
+                        ) : null}
+                        {showIngredients ? (
+                          <button type="button" className="hd-btn hd-btn--text" onClick={() => open({ kind: "ingredients", idea })}>
+                            {total > 0 ? t("ingredients.button", { have: ingredients.have, total }) : t("ingredients.add")}
+                          </button>
+                        ) : null}
+                        {idea.hasRecipe ? (
+                          <button type="button" className="hd-btn hd-btn--text" onClick={() => open({ kind: "recipe", idea })}>
+                            {t("recipe.button")}
+                          </button>
+                        ) : null}
+                        {canChange ? (
+                          <>
+                            <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => open({ kind: "edit", idea })}>
+                              {t("party.edit")}
+                            </button>
+                            <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => open({ kind: "delete", idea })}>
+                              {t("party.delete")}
+                            </button>
+                          </>
+                        ) : null}
+                        {changeExtras ? (
+                          <button type="button" className="hd-btn hd-btn--text" disabled={uploading !== null} onClick={() => open({ kind: "photoRecipe", idea })}>
+                            {idea.photoId === null && !idea.hasRecipe ? t("recipe.add") : t("recipe.edit")}
+                          </button>
+                        ) : null}
+                      </div>
                     ) : null}
-                    <div>
-                      <h3 className="hd-dish-name">{idea.name}</h3>
-                      <p className="hd-dish-note">
-                        {idea.note ? `${idea.note} ` : ""}
-                        {idea.suggestedBy.id === me.id ? t("party.suggestedByYou") : t("party.suggestedBy", { name: idea.suggestedBy.name })}
-                      </p>
-                    </div>
-                  </div>
-                  <ul className="hd-places" aria-label={t("party.cooks")}>
-                    {idea.cooks.map((cook) =>
-                      cook.id === me.id ? (
-                        <li key={cook.id} className="hd-place hd-place--mine">
-                          {t("party.you")}
-                        </li>
-                      ) : (
-                        <li key={cook.id} className="hd-place">
-                          {cook.name}
-                        </li>
-                      ),
-                    )}
-                    {idea.cooks.length === 0 ? <li className="hd-place hd-place--open">{t("party.nobody")}</li> : null}
-                  </ul>
-                  {canTake || (mine && canUnclaim(viewer, party, now) === null) || canChange || showIngredients || idea.hasRecipe || changeExtras ? (
-                    <div className="hd-dish-actions">
-                      {canTake && idea.cooks.length === 0 ? (
-                        <button type="button" className="hd-btn hd-btn--primary" disabled={busy} onClick={() => take(idea)}>
-                          {t("party.take")}
-                        </button>
-                      ) : null}
-                      {canTake && idea.cooks.length > 0 ? (
-                        <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => take(idea)}>
-                          {t("party.together")}
-                        </button>
-                      ) : null}
-                      {mine && canUnclaim(viewer, party, now) === null ? (
-                        <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => open({ kind: "backOut", idea })}>
-                          {t("party.backOut")}
-                        </button>
-                      ) : null}
-                      {showIngredients ? (
-                        <button type="button" className="hd-btn hd-btn--text" onClick={() => open({ kind: "ingredients", idea })}>
-                          {total > 0 ? t("ingredients.button", { have: ingredients.have, total }) : t("ingredients.add")}
-                        </button>
-                      ) : null}
-                      {idea.hasRecipe ? (
-                        <button type="button" className="hd-btn hd-btn--text" onClick={() => open({ kind: "recipe", idea })}>
-                          {t("recipe.button")}
-                        </button>
-                      ) : null}
-                      {canChange ? (
-                        <>
-                          <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => open({ kind: "edit", idea })}>
-                            {t("party.edit")}
-                          </button>
-                          <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => open({ kind: "delete", idea })}>
-                            {t("party.delete")}
-                          </button>
-                        </>
-                      ) : null}
-                      {changeExtras ? (
-                        <button type="button" className="hd-btn hd-btn--text" disabled={uploading !== null} onClick={() => open({ kind: "photoRecipe", idea })}>
-                          {idea.photoId === null && !idea.hasRecipe ? t("recipe.add") : t("recipe.edit")}
-                        </button>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
+                  </li>
+                );
+              })}
+            </ul>
+            )}
+          </section>
+        );
+      })}
+
+      <p className="hd-visually-hidden" aria-live="polite">
+        {announcement}
+      </p>
 
       <Dialog
         open={pending?.kind === "add" || pending?.kind === "edit"}

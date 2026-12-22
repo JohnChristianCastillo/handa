@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canAddIdea,
   canChangeIdea,
+  canChangeOrder,
   canChangePhotoAndRecipe,
   canClaim,
   canUnclaim,
@@ -139,5 +140,12 @@ describe("dish photo", () => {
     expect(canChangePhotoAndRecipe({ kind: "admin" }, idea)).toBeNull();
     expect(canChangePhotoAndRecipe({ kind: "guest", personId: "cy" }, idea)).toBe("not_author");
     expect(canChangePhotoAndRecipe({ kind: "outsider" }, idea)).toBe("not_guest");
+  });
+
+  it("lets only the host and the admin change the order", () => {
+    expect(canChangeOrder({ kind: "guest", personId: "john", isHost: true })).toBeNull();
+    expect(canChangeOrder({ kind: "admin" })).toBeNull();
+    expect(canChangeOrder({ kind: "guest", personId: "ana" })).toBe("not_author");
+    expect(canChangeOrder({ kind: "outsider" })).toBe("not_guest");
   });
 });

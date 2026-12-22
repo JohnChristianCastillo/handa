@@ -47,6 +47,11 @@ export const en = {
   "party.backOut": "I can’t make this",
   "party.edit": "Edit",
   "party.delete": "Delete",
+  "order.change": "Change order",
+  "order.done": "Done",
+  "order.up": "Move up",
+  "order.down": "Move down",
+  "order.moved": "{name} moved to place {position} of {total}.",
   "party.notFoundTitle": "This party could not be found",
   "party.notFound": "It may have been removed, or this device is logged in as someone who is not invited.",
 
@@ -197,6 +202,7 @@ export const en = {
   "confirm.deleteIngredients": "Its ingredients are removed from the shopping list too.",
   "confirm.deleteIngredientsKept": "Its ingredients that nobody has or is getting are removed from the shopping list. The others stay on it, without the dish.",
 
+  "changed.order": "The dishes changed in the meantime. The page shows the latest order.",
   "changed.locked": "The party has just locked, so this can no longer be changed. The page shows the latest state.",
   "changed.started": "The party has started, so the list can no longer be changed.",
   "changed.taken": "Someone else has just taken this dish, so it can no longer be changed. The page shows the latest state.",

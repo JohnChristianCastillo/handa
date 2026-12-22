@@ -72,6 +72,8 @@ export function changedMessage(error: unknown): string | null {
       return t("changed.bought");
     case "ended":
       return t("changed.ended");
+    case "order_changed":
+      return t("changed.order");
     default:
       return null;
   }

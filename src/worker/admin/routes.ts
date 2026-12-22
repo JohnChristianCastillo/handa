@@ -15,6 +15,7 @@ import {
   canAddIdea,
   canChangeIdea,
   canChangeItem,
+  canChangeOrder,
   canChangePhotoAndRecipe,
   canClaim,
   canDropGetting,
@@ -32,6 +33,7 @@ import {
   emptyBody,
   guestsBody,
   ideaPatchBody,
+  orderBody,
   partyBody,
   partyPatchBody,
   peopleBody,
@@ -256,6 +258,19 @@ export function adminRoutes(accessKeys: AccessKeys) {
     const refusal = canChangeIdea(ADMIN, party, idea, now);
     if (refusal) return refusalResponse(c, refusal);
     await parties.updateIdea(c.env.DB, ideaId, body.data, now, null);
+    return partyResponse(c, party.id);
+  });
+
+  admin.put("/parties/:partyId/order", async (c) => {
+    const party = await loadParty(c);
+    if (party instanceof Response) return party;
+    const body = await readJson(c, orderBody);
+    if (!body.ok) return body.response;
+    const refusal = canChangeOrder(ADMIN);
+    if (refusal) return refusalResponse(c, refusal);
+    if (!(await parties.reorderCourse(c.env.DB, party.id, body.data.course, body.data.ids))) {
+      return apiError(c, 409, "order_changed");
+    }
     return partyResponse(c, party.id);
   });
 

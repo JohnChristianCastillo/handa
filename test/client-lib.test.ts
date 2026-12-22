@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Idea, PersonRef, ShoppingItem } from "../src/shared/api";
 import type { Course } from "../src/shared/rules";
 import { brusselsParts, formatWhen, fromBrussels } from "../src/client/lib/dates";
-import { ideasByCourse, stillOpenSentence } from "../src/client/lib/party";
+import { ideasByCourse, moveItem, stillOpenSentence, withCourseOrder } from "../src/client/lib/party";
 import {
   deleteIngredientsText,
   dishIngredients,
@@ -61,6 +61,20 @@ describe("ideas by course", () => {
     const grouped = ideasByCourse([idea("other"), idea("starter")]);
     expect(grouped.map(([course]) => course)).toEqual(["starter", "main", "side", "dessert", "drinks", "other"]);
     expect(grouped[1]?.[1]).toEqual([]);
+  });
+});
+
+describe("dish order", () => {
+  it("moves one item up or down", () => {
+    expect(moveItem(["a", "b", "c", "d"], 0, 2)).toEqual(["b", "c", "a", "d"]);
+    expect(moveItem(["a", "b", "c", "d"], 3, 1)).toEqual(["a", "d", "b", "c"]);
+    expect(moveItem(["a", "b"], 1, 1)).toEqual(["a", "b"]);
+  });
+
+  it("reorders one course and leaves the others as they were", () => {
+    const [s, m1, m2, d] = [idea("starter"), idea("main"), idea("main"), idea("dessert")];
+    const next = withCourseOrder([s!, m1!, m2!, d!], "main", [m2!, m1!]);
+    expect(ideasByCourse(next).map(([, list]) => list.map((i) => i.id))).toEqual([[s!.id], [m2!.id, m1!.id], [], [d!.id], [], []]);
   });
 });
 
