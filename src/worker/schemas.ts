@@ -56,6 +56,14 @@ export const shoppingPatchBody = z
   .strict()
   .refine((body) => Object.values(body).some((value) => value !== undefined));
 
+/** One write on several items at once: a merged row of the shopping list. */
+export const shoppingManyBody = z
+  .object({
+    action: z.enum(["bought", "notBought", "getting", "drop"]),
+    itemIds: z.array(z.string().min(1).max(100)).min(1).max(LIMITS.itemsPerParty),
+  })
+  .strict();
+
 export const peopleBody = z.object({ names: z.array(name).min(1).max(LIMITS.peoplePerRequest) }).strict();
 
 export const renameBody = z.object({ name }).strict();

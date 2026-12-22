@@ -1,13 +1,24 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import type { Idea, ParticipantPartyResponse, ShoppingItem } from "../../shared/api";
+import type { Idea, ParticipantPartyResponse, PersonRef, ShoppingItem, ShoppingManyAction, ShoppingManyRequest } from "../../shared/api";
 import { canChangeItem, canDropGetting, canGetItem, canUseShopping, LIMITS, type ShoppingFacts, type Viewer } from "../../shared/rules";
 import { t } from "../i18n";
 import { api, ApiRequestError } from "../lib/api";
 import { changedMessage, errorMessage } from "../lib/errors";
-import { dishIngredients, itemLine, splitItems, withMarks, type ItemGroup, type PendingMarks } from "../lib/shopping";
+import {
+  dishIngredients,
+  ingredientNames,
+  itemLine,
+  mergedLine,
+  mergeItems,
+  splitItems,
+  withMarks,
+  type ItemGroup,
+  type MergedItems,
+  type PendingMarks,
+} from "../lib/shopping";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
-import { SelectField, TextField } from "../components/Field";
+import { SelectField, Suggestions, TextField } from "../components/Field";
 import { useToast } from "../components/Toast";
 
 export interface ShoppingProps {
@@ -27,6 +38,8 @@ interface ItemActions {
   add: (values: ItemValues) => Promise<string | null>;
   act: (path: string, method: "PUT" | "DELETE") => Promise<void>;
   mark: (item: ShoppingItem, bought: boolean) => Promise<void>;
+  /** A merged row: one write on exactly these items, all or nothing. */
+  many: (action: ShoppingManyAction, items: readonly ShoppingItem[]) => Promise<void>;
   open: (pending: Pending) => void;
   itemPath: (itemId: string, part?: string) => string;
   /** The edit and delete dialogs of an item; render them once. */
@@ -53,8 +66,8 @@ function useItemActions({ view, setMarks, setView, reload }: ShoppingProps, toas
   }
 
   /** What to say when a write failed because the list changed meanwhile, or null. */
-  function changed(error: unknown, onItem: boolean): string | null {
-    if (onItem && error instanceof ApiRequestError && error.code === "not_found") return t("changed.itemGone");
+  function changed(error: unknown, onItem: boolean, several = false): string | null {
+    if (onItem && error instanceof ApiRequestError && error.code === "not_found") return t(several ? "changed.itemsGone" : "changed.itemGone");
     return changedMessage(error);
   }
 
@@ -101,6 +114,31 @@ function useItemActions({ view, setMarks, setView, reload }: ShoppingProps, toas
     }
   }
 
+  /** Ticks show at once, like single items; "I'll get this" waits for the answer. */
+  async function many(action: ShoppingManyAction, items: readonly ShoppingItem[]) {
+    const ticking = action === "bought" || action === "notBought";
+    const ids = items.map((item) => item.id);
+    if (ticking) setMarks((current) => ({ ...current, ...Object.fromEntries(ids.map((id) => [id, action === "bought"])) }));
+    else setBusy(true);
+    try {
+      const body: ShoppingManyRequest = { action, itemIds: ids };
+      setView(await api<ParticipantPartyResponse>(`${base}/many`, { method: "POST", body }));
+      if (action === "bought" && toastOnMark && items[0]) toast(t("shopping.moved", { name: items[0].name }));
+    } catch (error) {
+      const message = changed(error, true, true);
+      toast(message ?? errorMessage(error), "error");
+      if (message) await reload();
+    } finally {
+      if (ticking) {
+        setMarks((current) => {
+          const next = { ...current };
+          for (const id of ids) delete next[id];
+          return next;
+        });
+      } else setBusy(false);
+    }
+  }
+
   async function add(values: ItemValues): Promise<string | null> {
     const error = await write(base, "POST", values);
     if (!error) toast(t("shopping.added", { name: values.name }));
@@ -115,6 +153,7 @@ function useItemActions({ view, setMarks, setView, reload }: ShoppingProps, toas
         {shown?.kind === "edit" ? (
           <ItemForm
             ideas={view.ideas}
+            names={ingredientNames(view.shopping)}
             initial={{ name: shown.item.name, amount: shown.item.amount ?? "", dishId: shown.item.dish?.id ?? "" }}
             layout="dialog"
             submitLabel={t("common.save")}
@@ -138,7 +177,7 @@ function useItemActions({ view, setMarks, setView, reload }: ShoppingProps, toas
     </>
   );
 
-  return { busy, add, act, mark, open, itemPath, dialogs };
+  return { busy, add, act, mark, many, open, itemPath, dialogs };
 }
 
 /** The Shopping tab: quick entry, items to buy by dish, what is there, and ingredients waiting for a cook. */
@@ -147,7 +186,9 @@ export function ShoppingList(props: ShoppingProps) {
   const { party, me } = view;
   const actions = useItemActions(props, true);
   const [showWaiting, setShowWaiting] = useState(false);
+  const [merged, setMerged] = useState(readMerge);
   const waitingId = useId();
+  const names = ingredientNames(view.shopping);
 
   const canUse = canUseShopping(viewer, party, now) === null;
   const { toBuy, waiting, gotIt } = splitItems(withMarks(view.shopping, marks, me, now), view.ideas);
@@ -155,6 +196,15 @@ export function ShoppingList(props: ShoppingProps) {
   const row = (item: ShoppingItem, withDish: boolean) => (
     <ItemRow key={item.id} item={item} view={view} now={now} viewer={viewer} withDish={withDish} actions={actions} />
   );
+  // One item alone needs no merged row: it names its dish instead, as the headings are gone.
+  const mergedRows = (items: readonly ShoppingItem[]) =>
+    mergeItems(items).map((group) =>
+      group.items.length === 1 ? (
+        row(group.items[0]!, true)
+      ) : (
+        <MergedRow key={group.key} row={group} view={view} now={now} viewer={viewer} actions={actions} />
+      ),
+    );
 
   let emptyText = t("shopping.empty");
   if (waitingCount > 0) emptyText = t("shopping.nothingNow");
@@ -163,12 +213,24 @@ export function ShoppingList(props: ShoppingProps) {
   return (
     <>
       {canUse ? (
-        <ItemForm ideas={view.ideas} initial={EMPTY} layout="row" submitLabel={t("shopping.add")} onSubmit={actions.add} />
+        <ItemForm ideas={view.ideas} names={names} initial={EMPTY} layout="row" submitLabel={t("shopping.add")} onSubmit={actions.add} />
       ) : (
         <p className="hd-lock on-ground">{t("shopping.readOnly")}</p>
       )}
 
-      <section className="hd-course" aria-labelledby="shopping-to-buy">
+      <label className="hd-check hd-merge on-ground">
+        <input
+          type="checkbox"
+          checked={merged}
+          onChange={(event) => {
+            setMerged(event.target.checked);
+            saveMerge(event.target.checked);
+          }}
+        />
+        <span>{t("shopping.merge")}</span>
+      </label>
+
+      <section className="hd-course hd-course--after-merge" aria-labelledby="shopping-to-buy">
         <div className="hd-course-head on-ground">
           <h2 className="hd-heading" id="shopping-to-buy">
             {t("shopping.toBuy")}
@@ -176,7 +238,13 @@ export function ShoppingList(props: ShoppingProps) {
         </div>
         <div className="hd-tray">
           {toBuy.length === 0 ? <p className="hd-empty">{emptyText}</p> : null}
-          <Groups groups={toBuy} row={row} />
+          {merged && toBuy.length > 0 ? (
+            <section className="hd-group">
+              <ul className="hd-group-list">{mergedRows(toBuy.flatMap((group) => group.items))}</ul>
+            </section>
+          ) : (
+            <Groups groups={toBuy} row={row} />
+          )}
         </div>
       </section>
 
@@ -187,7 +255,7 @@ export function ShoppingList(props: ShoppingProps) {
               {t("shopping.bought")}
             </h2>
           </div>
-          <ul className="hd-tray">{gotIt.map((item) => row(item, true))}</ul>
+          <ul className="hd-tray">{merged ? mergedRows(gotIt) : gotIt.map((item) => row(item, true))}</ul>
         </section>
       ) : null}
 
@@ -265,6 +333,7 @@ function Ingredients({ idea, ...props }: ShoppingProps & { idea: Idea }) {
       {canUse ? (
         <ItemForm
           ideas={view.ideas}
+          names={ingredientNames(view.shopping)}
           initial={{ ...EMPTY, dishId: idea.id }}
           layout="dish"
           submitLabel={t("shopping.add")}
@@ -326,13 +395,7 @@ function ItemRow({ item, view, now, viewer, withDish, actions }: ItemRowProps) {
         disabled={!canMark}
         onClick={() => void mark(item, !isBought)}
       >
-        <span className="hd-item-box" aria-hidden="true">
-          {isBought ? (
-            <svg viewBox="0 0 24 24" focusable="false">
-              <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          ) : null}
-        </span>
+        <CheckBox checked={isBought} />
       </button>
       <div className="hd-item-text">
         <p className="hd-dish-name">{item.name}</p>
@@ -341,11 +404,7 @@ function ItemRow({ item, view, now, viewer, withDish, actions }: ItemRowProps) {
       {item.amount ? <p className={hasWho ? "hd-item-amount" : "hd-item-amount hd-item-amount--wide"}>{item.amount}</p> : <span aria-hidden="true" />}
       {hasWho ? (
         <div className="hd-item-who">
-          <ul className="hd-places" aria-label={t("shopping.who")}>
-            <li className={gettingMine ? "hd-place hd-place--small hd-place--mine" : "hd-place hd-place--small"}>
-              {gettingMine ? t("party.you") : item.gettingBy?.name}
-            </li>
-          </ul>
+          {item.gettingBy ? <Places people={[item.gettingBy]} meId={me.id} /> : null}
         </div>
       ) : null}
       {canGet || canDrop || canChange ? (
@@ -376,6 +435,147 @@ function ItemRow({ item, view, now, viewer, withDish, actions }: ItemRowProps) {
   );
 }
 
+const MERGE_KEY = "handa.mergeShopping";
+/** The choice for this visit, for when the browser keeps nothing. */
+let mergeThisVisit = false;
+
+/** "Merge the same ingredients", remembered on this device when the browser allows it. Off by default. */
+function readMerge(): boolean {
+  try {
+    const saved = window.localStorage.getItem(MERGE_KEY);
+    return saved === null ? mergeThisVisit : saved === "1";
+  } catch {
+    return mergeThisVisit;
+  }
+}
+
+function saveMerge(on: boolean) {
+  mergeThisVisit = on;
+  try {
+    window.localStorage.setItem(MERGE_KEY, on ? "1" : "0");
+  } catch {
+    // Storage is unavailable: the choice lasts until the page is closed.
+  }
+}
+
+interface MergedRowProps {
+  row: MergedItems;
+  view: ParticipantPartyResponse;
+  now: number;
+  viewer: Viewer;
+  actions: ItemActions;
+}
+
+/** Merged amounts this long go under the name on phones. */
+const LONG_AMOUNTS = 14;
+
+/**
+ * Items with the same name as one row: the amounts one after the other and the
+ * dishes they are for. Ticking and "I'll get this" act on exactly these items;
+ * Edit and Delete only on the separate items, shown with "Show 2 items".
+ */
+function MergedRow({ row, view, now, viewer, actions }: MergedRowProps) {
+  const { party, me } = view;
+  const { busy, many } = actions;
+  const [showItems, setShowItems] = useState(false);
+  const itemsId = useId();
+  const isBought = row.items.every((item) => item.boughtAt !== null);
+  const open = row.items.filter((item) => item.boughtAt === null);
+  const free = open.filter((item) => item.gettingBy === null);
+  const mine = open.filter((item) => item.gettingBy?.id === me.id);
+  const getters = [...new Map(open.flatMap((item) => (item.gettingBy ? [[item.gettingBy.id, item.gettingBy] as const] : []))).values()];
+  const canMark = canUseShopping(viewer, party, now) === null;
+  const canGet = free[0] !== undefined && canGetItem(viewer, party, shoppingFacts(free[0], view.ideas), now) === null;
+  const canDrop =
+    !canGet && mine.length > 0 && mine.every((item) => canDropGetting(viewer, party, shoppingFacts(item, view.ideas), now) === null);
+  const allMine = open.length > 0 && mine.length === open.length;
+  const line = mergedLine(row, me.id);
+
+  const classes = ["hd-dish", "hd-item"];
+  if (allMine) classes.push("hd-dish--mine");
+  if (isBought) classes.push("hd-item--bought");
+  const amountClasses = ["hd-item-amount"];
+  if (getters.length === 0) amountClasses.push("hd-item-amount--wide");
+  if (row.amounts.length > LONG_AMOUNTS) amountClasses.push("hd-item-amount--long");
+
+  return (
+    <li className={classes.join(" ")}>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={isBought}
+        aria-label={t("shopping.checkAll", { name: row.name, count: row.items.length })}
+        className="hd-item-check"
+        disabled={!canMark}
+        onClick={() => void many(isBought ? "notBought" : "bought", row.items)}
+      >
+        <CheckBox checked={isBought} />
+      </button>
+      <div className="hd-item-text">
+        <p className="hd-dish-name">{row.name}</p>
+        {line ? <p className="hd-dish-note">{line}</p> : null}
+      </div>
+      {row.amounts ? <p className={amountClasses.join(" ")}>{row.amounts}</p> : <span aria-hidden="true" />}
+      {getters.length > 0 ? (
+        <div className="hd-item-who">
+          <Places people={getters} meId={me.id} />
+        </div>
+      ) : null}
+      <div className="hd-dish-actions hd-item-actions">
+        {canGet ? (
+          <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => void many("getting", free)}>
+            {getters.length > 0 ? t("shopping.getRest") : t("shopping.get")}
+          </button>
+        ) : null}
+        {canDrop ? (
+          <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => void many("drop", mine)}>
+            {t("shopping.drop")}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="hd-btn hd-btn--text"
+          aria-expanded={showItems}
+          aria-controls={itemsId}
+          onClick={() => setShowItems(!showItems)}
+        >
+          {showItems ? t("shopping.hideItems") : t("shopping.showItems", { count: row.items.length })}
+        </button>
+      </div>
+      <ul className="hd-merged-items" id={itemsId} hidden={!showItems} aria-label={t("shopping.separate", { name: row.name })}>
+        {showItems
+          ? row.items.map((item) => <ItemRow key={item.id} item={item} view={view} now={now} viewer={viewer} withDish actions={actions} />)
+          : null}
+      </ul>
+    </li>
+  );
+}
+
+/** Place cards of who is getting an item, a size smaller than on the dishes. */
+function Places({ people, meId }: { people: readonly PersonRef[]; meId: string }) {
+  return (
+    <ul className="hd-places" aria-label={t("shopping.who")}>
+      {people.map((person) => (
+        <li key={person.id} className={person.id === meId ? "hd-place hd-place--small hd-place--mine" : "hd-place hd-place--small"}>
+          {person.id === meId ? t("party.you") : person.name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CheckBox({ checked }: { checked: boolean }) {
+  return (
+    <span className="hd-item-box" aria-hidden="true">
+      {checked ? (
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : null}
+    </span>
+  );
+}
+
 export interface ItemValues {
   name: string;
   amount: string | null;
@@ -392,6 +592,8 @@ const EMPTY: ItemFormValues = { name: "", amount: "", dishId: "" };
 
 interface ItemFormProps {
   ideas: readonly Idea[];
+  /** Ingredient names already used in the party, suggested while typing. */
+  names: readonly string[];
   initial: ItemFormValues;
   /**
    * row: the quick entry above the list; dish: the quick entry in a dish's
@@ -405,8 +607,9 @@ interface ItemFormProps {
 }
 
 /** Ingredient, amount and dish. The quick entry clears itself and returns to the ingredient after adding. */
-export function ItemForm({ ideas, initial, layout, submitLabel, onSubmit, onCancel }: ItemFormProps) {
+export function ItemForm({ ideas, names, initial, layout, submitLabel, onSubmit, onCancel }: ItemFormProps) {
   const nameId = useId();
+  const namesId = useId();
   const [values, setValues] = useState(initial);
   const [nameError, setNameError] = useState<string>();
   const [formError, setFormError] = useState<string | null>(null);
@@ -439,6 +642,7 @@ export function ItemForm({ ideas, initial, layout, submitLabel, onSubmit, onCanc
 
   return (
     <form className={formClass} onSubmit={submit} noValidate aria-label={formLabel}>
+      <Suggestions id={namesId} names={names} />
       <div className={quick ? "hd-shop-fields" : "hd-form-stack"}>
         <TextField
           id={nameId}
@@ -447,6 +651,7 @@ export function ItemForm({ ideas, initial, layout, submitLabel, onSubmit, onCanc
           maxLength={LIMITS.name}
           required
           autoComplete="off"
+          list={namesId}
           error={nameError}
           data-autofocus={layout === "dialog" ? true : undefined}
           onChange={(event) => {

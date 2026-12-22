@@ -63,8 +63,10 @@ const adobo = { id: mixedIdeas[0].id, name: "Chicken adobo" };
 const flan = { id: mixedIdeas[4].id, name: "Leche flan" };
 const turkey = { id: mixedIdeas[1].id, name: "Stuffed turkey" };
 const mousse = { id: mixedIdeas[6].id, name: "Chocolate mousse" };
+const pancit = { id: mixedIdeas[3].id, name: "Pancit canton" };
+const bibingka = { id: mixedIdeas[5].id, name: "Bibingka" };
 const mixedShopping = [
-  item("Soy sauce", "1 bottle", marco, { dish: adobo, gettingBy: anna }),
+  item("Soy sauce", "1 cup", marco, { dish: adobo, gettingBy: anna }),
   item("Chicken thighs", "1.5 kg", anna, { dish: adobo }),
   item("Garlic", "1 head", anna, { dish: adobo }),
   item("Condensed milk", "2 cans", rosa, { dish: flan, gettingBy: rosa }),
@@ -76,6 +78,9 @@ const mixedShopping = [
   item("Dark chocolate", "200 g", anna, { dish: mousse }),
   item("Bay leaves", null, anna, { dish: adobo, boughtBy: marco }),
   item("Eggs", "12", rosa, { dish: flan, boughtBy: anna, gettingBy: anna }),
+  item("soy sauce", "5 tsp", marco, { dish: pancit }),
+  item("Garlic", "4 cloves", rosa, { dish: pancit, gettingBy: rosa }),
+  item("eggs", "2", marco, { dish: bibingka, boughtBy: rosa }),
 ];
 const allBought = [
   item("Rice noodles", "2 packs", rosa, { boughtBy: rosa }),
@@ -161,6 +166,10 @@ const SHOTS = [
   { name: "shopping-mixed-christmas-fold", path: "/p/mixed/shopping", fullPage: false },
   { name: "shopping-waiting-christmas", path: "/p/mixed/shopping", click: "Show (" },
   { name: "shopping-waiting-everyday", path: "/p/mixed-everyday/shopping", click: "Show (" },
+  { name: "shopping-merged-christmas", path: "/p/mixed/shopping", check: "Merge the same ingredients" },
+  { name: "shopping-merged-everyday", path: "/p/mixed-everyday/shopping", check: "Merge the same ingredients" },
+  { name: "shopping-merged-open-christmas", path: "/p/mixed/shopping", check: "Merge the same ingredients", click: "Show 2 items" },
+  { name: "shopping-merged-open-everyday", path: "/p/mixed-everyday/shopping", check: "Merge the same ingredients", click: "Show 2 items" },
   { name: "shopping-empty-everyday", path: "/p/empty/shopping" },
   { name: "shopping-empty-christmas", path: "/p/empty-christmas/shopping" },
   { name: "shopping-bought-everyday", path: "/p/locked/shopping" },
@@ -207,6 +216,7 @@ async function main() {
         });
         await page.goto(new URL(shot.path, base).href, { waitUntil: "networkidle" });
         await page.evaluate(() => document.fonts.ready);
+        if (shot.check) await page.getByRole("checkbox", { name: shot.check }).check();
         for (const name of [shot.click ?? []].flat()) {
           await page.getByRole("button", { name }).first().click();
           await page.waitForTimeout(100);

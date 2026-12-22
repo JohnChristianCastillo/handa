@@ -287,3 +287,99 @@ describe("shopping list: admin", () => {
     expect((await adminRequest(`/parties/${w.partyId}/shopping/${ice.id}`, { method: "DELETE" })).status).toBe(404);
   });
 });
+
+describe("shopping list: merged rows", () => {
+  /** Two items with the same name as a merged row shows them, and a third with a different name. */
+  async function soy(w: World) {
+    const a = await addItem(w, w.cookies.ana, "Soy sauce", { amount: "1 cup" });
+    const b = await addItem(w, w.cookies.ben, "soy  sauce", { amount: "5 tsp" });
+    const rice = await addItem(w, w.cookies.ana, "Rice");
+    return { a, b, rice };
+  }
+  function many(w: World, cookie: string, action: string, itemIds: string[]) {
+    return call(w, cookie, "POST", "/many", { action, itemIds });
+  }
+
+  it("ticks only the items shown in the row, not one with the same name added in between", async () => {
+    const w = await setup();
+    const { a, b, rice } = await soy(w);
+    const later = await addItem(w, w.cookies.ben, "SOY SAUCE");
+    expect((await many(w, w.cookies.ben, "bought", [a.id, b.id])).status).toBe(200);
+    expect(await itemNow(w, a.id)).toMatchObject({ boughtBy: { id: w.ben.id } });
+    expect(await itemNow(w, b.id)).toMatchObject({ boughtBy: { id: w.ben.id } });
+    expect(await itemNow(w, later.id)).toMatchObject({ boughtBy: null });
+    expect(await itemNow(w, rice.id)).toMatchObject({ boughtBy: null });
+    // Unticking puts the shown items back.
+    expect((await many(w, w.cookies.ana, "notBought", [a.id, b.id])).status).toBe(200);
+    expect(await itemNow(w, a.id)).toMatchObject({ boughtBy: null, boughtAt: null });
+    expect(await itemNow(w, b.id)).toMatchObject({ boughtBy: null, boughtAt: null });
+  });
+
+  it("keeps an item that was already there bought by the first person", async () => {
+    const w = await setup();
+    const { a, b } = await soy(w);
+    await call(w, w.cookies.ana, "PUT", `/${a.id}/bought`, {});
+    expect((await many(w, w.cookies.ben, "bought", [a.id, b.id])).status).toBe(200);
+    expect(await itemNow(w, a.id)).toMatchObject({ boughtBy: { id: w.ana.id } });
+    expect(await itemNow(w, b.id)).toMatchObject({ boughtBy: { id: w.ben.id } });
+  });
+
+  it("changes nothing when one id is unknown, deleted or from another party", async () => {
+    const w = await setup();
+    const { a, b } = await soy(w);
+    const other = await createParty({ guests: [w.ana] });
+    const elsewhere = (await apiJson<PartyView>(`/parties/${other.party.id}/shopping`, { method: "POST", cookie: w.cookies.ana, body: { name: "Soy sauce" } })).shopping[0]!;
+    await call(w, w.cookies.ben, "DELETE", `/${b.id}`);
+    for (const action of ["bought", "getting"]) {
+      for (const ids of [[a.id, "no-such-item"], [a.id, b.id], [a.id, elsewhere.id]]) {
+        const res = await many(w, w.cookies.ana, action, ids);
+        expect(res.status).toBe(404);
+        expect(await res.json()).toEqual({ error: "not_found" });
+      }
+    }
+    expect(await itemNow(w, a.id)).toMatchObject({ boughtBy: null, gettingBy: null });
+  });
+
+  it("gives a merged row to the first of two people taking it at once, and tells the second who has it", async () => {
+    const w = await setup();
+    const { a, b } = await soy(w);
+    const results = await Promise.all([many(w, w.cookies.ana, "getting", [a.id, b.id]), many(w, w.cookies.ben, "getting", [b.id, a.id])]);
+    expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
+    const holder = (await itemNow(w, a.id))!.gettingBy!;
+    expect(await itemNow(w, b.id)).toMatchObject({ gettingBy: { id: holder.id } });
+    const loser = results.find((res) => res.status === 409)!;
+    expect(await loser.json()).toEqual({ error: "getting", names: [holder.name] });
+  });
+
+  it("takes all or nothing: the rest only when nobody else is getting part of it", async () => {
+    const w = await setup();
+    const { a, b } = await soy(w);
+    await call(w, w.cookies.ben, "PUT", `/${a.id}/getting`, {});
+    const res = await many(w, w.cookies.ana, "getting", [a.id, b.id]);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "getting", names: [w.ben.name] });
+    expect(await itemNow(w, b.id)).toMatchObject({ gettingBy: null });
+    // "I'll get the rest": only the free items.
+    expect((await many(w, w.cookies.ana, "getting", [b.id])).status).toBe(200);
+    expect(await itemNow(w, b.id)).toMatchObject({ gettingBy: { id: w.ana.id } });
+    // Taking back only drops your own; someone else's stays.
+    expect((await many(w, w.cookies.ana, "drop", [a.id, b.id])).status).toBe(403);
+    expect((await many(w, w.cookies.ana, "drop", [b.id])).status).toBe(200);
+    expect(await itemNow(w, a.id)).toMatchObject({ gettingBy: { id: w.ben.id } });
+    expect(await itemNow(w, b.id)).toMatchObject({ gettingBy: null });
+  });
+
+  it("refuses outsiders, bad bodies and a party that is over", async () => {
+    const w = await setup();
+    const { a, b } = await soy(w);
+    expect((await many(w, w.cookies.cy, "bought", [a.id, b.id])).status).toBe(404);
+    expect((await many(w, w.cookies.ana, "bought", [])).status).toBe(400);
+    expect((await many(w, w.cookies.ana, "eat", [a.id])).status).toBe(400);
+    expect((await call(w, w.cookies.ana, "POST", "/many", { action: "bought", itemIds: [a.id], extra: 1 })).status).toBe(400);
+    await endParty(w.partyId);
+    const res = await many(w, w.cookies.ana, "bought", [a.id, b.id]);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "ended" });
+    expect(await itemNow(w, a.id)).toMatchObject({ boughtBy: null });
+  });
+});

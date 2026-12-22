@@ -12,12 +12,13 @@ import {
   canViewParty,
   isUpcoming,
   LIMITS,
+  type Refusal,
   type ShoppingFacts,
   type Viewer,
 } from "../../shared/rules";
 import { apiError, readJson } from "../lib/http";
 import { rateLimit } from "../lib/rateLimit";
-import { emptyBody, ideaBody, ideaPatchBody, refusalResponse, shoppingBody, shoppingPatchBody } from "../schemas";
+import { emptyBody, ideaBody, ideaPatchBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
 import * as shopping from "../store/shopping";
@@ -206,6 +207,52 @@ export function participantRoutes() {
     }
     await shopping.addItem(c.env.DB, loaded.party.id, { name, amount, dishId }, c.get("me").id, now);
     return partyResponse(c, loaded.party.id, 201);
+  });
+
+  // A merged row: one write on several items, with the rules of single items.
+  // All or nothing: one missing item or one refusal changes none of them.
+  api.post("/parties/:partyId/shopping/many", async (c) => {
+    const loaded = await loadParty(c);
+    if (loaded instanceof Response) return loaded;
+    const body = await readJson(c, shoppingManyBody);
+    if (!body.ok) return body.response;
+    const now = Date.now();
+    const me = c.get("me").id;
+    const viewer = await withHost(c, loaded.viewer);
+    const { action } = body.data;
+    const itemIds = [...new Set(body.data.itemIds)];
+    const isHost = viewer.kind === "guest" && viewer.isHost === true;
+
+    /** The first refusal among the items, with who is getting it when that is the reason. */
+    const check = (facts: Map<string, ShoppingFacts>): { refusal: Refusal; gettingBy?: string | null } | null => {
+      if (action === "bought" || action === "notBought") {
+        const refusal = canUseShopping(viewer, loaded.party, now);
+        return refusal ? { refusal } : null;
+      }
+      for (const item of facts.values()) {
+        const refusal = action === "getting" ? canGetItem(viewer, loaded.party, item, now) : canDropGetting(viewer, loaded.party, item, now);
+        if (refusal) return { refusal, gettingBy: item.gettingBy };
+      }
+      return null;
+    };
+    const refuse = async (found: { refusal: Refusal; gettingBy?: string | null }) => {
+      if (found.refusal !== "getting" || !found.gettingBy) return refusalResponse(c, found.refusal);
+      const names = await people.namesById(c.env.PEOPLE, [found.gettingBy]);
+      return refusalResponse(c, found.refusal, [people.personRef(names, found.gettingBy).name]);
+    };
+
+    let facts = await shopping.itemsFacts(c.env.DB, loaded.party.id, itemIds);
+    if (facts.size !== itemIds.length) return apiError(c, 404, "not_found");
+    const refused = check(facts);
+    if (refused) return refuse(refused);
+    const onlyPerson = action === "drop" && !isHost ? me : null;
+    if (!(await shopping.setMany(c.env.DB, loaded.party.id, itemIds, action, me, onlyPerson, now))) {
+      // The list changed meanwhile: say what happened.
+      facts = await shopping.itemsFacts(c.env.DB, loaded.party.id, itemIds);
+      if (facts.size !== itemIds.length) return apiError(c, 404, "not_found");
+      return refuse(check(facts) ?? { refusal: "getting", gettingBy: [...facts.values()].find((item) => item.gettingBy !== me)?.gettingBy });
+    }
+    return partyResponse(c, loaded.party.id);
   });
 
   api.patch("/parties/:partyId/shopping/:itemId", async (c) => {

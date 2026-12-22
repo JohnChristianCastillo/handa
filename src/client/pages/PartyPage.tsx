@@ -16,7 +16,7 @@ import { api, ApiRequestError, apiPath } from "../lib/api";
 import { formatWhen } from "../lib/dates";
 import { changedMessage, errorMessage } from "../lib/errors";
 import { ideasByCourse, stillOpenSentence } from "../lib/party";
-import { deleteIngredientsText, dishIngredients, toBuyCount, withMarks, type PendingMarks } from "../lib/shopping";
+import { deleteIngredientsText, dishIngredients, ingredientNames, toBuyCount, withMarks, type PendingMarks } from "../lib/shopping";
 import { useApiData, useNow } from "../lib/useApiData";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
@@ -277,6 +277,7 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
             submitLabel={shown.kind === "edit" ? t("common.save") : t("idea.add")}
             onSubmit={submitIdea}
             onCancel={close}
+            names={ingredientNames(view.shopping)}
           />
         ) : null}
       </Dialog>

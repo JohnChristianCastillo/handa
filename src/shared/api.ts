@@ -88,6 +88,14 @@ export interface ParticipantPartyResponse extends PartyView {
   meIsHost: boolean;
 }
 
+/** One write on several items at once (a merged row): POST /api/parties/:partyId/shopping/many. */
+export type ShoppingManyAction = "bought" | "notBought" | "getting" | "drop";
+
+export interface ShoppingManyRequest {
+  action: ShoppingManyAction;
+  itemIds: string[];
+}
+
 export interface ShoppingResponse {
   items: ShoppingItem[];
   now: number;

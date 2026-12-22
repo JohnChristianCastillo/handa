@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { COURSES, LIMITS, type Course } from "../../shared/rules";
 import { t } from "../i18n";
-import { CheckboxField, SelectField, TextAreaField, TextField } from "../components/Field";
+import { CheckboxField, SelectField, Suggestions, TextAreaField, TextField } from "../components/Field";
 
 export interface IngredientRow {
   name: string;
@@ -30,12 +30,15 @@ interface IdeaFormProps {
   /** Returns an error to show in the form, or null when done. */
   onSubmit: (values: IdeaValues) => Promise<string | null>;
   onCancel: () => void;
+  /** Ingredient names already used in the party, suggested while typing. */
+  names?: readonly string[];
 }
 
 export const COURSE_OPTIONS = COURSES.map((course) => ({ value: course, label: t(`courseOne.${course}`) }));
 
 /** The add and edit form for an idea, inside a dialog. */
-export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, onCancel }: IdeaFormProps) {
+export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, onCancel, names = [] }: IdeaFormProps) {
+  const namesId = useId();
   const [values, setValues] = useState(initial);
   const [nameError, setNameError] = useState<string>();
   const [formError, setFormError] = useState<string | null>(null);
@@ -119,12 +122,14 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
       {withClaim && values.ingredients.length > 0 ? (
         <fieldset className="hd-part">
           <legend className="hd-field-label">{t("idea.ingredients")}</legend>
+          <Suggestions id={namesId} names={names} />
           <p className="hd-field-hint">{t("idea.ingredientsHint")}</p>
           <ol className="hd-ingredient-rows">
             {values.ingredients.map((row, index) => (
               <IngredientFields
                 key={index}
                 id={`${rowsId}-${index}`}
+                namesId={namesId}
                 index={index}
                 row={row}
                 error={rowErrors.has(index)}
@@ -158,6 +163,7 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
 
 interface IngredientFieldsProps {
   id: string;
+  namesId: string;
   index: number;
   row: IngredientRow;
   error: boolean;
@@ -165,7 +171,7 @@ interface IngredientFieldsProps {
 }
 
 /** One ingredient: name and amount side by side, then "Already have it". Only the first row shows its labels. */
-function IngredientFields({ id, index, row, error, onChange }: IngredientFieldsProps) {
+function IngredientFields({ id, namesId, index, row, error, onChange }: IngredientFieldsProps) {
   const n = index + 1;
   const labelClass = index === 0 ? "hd-field-label" : "hd-visually-hidden";
   return (
@@ -180,6 +186,7 @@ function IngredientFields({ id, index, row, error, onChange }: IngredientFieldsP
           value={row.name}
           maxLength={LIMITS.name}
           autoComplete="off"
+          list={namesId}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           onChange={(event) => onChange({ ...row, name: event.target.value })}

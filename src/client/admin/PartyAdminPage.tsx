@@ -6,7 +6,7 @@ import { t } from "../i18n";
 import { api, apiPath } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { ideasByCourse } from "../lib/party";
-import { deleteIngredientsText, dishIngredients, itemLine, splitItems } from "../lib/shopping";
+import { deleteIngredientsText, dishIngredients, ingredientNames, itemLine, splitItems } from "../lib/shopping";
 import { useApiData } from "../lib/useApiData";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "../components/Field";
@@ -188,6 +188,7 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
         <p className="on-ground">{t("adminParty.addsAsYou")}</p>
         <ItemForm
           ideas={ideas}
+          names={ingredientNames(shopping)}
           initial={{ name: "", amount: "", dishId: "" }}
           layout="row"
           submitLabel={t("shopping.add")}

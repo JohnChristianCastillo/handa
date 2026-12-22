@@ -3,7 +3,18 @@ import type { Idea, PersonRef, ShoppingItem } from "../src/shared/api";
 import type { Course } from "../src/shared/rules";
 import { brusselsParts, formatWhen, fromBrussels } from "../src/client/lib/dates";
 import { ideasByCourse, stillOpenSentence } from "../src/client/lib/party";
-import { deleteIngredientsText, dishIngredients, itemLine, splitItems, toBuyCount, withMarks } from "../src/client/lib/shopping";
+import {
+  deleteIngredientsText,
+  dishIngredients,
+  ingredientNames,
+  itemLine,
+  matchKey,
+  mergedLine,
+  mergeItems,
+  splitItems,
+  toBuyCount,
+  withMarks,
+} from "../src/client/lib/shopping";
 
 let seq = 0;
 function idea(course: Course, cooks: string[] = []): Idea {
@@ -153,5 +164,53 @@ describe("shopping list helpers", () => {
     expect(itemLine(item("a", { boughtBy: rosa, boughtAt: 1 }), "ana", false)).toBe("Rosa has it");
     expect(itemLine(item("a", { dish, boughtBy: ana, boughtAt: 1 }), "ana", true)).toBe("For Chicken adobo, you have it");
     expect(itemLine(item("a", { dish, boughtBy: ana, boughtAt: 1 }), "ana", false)).toBe("You have it");
+  });
+
+  it("match ingredients on the name, ignoring case and extra spaces, but not plurals or spelling", () => {
+    expect(matchKey("  Soy   Sauce ")).toBe("soy sauce");
+    expect(matchKey("SOY SAUCE")).toBe(matchKey("soy sauce"));
+    expect(matchKey("Onions")).not.toBe(matchKey("Onion"));
+    expect(matchKey("Soysauce")).not.toBe(matchKey("Soy sauce"));
+  });
+
+  it("suggest each ingredient name once, in the spelling used first", () => {
+    const items = [item("b", { name: "soy sauce", createdAt: 2 }), item("a", { name: "Soy sauce", createdAt: 1 }), item("c", { name: "Garlic", createdAt: 3 })];
+    expect(ingredientNames(items)).toEqual(["Garlic", "Soy sauce"]);
+    expect(ingredientNames([])).toEqual([]);
+  });
+
+  it("merge the same ingredients into rows sorted by name, joining amounts in list order", () => {
+    const adobo = { id: "adobo", name: "Chicken adobo" };
+    const pancit = { id: "pancit", name: "Pancit" };
+    const items = [
+      item("a", { name: "Soy sauce", amount: "1 cup", dish: adobo, createdAt: 1 }),
+      item("g", { name: "Garlic", createdAt: 2 }),
+      item("b", { name: "soy  sauce", amount: null, dish: pancit, createdAt: 3 }),
+      item("c", { name: "SOY SAUCE", amount: "5 tsp", dish: adobo, createdAt: 4 }),
+      item("d", { name: "Soy sauces", amount: "1 l", createdAt: 5 }),
+    ];
+    const rows = mergeItems(items);
+    expect(rows.map((row) => [row.name, row.items.map((i) => i.id), row.amounts, row.dishes])).toEqual([
+      ["Garlic", ["g"], "", []],
+      ["Soy sauce", ["a", "b", "c"], "1 cup + 5 tsp", ["Chicken adobo", "Pancit"]],
+      ["Soy sauces", ["d"], "1 l", []],
+    ]);
+    // Same units are still written one after the other, never added up.
+    expect(mergeItems([item("x", { name: "Rice", amount: "1 kg" }), item("y", { name: "rice", amount: "1 kg" })])[0]!.amounts).toBe("1 kg + 1 kg");
+    expect(mergeItems([item("x", { amount: null }), item("x2", { name: "x" })])[0]!.amounts).toBe("");
+  });
+
+  it("say which dishes a merged row is for, and who has it", () => {
+    const adobo = { id: "adobo", name: "Chicken adobo" };
+    const pancit = { id: "pancit", name: "Pancit" };
+    const [row] = mergeItems([item("a", { dish: adobo }), item("a2", { name: "a", dish: pancit }), item("a3", { name: "a" })]);
+    expect(mergedLine(row!, "ana")).toBe("For Chicken adobo and Pancit");
+    const [plain] = mergeItems([item("a"), item("a2", { name: "a" })]);
+    expect(mergedLine(plain!, "ana")).toBe("");
+    const [byRosa] = mergeItems([item("a", { dish: adobo, boughtBy: rosa, boughtAt: 1 }), item("a2", { name: "a", dish: pancit, boughtBy: rosa, boughtAt: 2 })]);
+    expect(mergedLine(byRosa!, "ana")).toBe("For Chicken adobo and Pancit, Rosa has it");
+    const [both] = mergeItems([item("a", { boughtBy: ana, boughtAt: 1 }), item("a2", { name: "a", boughtBy: rosa, boughtAt: 2 })]);
+    expect(mergedLine(both!, "ana")).toBe("Rosa and you have it");
+    expect(mergedLine(both!, "someone")).toBe("Ana and Rosa have it");
   });
 });

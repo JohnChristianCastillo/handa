@@ -412,6 +412,35 @@ body {
   padding: 0;
 }
 
+/* "Merge the same ingredients": a line on the ground just above "To buy". */
+.hd-merge {
+  margin: var(--hd-space-5) var(--hd-space-1) 0;
+}
+
+.hd-course--after-merge {
+  margin-top: var(--hd-space-2);
+}
+
+/* The separate items of a merged row, indented to the text column, 1px lines between. */
+.hd-merged-items {
+  grid-column: 2 / -1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: var(--hd-line-width) solid var(--hd-line);
+}
+
+.hd-merged-items[hidden] {
+  display: none;
+}
+
+/* Inside a merged row the "You" card says it; a band would not fit the indent. */
+.hd-merged-items .hd-dish--mine {
+  background: none;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
 .hd-waiting-hint {
   margin: 0 var(--hd-space-1) var(--hd-space-3);
 }
@@ -867,6 +896,12 @@ body {
   .hd-item-who {
     grid-column: 2 / -1;
     justify-content: flex-start;
+  }
+
+  /* Long merged amounts wrap onto a line of their own under the name. */
+  .hd-item-amount--long {
+    grid-column: 2 / -1;
+    text-align: left;
   }
 
   /* Two rows on phones, so the list stays in view: ingredient and amount, then dish and Add. */

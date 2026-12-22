@@ -133,3 +133,14 @@ export function CheckboxField({ label, hint, id: givenId, ...rest }: CheckboxFie
     </div>
   );
 }
+
+/** The browser's own suggestion list for a text field: give the field `list={id}`. */
+export function Suggestions({ id, names }: { id: string; names: readonly string[] }) {
+  return (
+    <datalist id={id}>
+      {names.map((name) => (
+        <option key={name} value={name} />
+      ))}
+    </datalist>
+  );
+}

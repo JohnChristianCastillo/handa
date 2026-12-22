@@ -1,7 +1,7 @@
 // The shared shopping list of a party, in the DB database. Writes set a state
 // instead of toggling it, so two people doing the same thing at once agree.
 
-import type { ShoppingItem } from "../../shared/api";
+import type { ShoppingItem, ShoppingManyAction } from "../../shared/api";
 import { LIMITS, type ShoppingFacts } from "../../shared/rules";
 import { newId } from "../lib/crypto";
 import { personRef } from "./people";
@@ -50,24 +50,42 @@ export function toShoppingItems(rows: readonly ShoppingRow[], names: Map<string,
   }));
 }
 
-/** The facts the rules need about one live item in a party, with the live dish it belongs to, or null. */
-export async function itemFacts(db: D1Database, partyId: string, itemId: string): Promise<ShoppingFacts | null> {
-  const row = await db
+interface FactsRow {
+  id: string;
+  added_by: string;
+  getting_by: string | null;
+  bought_by: string | null;
+  suggested_by: string | null;
+  cooks: string | null;
+}
+
+/** The facts the rules need about live items of a party, by id, with the live dish each belongs to. Missing ids are left out. */
+export async function itemsFacts(db: D1Database, partyId: string, itemIds: readonly string[]): Promise<Map<string, ShoppingFacts>> {
+  const { results } = await db
     .prepare(
-      `SELECT s.added_by, s.getting_by, s.bought_by, d.suggested_by,
+      `SELECT s.id, s.added_by, s.getting_by, s.bought_by, d.suggested_by,
          (SELECT json_group_array(c.person_id) FROM claim c WHERE c.party_dish_id = d.id AND c.ended_at IS NULL) AS cooks
        FROM shopping_item s LEFT JOIN party_dish d ON d.id = s.party_dish_id AND d.deleted_at IS NULL
-       WHERE s.id = ? AND s.party_id = ? AND s.deleted_at IS NULL`,
+       WHERE s.id IN (SELECT value FROM json_each(?1)) AND s.party_id = ?2 AND s.deleted_at IS NULL`,
     )
-    .bind(itemId, partyId)
-    .first<{ added_by: string; getting_by: string | null; bought_by: string | null; suggested_by: string | null; cooks: string | null }>();
-  if (!row) return null;
-  return {
-    addedBy: row.added_by,
-    gettingBy: row.getting_by,
-    boughtBy: row.bought_by,
-    dish: row.suggested_by ? { suggestedBy: row.suggested_by, cookIds: JSON.parse(row.cooks ?? "[]") as string[] } : null,
-  };
+    .bind(JSON.stringify(itemIds), partyId)
+    .all<FactsRow>();
+  return new Map(
+    results.map((row) => [
+      row.id,
+      {
+        addedBy: row.added_by,
+        gettingBy: row.getting_by,
+        boughtBy: row.bought_by,
+        dish: row.suggested_by ? { suggestedBy: row.suggested_by, cookIds: JSON.parse(row.cooks ?? "[]") as string[] } : null,
+      },
+    ]),
+  );
+}
+
+/** The facts the rules need about one live item in a party, with the live dish it belongs to, or null. */
+export async function itemFacts(db: D1Database, partyId: string, itemId: string): Promise<ShoppingFacts | null> {
+  return (await itemsFacts(db, partyId, [itemId])).get(itemId) ?? null;
 }
 
 export async function liveItemCount(db: D1Database, partyId: string): Promise<number> {
@@ -233,4 +251,48 @@ export async function markNotBought(db: D1Database, itemId: string, now: number)
     )
     .bind(now, itemId)
     .run();
+}
+
+// ---------- several items at once (a merged row) ----------
+// Each write is one statement, so it is all or nothing: it changes nothing
+// unless every item is still live in the party (and, for "I'll get this",
+// still free). True when the write happened.
+
+/** Every item live in the party: the guard shared by the writes below. */
+const ALL_LIVE = `(SELECT COUNT(*) FROM shopping_item
+  WHERE id IN (SELECT value FROM json_each(?1)) AND party_id = ?2 AND deleted_at IS NULL) = json_array_length(?1)`;
+const IN_PARTY = "id IN (SELECT value FROM json_each(?1)) AND party_id = ?2 AND deleted_at IS NULL";
+
+/**
+ * Sets one state on several items. `bought`: what is already there stays
+ * there, by the first person. `getting`: only when nobody else is getting any
+ * of them and none is there. `drop`: with `onlyPerson`, only that person's.
+ */
+export async function setMany(
+  db: D1Database,
+  partyId: string,
+  itemIds: readonly string[],
+  action: ShoppingManyAction,
+  personId: string,
+  onlyPerson: string | null,
+  now: number,
+): Promise<boolean> {
+  const sql: Record<ShoppingManyAction, string> = {
+    bought: `UPDATE shopping_item SET bought_by = ?3, bought_at = ?4, updated_at = ?4
+      WHERE ${IN_PARTY} AND bought_at IS NULL AND ${ALL_LIVE}`,
+    notBought: `UPDATE shopping_item SET bought_by = NULL, bought_at = NULL, updated_at = ?4
+      WHERE ${IN_PARTY} AND bought_at IS NOT NULL AND ${ALL_LIVE}`,
+    getting: `UPDATE shopping_item SET getting_by = ?3, updated_at = ?4
+      WHERE ${IN_PARTY} AND (SELECT COUNT(*) FROM shopping_item WHERE ${IN_PARTY}
+        AND bought_at IS NULL AND (getting_by IS NULL OR getting_by = ?3)) = json_array_length(?1)`,
+    drop: `UPDATE shopping_item SET getting_by = NULL, updated_at = ?4
+      WHERE ${IN_PARTY} AND (?5 IS NULL OR getting_by = ?5) AND ${ALL_LIVE}`,
+  };
+  // D1 wants exactly as many values as the highest ?N in the statement.
+  const values = [JSON.stringify(itemIds), partyId, personId, now, onlyPerson];
+  const result = await db.prepare(sql[action]).bind(...values.slice(0, action === "drop" ? 5 : 4)).run();
+  if (result.meta.changes > 0) return true;
+  // Nothing changed: either everything was already in that state, or the guard refused.
+  if (action === "getting") return false;
+  return (await db.prepare(`SELECT 1 AS yes WHERE ${ALL_LIVE}`).bind(...values.slice(0, 2)).first()) !== null;
 }
