@@ -1,9 +1,10 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { COURSES, LIMITS, type Course } from "../../shared/rules";
 import { t } from "../i18n";
 import { CheckboxField, SelectField, Suggestions, TextAreaField, TextField } from "../components/Field";
 import { PhotoButton } from "../components/Photo";
-import { preparePhoto, type PreparedPhoto } from "../lib/photo";
+import { pastedImage } from "../lib/paste";
+import { canReadClipboard, isTextField, preparePhoto, readClipboardImage, type PreparedPhoto } from "../lib/photo";
 
 export interface IngredientRow {
   name: string;
@@ -49,24 +50,27 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
   const [nameError, setNameError] = useState<string>();
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // True while a chosen or pasted photo is being made ready: saving waits for it.
+  const [preparing, setPreparing] = useState(false);
   // Rows with an amount but no ingredient.
   const [rowErrors, setRowErrors] = useState<ReadonlySet<number>>(new Set());
   const rowsId = useId();
 
   function setRow(index: number, row: IngredientRow) {
-    setValues({ ...values, ingredients: values.ingredients.map((old, i) => (i === index ? row : old)) });
-    if (rowErrors.has(index)) setRowErrors(new Set([...rowErrors].filter((i) => i !== index)));
+    setValues((now) => ({ ...now, ingredients: now.ingredients.map((old, i) => (i === index ? row : old)) }));
+    setRowErrors((now) => (now.has(index) ? new Set([...now].filter((i) => i !== index)) : now));
   }
 
   /** Adds an empty row and puts the cursor in it. */
   function addRow() {
     const index = values.ingredients.length;
-    setValues({ ...values, ingredients: [...values.ingredients, EMPTY_ROW] });
+    setValues((now) => ({ ...now, ingredients: [...now.ingredients, EMPTY_ROW] }));
     requestAnimationFrame(() => document.getElementById(`${rowsId}-${index}`)?.focus());
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (preparing) return;
     const rows = values.ingredients.map((row) => ({ ...row, name: row.name.trim(), amount: row.amount.trim() }));
     const missing = new Set(rows.flatMap((row, index) => (!row.name && row.amount ? [index] : [])));
     if (!values.name.trim()) setNameError(t("idea.nameRequired"));
@@ -94,7 +98,8 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
         required
         error={nameError}
         onChange={(event) => {
-          setValues({ ...values, name: event.target.value });
+          const name = event.target.value;
+          setValues((now) => ({ ...now, name }));
           setNameError(undefined);
         }}
       />
@@ -102,7 +107,10 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
         label={t("idea.course")}
         value={values.course}
         options={COURSE_OPTIONS}
-        onChange={(event) => setValues({ ...values, course: event.target.value as Course })}
+        onChange={(event) => {
+          const course = event.target.value as Course;
+          setValues((now) => ({ ...now, course }));
+        }}
       />
       <TextAreaField
         label={t("idea.note")}
@@ -110,15 +118,27 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
         value={values.note}
         maxLength={LIMITS.note}
         rows={2}
-        onChange={(event) => setValues({ ...values, note: event.target.value })}
+        onChange={(event) => {
+          const note = event.target.value;
+          setValues((now) => ({ ...now, note }));
+        }}
       />
-      <PhotoField photo={values.photo} current={currentPhoto} disabled={busy} onChange={(photo) => setValues({ ...values, photo })} />
+      <PhotoField
+        photo={values.photo}
+        current={currentPhoto}
+        disabled={busy}
+        onPreparing={setPreparing}
+        onChange={(photo) => setValues((now) => ({ ...now, photo }))}
+      />
       {withClaim ? (
         <CheckboxField
           label={t("idea.claim")}
           hint={values.claim && locked ? t("idea.claimLocked") : t("idea.claimHint")}
           checked={values.claim}
-          onChange={(event) => setValues({ ...values, claim: event.target.checked })}
+          onChange={(event) => {
+            const claim = event.target.checked;
+            setValues((now) => ({ ...now, claim }));
+          }}
         />
       ) : null}
       {withClaim && values.ingredients.length === 0 ? (
@@ -157,8 +177,8 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
         </p>
       ) : null}
       <div className="hd-actions">
-        <button type="submit" className="hd-btn hd-btn--primary" disabled={busy}>
-          {busy && values.photo ? t("photo.uploading") : submitLabel}
+        <button type="submit" className="hd-btn hd-btn--primary" disabled={busy || preparing} aria-busy={busy || preparing || undefined}>
+          {preparing ? t("photo.preparing") : busy && values.photo ? t("photo.uploading") : submitLabel}
         </button>
         <button type="button" className="hd-btn hd-btn--quiet" onClick={onCancel}>
           {t("common.cancel")}
@@ -232,12 +252,19 @@ interface PhotoFieldProps {
   photo: PreparedPhoto | null;
   current: string | null;
   disabled: boolean;
+  /** Told when a photo starts and stops being made ready, so the form can wait for it. */
+  onPreparing?: (preparing: boolean) => void;
   onChange: (photo: PreparedPhoto | null) => void;
 }
 
-/** "Photo (optional)": a small plate preview of the chosen photo (or today's), and a button to choose one. */
-export function PhotoField({ photo, current, disabled, onChange }: PhotoFieldProps) {
+/**
+ * "Photo (optional)": a small plate preview of the chosen photo (or today's),
+ * a button to choose one and, where the browser allows it, one to paste one.
+ * Ctrl+V / Cmd+V with a picture anywhere in the same dialog also sets it.
+ */
+export function PhotoField({ photo, current, disabled, onPreparing, onChange }: PhotoFieldProps) {
   const labelId = useId();
+  const root = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
   // The thumbnail of the chosen photo, exactly as it will be uploaded.
@@ -247,12 +274,42 @@ export function PhotoField({ photo, current, disabled, onChange }: PhotoFieldPro
   async function choose(file: File) {
     setError(null);
     setReading(true);
+    onPreparing?.(true);
     const prepared = await preparePhoto(file);
     setReading(false);
+    onPreparing?.(false);
     if (!prepared) return setError(t("photo.unreadable"));
     setPreview(URL.createObjectURL(prepared.thumb));
     onChange(prepared);
   }
+
+  async function paste() {
+    const result = await readClipboardImage();
+    if (result instanceof File) await choose(result);
+    else setError(t(result === "empty" ? "photo.pasteEmpty" : "photo.pasteDenied"));
+  }
+
+  // A picture pasted anywhere in this dialog becomes the photo; other pastes go on as usual.
+  const onPaste = useRef<(file: File) => void>(() => undefined);
+  useEffect(() => {
+    onPaste.current = (file) => {
+      if (!disabled && !reading) void choose(file);
+    };
+  });
+  useEffect(() => {
+    const listener = (event: ClipboardEvent) => {
+      const dialog = root.current?.closest("dialog");
+      const target = event.target;
+      // Only pastes in this field's own dialog, not in one opened over it.
+      if (dialog && target instanceof Node && target !== document.body && !dialog.contains(target)) return;
+      const file = pastedImage(event.clipboardData, isTextField(target));
+      if (!file) return;
+      event.preventDefault();
+      onPaste.current(file);
+    };
+    document.addEventListener("paste", listener);
+    return () => document.removeEventListener("paste", listener);
+  }, []);
 
   function dontUse() {
     setPreview(null);
@@ -261,7 +318,7 @@ export function PhotoField({ photo, current, disabled, onChange }: PhotoFieldPro
 
   const shown = (photo && preview) ?? current;
   return (
-    <div className="hd-field" role="group" aria-labelledby={labelId}>
+    <div ref={root} className="hd-field" role="group" aria-labelledby={labelId}>
       <span className="hd-field-label" id={labelId}>
         {t("photo.field")}
       </span>
@@ -273,6 +330,11 @@ export function PhotoField({ photo, current, disabled, onChange }: PhotoFieldPro
           disabled={disabled || reading}
           onFile={(file) => void choose(file)}
         />
+        {canReadClipboard() ? (
+          <button type="button" className="hd-btn hd-btn--quiet" disabled={disabled || reading} onClick={() => void paste()}>
+            {t("photo.paste")}
+          </button>
+        ) : null}
         {photo ? (
           <button type="button" className="hd-btn hd-btn--text" disabled={disabled} onClick={dontUse}>
             {t("photo.dontUse")}

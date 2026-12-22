@@ -164,6 +164,8 @@ function RecipeForm({ saved, currentPhoto, saveRecipe, savePhoto, onDirty, onCan
   const [urlError, setUrlError] = useState<string>();
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // True while a chosen or pasted photo is being made ready: saving waits for it.
+  const [preparing, setPreparing] = useState(false);
 
   const recipeChanged = url.trim() !== baseline.url.trim() || (normaliseRecipeBody(body) ?? "") !== (normaliseRecipeBody(baseline.body) ?? "");
   useEffect(() => onDirty(recipeChanged), [recipeChanged, onDirty]);
@@ -171,6 +173,7 @@ function RecipeForm({ saved, currentPhoto, saveRecipe, savePhoto, onDirty, onCan
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (preparing) return;
     setFormError(null);
     const typedUrl = url.trim();
     const cleanUrl = typedUrl ? normaliseRecipeUrl(typedUrl) : null;
@@ -197,7 +200,7 @@ function RecipeForm({ saved, currentPhoto, saveRecipe, savePhoto, onDirty, onCan
 
   return (
     <form className="hd-form" onSubmit={(event) => void submit(event)} noValidate>
-      <PhotoField photo={photo} current={currentPhoto} disabled={busy} onChange={setPhoto} />
+      <PhotoField photo={photo} current={currentPhoto} disabled={busy} onPreparing={setPreparing} onChange={setPhoto} />
       <TextField
         label={t("recipe.link")}
         hint={t("recipe.linkHint")}
@@ -227,8 +230,8 @@ function RecipeForm({ saved, currentPhoto, saveRecipe, savePhoto, onDirty, onCan
         </p>
       ) : null}
       <div className="hd-actions">
-        <button type="submit" className="hd-btn hd-btn--primary" disabled={busy}>
-          {busy && photo ? t("photo.uploading") : t("common.save")}
+        <button type="submit" className="hd-btn hd-btn--primary" disabled={busy || preparing} aria-busy={busy || preparing || undefined}>
+          {preparing ? t("photo.preparing") : busy && photo ? t("photo.uploading") : t("common.save")}
         </button>
         <button type="button" className="hd-btn hd-btn--quiet" onClick={onCancel}>
           {t("common.cancel")}

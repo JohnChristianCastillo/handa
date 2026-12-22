@@ -4,6 +4,7 @@
 // and a fresh drawing keeps only the pixels.
 
 import { LIMITS } from "../../shared/rules";
+import { asFile } from "./paste";
 
 /** Longest side of the large version. */
 const FULL_SIDE = 1600;
@@ -90,4 +91,36 @@ export function photoForm(photo: PreparedPhoto): FormData {
 export function photoUrl(partyId: string, photoId: string, size: "full" | "thumb"): string {
   const path = `/api/parties/${encodeURIComponent(partyId)}/photos/${encodeURIComponent(photoId)}`;
   return size === "thumb" ? `${path}/thumb` : path;
+}
+
+// ---------- photos from the clipboard ----------
+
+const TEXT_INPUTS = new Set(["text", "search", "url", "email", "tel", "password", "number"]);
+
+/** Whether a paste on this element would type text into it. */
+export function isTextField(target: EventTarget | null): boolean {
+  if (target instanceof HTMLTextAreaElement) return true;
+  if (target instanceof HTMLInputElement) return TEXT_INPUTS.has(target.type);
+  return target instanceof HTMLElement && target.isContentEditable;
+}
+
+/** Whether this browser lets a button read images from the clipboard. */
+export function canReadClipboard(): boolean {
+  return typeof navigator !== "undefined" && typeof navigator.clipboard?.read === "function";
+}
+
+/**
+ * Reads an image from the clipboard after a button press. The browser may ask
+ * for permission first. "empty": no image there; "denied": not allowed.
+ */
+export async function readClipboardImage(): Promise<File | "empty" | "denied"> {
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find((candidate) => candidate.startsWith("image/"));
+      if (type) return asFile(await item.getType(type));
+    }
+    return "empty";
+  } catch (error) {
+    return error instanceof DOMException && error.name === "NotAllowedError" ? "denied" : "empty";
+  }
 }

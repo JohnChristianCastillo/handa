@@ -3,6 +3,7 @@ import type { Idea, PersonRef, ShoppingItem } from "../src/shared/api";
 import type { Course } from "../src/shared/rules";
 import { brusselsParts, formatWhen, fromBrussels } from "../src/client/lib/dates";
 import { ideasByCourse, moveItem, stillOpenSentence, withCourseOrder } from "../src/client/lib/party";
+import { pastedImage, type PasteData } from "../src/client/lib/paste";
 import {
   deleteIngredientsText,
   dishIngredients,
@@ -228,5 +229,32 @@ describe("shopping list helpers", () => {
     const [both] = mergeItems([item("a", { boughtBy: ana, boughtAt: 1 }), item("a2", { name: "a", boughtBy: rosa, boughtAt: 2 })]);
     expect(mergedLine(both!, "ana")).toBe("Rosa and you have it");
     expect(mergedLine(both!, "someone")).toBe("Ana and Rosa have it");
+  });
+});
+
+describe("pastedImage", () => {
+  const png = new File([new Uint8Array([1, 2, 3])], "image.png", { type: "image/png" });
+  const pdf = new File([new Uint8Array([4])], "doc.pdf", { type: "application/pdf" });
+  function clip(files: File[], text = "", html = ""): PasteData {
+    return { files, getData: (format) => (format === "text/plain" ? text : format === "text/html" ? html : "") };
+  }
+
+  it("takes the image outside a text field, also when there is text", () => {
+    expect(pastedImage(clip([png]), false)).toBe(png);
+    expect(pastedImage(clip([png], "Pasta salad"), false)).toBe(png);
+  });
+
+  it("lets text win in a text field, but takes an image without text", () => {
+    expect(pastedImage(clip([png], "Pasta salad"), true)).toBeNull();
+    expect(pastedImage(clip([png], "   "), true)).toBe(png);
+    // A picture copied from a web page comes with HTML, which a text field does not take.
+    expect(pastedImage(clip([png], "", '<img src="https://example.com/a.png">'), true)).toBe(png);
+  });
+
+  it("never turns a web address or other files into a photo", () => {
+    expect(pastedImage(clip([], "https://example.com/photo.jpg"), false)).toBeNull();
+    expect(pastedImage(clip([pdf]), false)).toBeNull();
+    expect(pastedImage(clip([pdf, png]), false)).toBe(png);
+    expect(pastedImage(null, false)).toBeNull();
   });
 });
