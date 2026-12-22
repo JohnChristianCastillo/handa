@@ -1,15 +1,21 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { COURSES, LIMITS, type Course } from "../../shared/rules";
 import { t } from "../i18n";
 import { CheckboxField, SelectField, Suggestions, TextAreaField, TextField } from "../components/Field";
 import { PhotoButton } from "../components/Photo";
+import { putBack, readPasted, recipeLines, type PastedRow } from "../lib/ingredients";
 import { pastedImage } from "../lib/paste";
 import { canReadClipboard, isTextField, preparePhoto, readClipboardImage, type PreparedPhoto } from "../lib/photo";
+import { lengthError, pasteListHandler, PasteBox, ReadSummary, RowNotes } from "./PasteList";
 
 export interface IngredientRow {
   name: string;
   amount: string;
   have: boolean;
+  /** From a pasted list: words cut from the name. */
+  leftOut?: string;
+  /** From a pasted list: already on the list, so not added unless the person says so. */
+  duplicate?: boolean;
 }
 
 export interface IdeaValues {
@@ -21,9 +27,13 @@ export interface IdeaValues {
   ingredients: IngredientRow[];
   /** A new photo, made ready in the browser; saved after the dish. */
   photo: PreparedPhoto | null;
+  /** The pasted list's full lines for the recipe text; saved after the dish. */
+  recipe?: string | null;
 }
 
 const EMPTY_ROW: IngredientRow = { name: "", amount: "", have: false };
+
+const asPasted = (row: IngredientRow): PastedRow => ({ ...row, leftOut: row.leftOut ?? "", duplicate: row.duplicate ?? false });
 
 interface IdeaFormProps {
   initial: IdeaValues;
@@ -55,6 +65,11 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
   // Rows with an amount but no ingredient.
   const [rowErrors, setRowErrors] = useState<ReadonlySet<number>>(new Set());
   const rowsId = useId();
+  // A pasted list: the field is open, what reading left aside, and the full lines for the recipe.
+  const [pasting, setPasting] = useState(false);
+  const [summary, setSummary] = useState<{ headings: string[]; notFitting: number } | null>(null);
+  const [recipeText, setRecipeText] = useState("");
+  const [toRecipe, setToRecipe] = useState(true);
 
   function setRow(index: number, row: IngredientRow) {
     setValues((now) => ({ ...now, ingredients: now.ingredients.map((old, i) => (i === index ? row : old)) }));
@@ -68,6 +83,32 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
     requestAnimationFrame(() => document.getElementById(`${rowsId}-${index}`)?.focus());
   }
 
+  /** Removes a row; the part closes when the last one goes. */
+  function removeRow(index: number) {
+    setValues((now) => ({ ...now, ingredients: now.ingredients.filter((_, i) => i !== index) }));
+    setRowErrors(new Set());
+  }
+
+  /**
+   * Reads a pasted list into rows after the ones already filled in; empty rows
+   * go. Returns an error when nothing could be read.
+   */
+  function readList(text: string): string | null {
+    const filled = (rows: IngredientRow[]) => rows.filter((row) => row.name.trim() || row.amount.trim());
+    const kept = filled(values.ingredients);
+    // Only rows typed by hand count as already on the list; rows from a paste have `leftOut`.
+    const typed = kept.filter((row) => row.leftOut === undefined).map((row) => row.name);
+    const result = readPasted(text, typed, LIMITS.ingredientsPerDish - kept.length);
+    if (result.rows.length === 0 && result.notFitting === 0) return t("paste.nothing");
+    setValues((now) => ({ ...now, ingredients: [...filled(now.ingredients), ...result.rows] }));
+    setRowErrors(new Set());
+    setSummary({ headings: result.headings, notFitting: result.notFitting });
+    const lines = recipeLines(text);
+    setRecipeText((now) => (now ? `${now}\n${lines}` : lines));
+    setPasting(false);
+    return null;
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (preparing) return;
@@ -75,13 +116,15 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
     const missing = new Set(rows.flatMap((row, index) => (!row.name && row.amount ? [index] : [])));
     if (!values.name.trim()) setNameError(t("idea.nameRequired"));
     setRowErrors(missing);
-    if (!values.name.trim() || missing.size > 0) return;
+    if (!values.name.trim() || missing.size > 0 || rows.some((row) => lengthError(row))) return;
     setBusy(true);
     const error = await onSubmit({
       ...values,
       name: values.name.trim(),
       note: values.note.trim(),
-      ingredients: rows.filter((row) => row.name),
+      ingredients: rows.filter((row) => row.name && !row.duplicate).map(({ name, amount, have }) => ({ name, amount, have })),
+      // The tick sits in the ingredients part: closed, it does not apply.
+      recipe: toRecipe && recipeText && values.ingredients.length > 0 ? recipeText : null,
     });
     setBusy(false);
     setFormError(error);
@@ -159,15 +202,45 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
                 namesId={namesId}
                 index={index}
                 row={row}
-                error={rowErrors.has(index)}
+                error={rowErrors.has(index) ? t("idea.ingredientRequired") : lengthError(row)}
                 onChange={(next) => setRow(index, next)}
+                onPasteList={(text) => void readList(text)}
+                onRemove={() => removeRow(index)}
+                notes={
+                  row.leftOut || row.duplicate ? (
+                    <RowNotes
+                      row={asPasted(row)}
+                      rowName={t("idea.ingredientN", { n: index + 1 })}
+                      onPutBack={() => setRow(index, putBack(asPasted(row)))}
+                      onAddAnyway={() => setRow(index, { ...row, duplicate: false })}
+                    />
+                  ) : undefined
+                }
               />
             ))}
           </ol>
-          {values.ingredients.length < LIMITS.ingredientsPerDish ? (
-            <button type="button" className="hd-btn hd-btn--text" onClick={addRow}>
-              {t("idea.addAnother")}
-            </button>
+          {summary ? <ReadSummary headings={summary.headings} notFitting={summary.notFitting} /> : null}
+          {pasting ? (
+            <PasteBox onRead={readList} onCancel={() => setPasting(false)} />
+          ) : (
+            <div className="hd-part-buttons">
+              {values.ingredients.length < LIMITS.ingredientsPerDish ? (
+                <button type="button" className="hd-btn hd-btn--text" onClick={addRow}>
+                  {t("idea.addAnother")}
+                </button>
+              ) : null}
+              <button type="button" className="hd-btn hd-btn--text" onClick={() => setPasting(true)}>
+                {t("paste.button")}
+              </button>
+            </div>
+          )}
+          {recipeText ? (
+            <CheckboxField
+              label={t("paste.toRecipe")}
+              hint={t("paste.toRecipeHint")}
+              checked={toRecipe}
+              onChange={(event) => setToRecipe(event.target.checked)}
+            />
           ) : null}
         </fieldset>
       ) : null}
@@ -193,12 +266,19 @@ interface IngredientFieldsProps {
   namesId: string;
   index: number;
   row: IngredientRow;
-  error: boolean;
+  /** What is wrong with the row, shown under it. */
+  error: string | null;
   onChange: (row: IngredientRow) => void;
+  /** Text of two or more lines pasted into the name is read as a list. */
+  onPasteList?: (text: string) => void;
+  /** Lines under the row, such as "Left out: minced". */
+  notes?: ReactNode;
+  /** Shows a "Remove" button. */
+  onRemove?: () => void;
 }
 
 /** One ingredient: name and amount side by side, then "Already have it". Only the first row shows its labels. */
-function IngredientFields({ id, namesId, index, row, error, onChange }: IngredientFieldsProps) {
+export function IngredientFields({ id, namesId, index, row, error, onChange, onPasteList, notes, onRemove }: IngredientFieldsProps) {
   const n = index + 1;
   const labelClass = index === 0 ? "hd-field-label" : "hd-visually-hidden";
   return (
@@ -217,6 +297,7 @@ function IngredientFields({ id, namesId, index, row, error, onChange }: Ingredie
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
           onChange={(event) => onChange({ ...row, name: event.target.value })}
+          onPaste={pasteListHandler(onPasteList)}
         />
       </div>
       <div className="hd-field">
@@ -234,16 +315,25 @@ function IngredientFields({ id, namesId, index, row, error, onChange }: Ingredie
       </div>
       {error ? (
         <p className="hd-field-error hd-ingredient-error" id={`${id}-error`} role="alert">
-          {t("idea.ingredientRequired")}
+          {error}
         </p>
       ) : null}
-      <label className="hd-check hd-ingredient-have">
-        <input type="checkbox" checked={row.have} onChange={(event) => onChange({ ...row, have: event.target.checked })} />
-        <span>
-          {t("idea.have")}
-          {index > 0 ? <span className="hd-visually-hidden"> ({t("idea.ingredientN", { n })})</span> : null}
-        </span>
-      </label>
+      <div className="hd-ingredient-foot">
+        <label className="hd-check">
+          <input type="checkbox" checked={row.have} onChange={(event) => onChange({ ...row, have: event.target.checked })} />
+          <span>
+            {t("idea.have")}
+            {index > 0 ? <span className="hd-visually-hidden"> ({t("idea.ingredientN", { n })})</span> : null}
+          </span>
+        </label>
+        {onRemove ? (
+          <button type="button" className="hd-btn hd-btn--text" onClick={onRemove}>
+            {t("paste.remove")}
+            <span className="hd-visually-hidden"> ({t("idea.ingredientN", { n })})</span>
+          </button>
+        ) : null}
+      </div>
+      {notes ? <div className="hd-ingredient-notes">{notes}</div> : null}
     </li>
   );
 }

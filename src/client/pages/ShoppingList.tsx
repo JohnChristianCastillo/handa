@@ -1,9 +1,19 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
-import type { Idea, ParticipantPartyResponse, PersonRef, ShoppingItem, ShoppingManyAction, ShoppingManyRequest } from "../../shared/api";
-import { canChangeItem, canDropGetting, canGetItem, canUseShopping, LIMITS, type ShoppingFacts, type Viewer } from "../../shared/rules";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+import type { Idea, ParticipantPartyResponse, PersonRef, RecipeResponse, ShoppingItem, ShoppingManyAction, ShoppingManyRequest } from "../../shared/api";
+import {
+  canChangeItem,
+  canChangePhotoAndRecipe,
+  canDropGetting,
+  canGetItem,
+  canUseShopping,
+  LIMITS,
+  type ShoppingFacts,
+  type Viewer,
+} from "../../shared/rules";
 import { t } from "../i18n";
 import { api, ApiRequestError } from "../lib/api";
 import { changedMessage, errorMessage } from "../lib/errors";
+import { putBack, readPasted, recipeLines, type PastedRow } from "../lib/ingredients";
 import {
   dishIngredients,
   ingredientNames,
@@ -18,8 +28,10 @@ import {
 } from "../lib/shopping";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
-import { SelectField, Suggestions, TextField } from "../components/Field";
+import { CheckboxField, SelectField, Suggestions, TextField } from "../components/Field";
 import { useToast } from "../components/Toast";
+import { IngredientFields } from "./IdeaForm";
+import { lengthError, pasteListHandler, PasteBox, ReadSummary, RowNotes } from "./PasteList";
 
 export interface ShoppingProps {
   view: ParticipantPartyResponse;
@@ -307,18 +319,71 @@ interface IngredientsDialogProps extends ShoppingProps {
 
 /** "Ingredients (2 of 5)": the dish's own part of the shopping list, with quick entry. */
 export function IngredientsDialog({ open, idea, onClose, ...props }: IngredientsDialogProps) {
+  // Read rows not added yet: closing asks first.
+  const [dirty, setDirty] = useState(false);
+  const [asking, setAsking] = useState(false);
+
+  function requestClose() {
+    if (dirty) setAsking(true);
+    else onClose();
+  }
+
   return (
-    <Dialog open={open} onClose={onClose} title={t("ingredients.title", { name: idea?.name ?? "" })}>
-      {idea ? <Ingredients idea={idea} {...props} /> : null}
-    </Dialog>
+    <>
+      <Dialog open={open} onClose={requestClose} guarded={dirty} title={t("ingredients.title", { name: idea?.name ?? "" })}>
+        {idea ? <Ingredients idea={idea} onDirty={setDirty} {...props} /> : null}
+      </Dialog>
+      <ConfirmDialog
+        open={open && asking}
+        title={t("paste.discardTitle")}
+        confirmLabel={t("paste.discard")}
+        cancelLabel={t("paste.keep")}
+        danger
+        onClose={() => setAsking(false)}
+        onConfirm={() => {
+          setAsking(false);
+          onClose();
+        }}
+      >
+        <p>{t("paste.discardBody")}</p>
+      </ConfirmDialog>
+    </>
   );
 }
 
-function Ingredients({ idea, ...props }: ShoppingProps & { idea: Idea }) {
+interface IngredientsProps extends ShoppingProps {
+  idea: Idea;
+  onDirty: (dirty: boolean) => void;
+}
+
+function Ingredients({ idea, onDirty, ...props }: IngredientsProps) {
   const { view, now, viewer, marks } = props;
   const actions = useItemActions(props, false);
   const { items } = dishIngredients(withMarks(view.shopping, marks, view.me, now), idea.id);
   const canUse = canUseShopping(viewer, view.party, now) === null;
+  const [pasting, setPasting] = useState(false);
+  const [read, setRead] = useState<PastedRows | null>(null);
+
+  useEffect(() => onDirty(read !== null && read.rows.length > 0), [read, onDirty]);
+  useEffect(() => () => onDirty(false), [onDirty]);
+
+  /** Reads a pasted list into rows to check, after the rows read before. */
+  function readList(text: string): string | null {
+    const before = read?.rows ?? [];
+    // Only what the dish had before pasting counts as already on the list.
+    const onList = items.map((item) => item.name);
+    const result = readPasted(text, onList, LIMITS.ingredientsPerDish - items.length - before.length);
+    if (result.rows.length === 0 && result.notFitting === 0) return t("paste.nothing");
+    const lines = recipeLines(text);
+    setRead({
+      rows: [...before, ...result.rows],
+      headings: [...(read?.headings ?? []), ...result.headings],
+      notFitting: (read?.notFitting ?? 0) + result.notFitting,
+      recipe: read?.recipe ? `${read.recipe}\n${lines}` : lines,
+    });
+    setPasting(false);
+    return null;
+  }
 
   return (
     <div className="hd-ingredients">
@@ -330,7 +395,17 @@ function Ingredients({ idea, ...props }: ShoppingProps & { idea: Idea }) {
           ))}
         </ul>
       ) : null}
-      {canUse ? (
+      {canUse && read ? (
+        <ReadRows
+          {...props}
+          idea={idea}
+          read={read}
+          onChange={setRead}
+          onPasteList={(text) => void readList(text)}
+          onDone={() => setRead(null)}
+        />
+      ) : null}
+      {canUse && !read ? (
         <ItemForm
           ideas={view.ideas}
           names={ingredientNames(view.shopping)}
@@ -338,10 +413,163 @@ function Ingredients({ idea, ...props }: ShoppingProps & { idea: Idea }) {
           layout="dish"
           submitLabel={t("shopping.add")}
           onSubmit={actions.add}
+          onPasteList={(text) => void readList(text)}
         />
+      ) : null}
+      {canUse && !read ? (
+        pasting ? (
+          <PasteBox onRead={readList} onCancel={() => setPasting(false)} />
+        ) : (
+          <button type="button" className="hd-btn hd-btn--text hd-paste-open" onClick={() => setPasting(true)}>
+            {t("paste.button")}
+          </button>
+        )
       ) : null}
       {actions.dialogs}
     </div>
+  );
+}
+
+/** A pasted list after reading: rows to check, and the full lines for the recipe. */
+interface PastedRows {
+  rows: PastedRow[];
+  headings: string[];
+  notFitting: number;
+  recipe: string;
+}
+
+interface ReadRowsProps extends ShoppingProps {
+  idea: Idea;
+  read: PastedRows;
+  onChange: (read: PastedRows | null) => void;
+  onPasteList: (text: string) => void;
+  /** After adding: back to the quick entry. */
+  onDone: () => void;
+}
+
+/** The read rows of a pasted list: nothing is saved until "Add 22 ingredients". */
+function ReadRows({ idea, read, onChange, onPasteList, onDone, view, viewer, setView, reload }: ReadRowsProps) {
+  const toast = useToast();
+  const rowsId = useId();
+  const namesId = useId();
+  const [busy, setBusy] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const facts = { suggestedBy: idea.suggestedBy.id, cookIds: idea.cooks.map((cook) => cook.id) };
+  const canRecipe = canChangePhotoAndRecipe(viewer, facts) === null;
+  // On when the dish has no typed recipe yet; a dish with a recipe is asked once.
+  const [toRecipe, setToRecipe] = useState(!idea.hasRecipe);
+  const ideaPath = `/api/parties/${encodeURIComponent(view.party.id)}/ideas/${encodeURIComponent(idea.id)}`;
+
+  useEffect(() => {
+    if (!canRecipe || !idea.hasRecipe) return;
+    let live = true;
+    api<RecipeResponse>(`${ideaPath}/recipe`)
+      .then(({ recipe }) => live && setToRecipe(!recipe?.body))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [canRecipe, idea.hasRecipe, ideaPath]);
+
+  const toAdd = read.rows.filter((row) => row.name.trim() && !row.duplicate);
+  const blocked = read.rows.some((row) => lengthError(row));
+
+  function setRow(index: number, row: PastedRow) {
+    onChange({ ...read, rows: read.rows.map((old, i) => (i === index ? row : old)) });
+  }
+
+  function removeRow(index: number) {
+    onChange({ ...read, rows: read.rows.filter((_, i) => i !== index) });
+  }
+
+  /** Puts the full lines below the recipe's text. Returns what went wrong, or null. */
+  async function addToRecipe(): Promise<string | null> {
+    try {
+      const { recipe } = await api<RecipeResponse>(`${ideaPath}/recipe`);
+      const body = recipe?.body ? `${recipe.body}\n\n${read.recipe}` : read.recipe;
+      setView(await api<ParticipantPartyResponse>(`${ideaPath}/recipe`, { method: "PUT", body: { url: recipe?.url ?? null, body } }));
+      return null;
+    } catch (error) {
+      return errorMessage(error);
+    }
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (blocked || toAdd.length === 0) return;
+    setBusy(true);
+    setFormError(null);
+    try {
+      const body = { items: toAdd.map((row) => ({ name: row.name.trim(), amount: row.amount.trim() || null, have: row.have })) };
+      setView(await api<ParticipantPartyResponse>(`${ideaPath}/ingredients`, { method: "POST", body }));
+    } catch (error) {
+      setBusy(false);
+      const changed = changedMessage(error);
+      if (!changed) return setFormError(errorMessage(error));
+      toast(changed, "error");
+      onChange(null);
+      await reload();
+      return;
+    }
+    const recipeError = canRecipe && toRecipe && read.recipe ? await addToRecipe() : null;
+    setBusy(false);
+    onDone();
+    if (recipeError) toast(t("paste.recipeFailed", { reason: recipeError }), "error");
+    else toast(toAdd.length === 1 ? t("paste.addedOne") : t("paste.added", { n: toAdd.length }));
+  }
+
+  const n = toAdd.length;
+  return (
+    <form className="hd-form hd-read-rows" onSubmit={(event) => void submit(event)} noValidate aria-label={t("paste.label")}>
+      <Suggestions id={namesId} names={ingredientNames(view.shopping)} />
+      <ol className="hd-ingredient-rows">
+        {read.rows.map((row, index) => (
+          <IngredientFields
+            key={index}
+            id={`${rowsId}-${index}`}
+            namesId={namesId}
+            index={index}
+            row={row}
+            error={lengthError(row)}
+            onChange={(next) => setRow(index, { ...row, ...next })}
+            onPasteList={onPasteList}
+            onRemove={() => removeRow(index)}
+            notes={
+              row.leftOut || row.duplicate ? (
+                <RowNotes
+                  row={row}
+                  rowName={t("idea.ingredientN", { n: index + 1 })}
+                  onPutBack={() => setRow(index, putBack(row))}
+                  onAddAnyway={() => setRow(index, { ...row, duplicate: false })}
+                />
+              ) : undefined
+            }
+          />
+        ))}
+      </ol>
+      <ReadSummary headings={read.headings} notFitting={read.notFitting} />
+      {canRecipe && read.recipe ? (
+        <CheckboxField
+          label={t("paste.toRecipe")}
+          hint={t("paste.toRecipeHint")}
+          checked={toRecipe}
+          onChange={(event) => setToRecipe(event.target.checked)}
+        />
+      ) : null}
+      {formError ? (
+        <p className="hd-form-error" role="alert">
+          {formError}
+        </p>
+      ) : null}
+      <div className="hd-actions">
+        <button type="submit" className="hd-btn hd-btn--primary" disabled={busy || blocked || n === 0} aria-busy={busy || undefined}>
+          {n === 0 ? t("paste.addNone") : n === 1 ? t("paste.addOne") : t("paste.add", { n })}
+        </button>
+        <button type="button" className="hd-btn hd-btn--quiet" onClick={() => onChange(null)}>
+          {t("common.cancel")}
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -604,10 +832,12 @@ interface ItemFormProps {
   /** Returns an error to show in the form, or null when done. */
   onSubmit: (values: ItemValues) => Promise<string | null>;
   onCancel?: () => void;
+  /** Text of two or more lines pasted into the ingredient is read as a list. */
+  onPasteList?: (text: string) => void;
 }
 
 /** Ingredient, amount and dish. The quick entry clears itself and returns to the ingredient after adding. */
-export function ItemForm({ ideas, names, initial, layout, submitLabel, onSubmit, onCancel }: ItemFormProps) {
+export function ItemForm({ ideas, names, initial, layout, submitLabel, onSubmit, onCancel, onPasteList }: ItemFormProps) {
   const nameId = useId();
   const namesId = useId();
   const [values, setValues] = useState(initial);
@@ -658,6 +888,7 @@ export function ItemForm({ ideas, names, initial, layout, submitLabel, onSubmit,
             setValues({ ...values, name: event.target.value });
             setNameError(undefined);
           }}
+          onPaste={pasteListHandler(onPasteList)}
         />
         <TextField
           label={t("shopping.amount")}

@@ -114,10 +114,11 @@ export async function dishProblem(
   partyId: string,
   dishId: string | null,
   itemId = "",
+  adding = 1,
 ): Promise<"not_found" | "too_many_ingredients" | null> {
   if (!dishId) return null;
   if (!(await isLiveDish(db, partyId, dishId))) return "not_found";
-  return (await dishItemCount(db, dishId, itemId)) >= LIMITS.ingredientsPerDish ? "too_many_ingredients" : null;
+  return (await dishItemCount(db, dishId, itemId)) + adding > LIMITS.ingredientsPerDish ? "too_many_ingredients" : null;
 }
 
 /** True when the dish is a live idea in this party. */
@@ -160,6 +161,18 @@ export function ingredientStatements(
       // One millisecond apart, so they keep the order they were typed in.
       .bind(newId(), partyId, dishId, ingredient.name, ingredient.amount, addedBy, ingredient.have ? addedBy : null, ingredient.have ? now : null, now + index),
   );
+}
+
+/** Several ingredients of one dish in one batch: all or nothing. */
+export async function addIngredients(
+  db: D1Database,
+  partyId: string,
+  dishId: string,
+  ingredients: readonly IngredientInput[],
+  addedBy: string,
+  now: number,
+): Promise<void> {
+  await db.batch(ingredientStatements(db, partyId, dishId, ingredients, addedBy, now));
 }
 
 export async function addItem(db: D1Database, partyId: string, input: ItemInput, addedBy: string, now: number): Promise<string> {

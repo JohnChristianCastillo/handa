@@ -4,6 +4,7 @@ import { normaliseRecipeBody, normaliseRecipeUrl, recipeSite } from "../../share
 import { LIMITS } from "../../shared/rules";
 import { t } from "../i18n";
 import { errorMessage } from "../lib/errors";
+import { cleanRecipePaste } from "../lib/ingredients";
 import type { PreparedPhoto } from "../lib/photo";
 import { useApiData } from "../lib/useApiData";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -223,6 +224,18 @@ function RecipeForm({ saved, currentPhoto, saveRecipe, savePhoto, onDirty, onCan
         rows={10}
         maxLength={LIMITS.recipeBody}
         onChange={(event) => setBody(event.target.value)}
+        onPaste={(event) => {
+          // Checkbox signs, bullets and link addresses from recipe sites go; the rest pastes as it is.
+          const text = event.clipboardData.getData("text/plain");
+          const room = LIMITS.recipeBody - body.length;
+          const field = event.currentTarget;
+          const { selectionStart: start, selectionEnd: end } = field;
+          const clean = cleanRecipePaste(text).slice(0, room + (end - start));
+          if (!text || clean === text) return;
+          event.preventDefault();
+          setBody(body.slice(0, start) + clean + body.slice(end));
+          requestAnimationFrame(() => field.setSelectionRange(start + clean.length, start + clean.length));
+        }}
       />
       {formError ? (
         <p className="hd-form-error" role="alert">

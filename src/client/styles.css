@@ -505,8 +505,89 @@ body {
 }
 
 .hd-ingredient-error,
-.hd-ingredient-have {
+.hd-ingredient-notes,
+.hd-ingredient-foot {
   grid-column: 1 / -1;
+}
+
+/* Rows that can carry notes get a line between them, so each note stays with its row. */
+.hd-ingredient-row + .hd-ingredient-row {
+  padding-top: var(--hd-space-3);
+  border-top: var(--hd-line-width) solid var(--hd-line);
+}
+
+/* "Already have it" left, "Remove" right. */
+.hd-ingredient-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--hd-space-3);
+}
+
+/* Pasting a list: the buttons under the rows, the large field, and what reading left aside. */
+.hd-part-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--hd-space-5);
+}
+
+.hd-paste {
+  justify-self: stretch;
+  display: grid;
+  gap: var(--hd-space-2);
+}
+
+.hd-paste-open {
+  justify-self: start;
+}
+
+.hd-ingredients > .hd-paste,
+.hd-ingredients > .hd-paste-open {
+  margin-top: var(--hd-space-2);
+}
+
+.hd-read-rows {
+  margin-top: var(--hd-space-4);
+  padding-top: var(--hd-space-4);
+  border-top: var(--hd-line-width) solid var(--hd-line);
+}
+
+/* "Add 22 ingredients" stays at the bottom of the dialog while the rows scroll under it. */
+.hd-read-rows > .hd-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-inline: calc(-1 * var(--hd-space-5));
+  padding: var(--hd-space-3) var(--hd-space-5);
+  background: var(--hd-surface);
+  border-top: var(--hd-line-width) solid var(--hd-line);
+}
+
+.hd-read-note,
+.hd-dialog-body .hd-read-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--hd-space-3);
+  margin: 0;
+  font-size: var(--hd-size-small);
+  color: var(--hd-ink-muted);
+}
+
+.hd-read-note .hd-btn--text {
+  font-size: var(--hd-size-small);
+}
+
+.hd-read-note--warn {
+  color: var(--hd-ink);
+  font-weight: 700;
+}
+
+.hd-read-summary {
+  justify-self: stretch;
+  display: grid;
+  gap: var(--hd-space-1);
 }
 
 /* "Who gets it": a place card a size smaller than on the dishes. */
@@ -1124,6 +1205,11 @@ body {
 @media (max-width: 600px) {
   .hd-dish {
     grid-template-columns: 1fr;
+  }
+
+  /* Ingredient rows: the amount gets half, so "2 tablespoons" fits. */
+  .hd-ingredient-row {
+    grid-template-columns: 1fr 1fr;
   }
 
   .hd-item {

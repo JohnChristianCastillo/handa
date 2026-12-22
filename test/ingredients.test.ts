@@ -6,7 +6,7 @@ import { env } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import type { AdminPerson, Idea, ParticipantPartyResponse, PartyView, ShoppingItem, ShoppingResponse } from "../src/shared/api";
 import { LIMITS } from "../src/shared/rules";
-import { addPeople, adminJson, apiJson, createParty, DAY, HOUR, loginAs, siteRequest } from "./helpers";
+import { addPeople, adminJson, apiJson, createParty, DAY, HOUR, loginAs, setPhase, siteRequest } from "./helpers";
 
 interface World {
   partyId: string;
@@ -203,5 +203,87 @@ describe("ingredients: deleting the dish", () => {
       [null, false],
       [null, false],
     ]);
+  });
+});
+
+describe("ingredients: a pasted list in one request", () => {
+  const path = (ideaId: string) => `/ideas/${ideaId}/ingredients`;
+
+  it("adds every row in the pasted order, with 'already have it' ticked by the sender", async () => {
+    const w = await setup();
+    const { idea } = await addIdea(w, w.cookies.ana, { name: "Pancit", ingredients: [{ name: "Noodles" }] });
+    const res = await call(w, w.cookies.ben, "POST", path(idea.id), {
+      items: [{ name: "Pork belly", amount: "1/2 lb" }, { name: "Garlic", amount: " 6 cloves ", have: true }, { name: "Salt and pepper", amount: "to taste" }],
+    });
+    expect(res.status).toBe(201);
+    const items = ingredientsOf((await res.json()) as PartyView, idea.id);
+    expect(items.map((item) => [item.name, item.amount, item.addedBy.id, item.boughtBy?.id ?? null])).toEqual([
+      ["Noodles", null, w.ana.id, null],
+      ["Pork belly", "1/2 lb", w.ben.id, null],
+      ["Garlic", "6 cloves", w.ben.id, w.ben.id],
+      ["Salt and pepper", "to taste", w.ben.id, null],
+    ]);
+  });
+
+  it("adds nothing when one row is invalid or the list is empty", async () => {
+    const w = await setup();
+    const { idea } = await addIdea(w, w.cookies.ana, { name: "Pancit" });
+    for (const items of [[{ name: "Garlic" }, { name: "x".repeat(LIMITS.name + 1) }], [{ name: "Garlic" }, { name: "Salt", amount: "x".repeat(LIMITS.amount + 1) }], [{ name: " " }], []]) {
+      expect((await call(w, w.cookies.ana, "POST", path(idea.id), { items })).status).toBe(400);
+    }
+    expect(ingredientsOf(await current(w), idea.id)).toEqual([]);
+  });
+
+  it("refuses the whole list when it would pass 40 on the dish or the party's limit", async () => {
+    const w = await setup();
+    const ingredients = Array.from({ length: LIMITS.ingredientsPerDish - 1 }, (_, i) => ({ name: `Thing ${i}` }));
+    const { idea } = await addIdea(w, w.cookies.ana, { name: "Feast", ingredients });
+    const full = await call(w, w.cookies.ana, "POST", path(idea.id), { items: [{ name: "Salt" }, { name: "Pepper" }] });
+    expect(full.status).toBe(409);
+    expect(await full.json()).toEqual({ error: "too_many_ingredients" });
+    expect(ingredientsOf(await current(w), idea.id)).toHaveLength(LIMITS.ingredientsPerDish - 1);
+    expect((await call(w, w.cookies.ana, "POST", path(idea.id), { items: [{ name: "Salt" }] })).status).toBe(201);
+
+    const { idea: rice } = await addIdea(w, w.cookies.ana, { name: "Rice" });
+    const now = Date.now();
+    const used = (await current(w)).shopping.length;
+    await env.DB.batch(
+      Array.from({ length: LIMITS.itemsPerParty - used - 1 }, (_, i) =>
+        env.DB.prepare("INSERT INTO shopping_item (id, party_id, name, added_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)").bind(
+          `paste-fill-${w.partyId}-${i}`,
+          w.partyId,
+          `Thing ${i}`,
+          w.ana.id,
+          now,
+          now,
+        ),
+      ),
+    );
+    const overfull = await call(w, w.cookies.ana, "POST", path(rice.id), { items: [{ name: "Water" }, { name: "Salt" }] });
+    expect(overfull.status).toBe(409);
+    expect(await overfull.json()).toEqual({ error: "too_many_items" });
+    expect(ingredientsOf(await current(w), rice.id)).toEqual([]);
+  });
+
+  it("answers 404 to people who are not guests and for a dish that is not there", async () => {
+    const w = await setup();
+    const { idea } = await addIdea(w, w.cookies.ana, { name: "Pancit" });
+    const [eve] = await addPeople("Eve");
+    const outsider = await call(w, await loginAs(eve!), "POST", path(idea.id), { items: [{ name: "Garlic" }] });
+    expect(outsider.status).toBe(404);
+    expect((await call(w, w.cookies.ana, "POST", path("no-such-dish"), { items: [{ name: "Garlic" }] })).status).toBe(404);
+    expect(ingredientsOf(await current(w), idea.id)).toEqual([]);
+  });
+
+  it("works after the lock, like adding one item, and is refused once the party is over", async () => {
+    const w = await setup();
+    const { idea } = await addIdea(w, w.cookies.ana, { name: "Pancit" });
+    await setPhase(w.partyId, "locked");
+    expect((await call(w, w.cookies.dee, "POST", path(idea.id), { items: [{ name: "Garlic" }] })).status).toBe(201);
+    const startsAt = Date.now() - 13 * HOUR;
+    await adminJson(`/parties/${w.partyId}`, { method: "PATCH", body: { startsAt, lockAt: startsAt - DAY } });
+    const ended = await call(w, w.cookies.ana, "POST", path(idea.id), { items: [{ name: "Salt" }] });
+    expect(ended.status).toBe(409);
+    expect(await ended.json()).toEqual({ error: "ended" });
   });
 });

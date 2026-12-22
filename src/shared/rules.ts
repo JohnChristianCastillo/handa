@@ -19,7 +19,7 @@ export const LIMITS = {
   /** Amount of a shopping item, free text such as "500 g". */
   amount: 40,
   /** Shopping items in one party that are not deleted. */
-  itemsPerParty: 200,
+  itemsPerParty: 500,
   /** Ingredients of one dish: the live shopping items linked to it. */
   ingredientsPerDish: 40,
   /** Bytes of a dish photo's large version and its thumbnail (both JPEG, made in the browser). */

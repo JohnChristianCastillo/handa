@@ -193,6 +193,17 @@ function answer(pathname, { signedOut, host = false }) {
   return [404, { error: "not_found" }];
 }
 
+// A recipe site's list as it is copied: bullets, checkboxes, a link, a heading and garlic twice.
+const pastedList = [
+  "For the noodles:",
+  "* ▢1/2 lb [pork belly](https://example.com/pork-belly)",
+  "* ▢6 cloves garlic minced",
+  "* ▢1 medium onion sliced",
+  "* ▢2 tablespoons soy sauce",
+  "* ▢3 cloves garlic, crushed",
+  "* ▢salt and pepper to taste",
+].join("\n");
+
 const SHOTS = [
   { name: "home", path: "/" },
   { name: "signed-out", path: "/", signedOut: true },
@@ -208,6 +219,13 @@ const SHOTS = [
   { name: "party-add-ingredients", path: "/p/mixed-everyday", click: ["Add an idea", "Ingredients (optional)", "Add another"], fullPage: false },
   { name: "party-ingredients-christmas", path: "/p/mixed", click: "Ingredients (", fullPage: false },
   { name: "party-ingredients-everyday", path: "/p/mixed-everyday", click: "Ingredients (", fullPage: false },
+  { name: "paste-field-christmas", path: "/p/mixed", click: ["Ingredients (", "Paste a list"], fill: ["Ingredient list", pastedList], scroll: ".hd-paste", fullPage: false },
+  { name: "paste-field-everyday", path: "/p/mixed-everyday", click: ["Ingredients (", "Paste a list"], fill: ["Ingredient list", pastedList], scroll: ".hd-paste", fullPage: false },
+  { name: "paste-rows-christmas", path: "/p/mixed", click: ["Ingredients (", "Paste a list"], fill: ["Ingredient list", pastedList], submit: "Read the list", scroll: ".hd-read-rows", fullPage: false },
+  { name: "paste-rows-everyday", path: "/p/mixed-everyday", click: ["Ingredients (", "Paste a list"], fill: ["Ingredient list", pastedList], submit: "Read the list", scroll: ".hd-read-rows", fullPage: false },
+  { name: "paste-rows-end-christmas", path: "/p/mixed", click: ["Ingredients (", "Paste a list"], fill: ["Ingredient list", pastedList], submit: "Read the list", scroll: ".hd-read-summary", fullPage: false },
+  { name: "paste-rows-end-everyday", path: "/p/mixed-everyday", click: ["Ingredients (", "Paste a list"], fill: ["Ingredient list", pastedList], submit: "Read the list", scroll: ".hd-read-summary", fullPage: false },
+  { name: "paste-add-form", path: "/p/mixed-everyday", click: ["Add an idea", "Ingredients (optional)", "Paste a list"], fill: ["Ingredient list", pastedList], submit: "Read the list", scroll: ".hd-ingredient-rows", fullPage: false },
   { name: "recipe-both-christmas", path: "/p/mixed", dish: "Chicken adobo", click: "Recipe", fullPage: false },
   { name: "recipe-both-everyday", path: "/p/mixed-everyday", dish: "Chicken adobo", click: "Recipe", fullPage: false },
   { name: "recipe-link", path: "/p/mixed-everyday", dish: "Garlic rice", click: "Recipe", fullPage: false },
@@ -258,7 +276,7 @@ async function main() {
   try {
     for (const viewport of VIEWPORTS) {
       const { name: viewportName, width, height, ...device } = viewport;
-      for (const shot of SHOTS) {
+      for (const shot of SHOTS.filter((s) => !process.env.SHOTS_ONLY || s.name.startsWith(process.env.SHOTS_ONLY))) {
         const context = await browser.newContext({
           viewport: { width, height },
           hasTouch: device.isMobile,
@@ -266,6 +284,8 @@ async function main() {
           ...device,
         });
         const page = await context.newPage();
+        if (process.env.SHOTS_DEBUG) page.on("console", (message) => message.type() === "error" && console.error(shot.name, message.text()));
+        if (process.env.SHOTS_DEBUG) page.on("pageerror", (error) => console.error(shot.name, error.message));
         await page.route(new URL("/api/**", base).href, async (route) => {
           const [status, body] = answer(new URL(route.request().url()).pathname, shot);
           if (typeof body === "string") await route.fulfill({ status, body, contentType: "image/svg+xml" });
@@ -305,6 +325,8 @@ async function main() {
         if (shot.submit) await page.getByRole("button", { name: shot.submit, exact: true }).click();
         if (shot.press) await page.keyboard.press(shot.press);
         if (shot.fill || shot.submit || shot.press) await page.waitForTimeout(150);
+        // `scroll`: brings the first element matching this selector into view, e.g. inside a dialog.
+        if (shot.scroll) await page.locator(shot.scroll).first().evaluate((element) => element.scrollIntoView({ block: "start" }));
         const file = path.join(outDir, `${shot.name}-${viewportName}.png`);
         await page.screenshot({ path: file, fullPage: shot.fullPage ?? true, animations: "disabled" });
         count++;

@@ -242,6 +242,16 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
     }
   }
 
+  /** The full lines of a list pasted into the add form, as the new dish's recipe. Returns what went wrong. */
+  async function sendPastedRecipe(ideaId: string, body: string): Promise<string | null> {
+    try {
+      setView(await api<ParticipantPartyResponse>(recipePath(ideaId), { method: "PUT", body: { url: null, body } }));
+      return null;
+    } catch (error) {
+      return errorMessage(error);
+    }
+  }
+
   async function savePhoto(ideaId: string, photo: PreparedPhoto): Promise<string | null> {
     try {
       setView(await upload<ParticipantPartyResponse>(photoPath(ideaId), photoForm(photo)));
@@ -284,9 +294,11 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
       // The new idea is the one of mine with this name that was not there before.
       const ideaId = editing?.id ?? next.ideas.find((idea) => !before.has(idea.id) && idea.suggestedBy.id === me.id && idea.name === values.name)?.id;
       const photoError = values.photo ? (ideaId ? await sendPhoto(ideaId, values.photo) : t("error.generic")) : null;
+      const recipeError = values.recipe ? (ideaId ? await sendPastedRecipe(ideaId, values.recipe) : t("error.generic")) : null;
       setPending(null);
       if (photoError) toast(t("photo.savedWithout", { name: values.name, reason: photoError }), "error");
-      else if (!editing) toast(t("idea.added", { name: values.name }));
+      if (recipeError) toast(t("paste.recipeFailedIdea", { name: values.name, reason: recipeError }), "error");
+      if (!photoError && !recipeError && !editing) toast(t("idea.added", { name: values.name }));
       return null;
     } catch (error) {
       const changed = changedMessage(error);

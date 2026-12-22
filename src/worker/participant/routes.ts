@@ -21,7 +21,7 @@ import {
 } from "../../shared/rules";
 import { apiError, readJson } from "../lib/http";
 import { rateLimit } from "../lib/rateLimit";
-import { emptyBody, ideaBody, ideaPatchBody, orderBody, recipeBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
+import { emptyBody, ideaBody, ideaPatchBody, ingredientsBody, orderBody, recipeBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
 import * as photos from "../store/photos";
@@ -345,6 +345,28 @@ export function participantRoutes() {
       return apiError(c, 409, "too_many_items");
     }
     await shopping.addItem(c.env.DB, loaded.party.id, { name, amount, dishId }, c.get("me").id, now);
+    return partyResponse(c, loaded.party.id, 201);
+  });
+
+  // A pasted list: several ingredients of one dish in one request, all or nothing,
+  // with the rules and limits of adding them one by one.
+  api.post("/parties/:partyId/ideas/:ideaId/ingredients", async (c) => {
+    const loaded = await loadParty(c);
+    if (loaded instanceof Response) return loaded;
+    const body = await readJson(c, ingredientsBody);
+    if (!body.ok) return body.response;
+    const now = Date.now();
+    const refusal = canUseShopping(loaded.viewer, loaded.party, now);
+    if (refusal) return refusalResponse(c, refusal);
+    const dishId = c.req.param("ideaId") ?? "";
+    const items = body.data.items;
+    const dishProblem = await shopping.dishProblem(c.env.DB, loaded.party.id, dishId, "", items.length);
+    if (dishProblem === "not_found") return apiError(c, 404, "not_found");
+    if (dishProblem) return apiError(c, 409, dishProblem);
+    if ((await shopping.liveItemCount(c.env.DB, loaded.party.id)) + items.length > LIMITS.itemsPerParty) {
+      return apiError(c, 409, "too_many_items");
+    }
+    await shopping.addIngredients(c.env.DB, loaded.party.id, dishId, items, c.get("me").id, now);
     return partyResponse(c, loaded.party.id, 201);
   });
 

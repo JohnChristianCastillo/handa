@@ -382,4 +382,29 @@ describe("shopping list: merged rows", () => {
     expect(await res.json()).toEqual({ error: "ended" });
     expect(await itemNow(w, a.id)).toMatchObject({ boughtBy: null });
   });
+
+  it("handles a row of every item the party may hold, in one request", async () => {
+    const w = await setup();
+    const now = Date.now();
+    const ids = Array.from({ length: LIMITS.itemsPerParty }, (_, i) => `${w.partyId}-same-${i}`);
+    await env.DB.batch(
+      ids.map((id) =>
+        env.DB.prepare("INSERT INTO shopping_item (id, party_id, name, added_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)").bind(
+          id,
+          w.partyId,
+          "Water",
+          w.ana.id,
+          now,
+          now,
+        ),
+      ),
+    );
+    expect((await many(w, w.cookies.ben, "getting", ids)).status).toBe(200);
+    const res = await many(w, w.cookies.ben, "bought", ids);
+    expect(res.status).toBe(200);
+    const items = ((await res.json()) as PartyView).shopping;
+    expect(items).toHaveLength(LIMITS.itemsPerParty);
+    expect(items.every((item) => item.boughtBy?.id === w.ben.id)).toBe(true);
+    expect((await many(w, w.cookies.ben, "bought", [...ids, "one-too-many"])).status).toBe(400);
+  });
 });

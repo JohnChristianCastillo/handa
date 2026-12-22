@@ -39,6 +39,9 @@ const ingredients = z
   )
   .max(LIMITS.ingredientsPerDish);
 
+/** Several ingredients added to an existing dish at once, all or nothing. */
+export const ingredientsBody = z.object({ items: ingredients.min(1) }).strict();
+
 export const ideaBody = z
   .object({ name, course, note: note.optional(), claim: z.boolean().optional(), ingredients: ingredients.optional() })
   .strict();
