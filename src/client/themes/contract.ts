@@ -78,6 +78,10 @@ export const SHARED_VARIABLES = [
   "--hd-space-6",
   "--hd-dialog-shadow",
   "--hd-scrim",
+  "--hd-plate-size", // dish photo in the row: a small enamel plate
+  "--hd-plate-rim", // rim of the plate and of the large photo
+  "--hd-plate-gap", // between the plate and the dish name
+  "--hd-photo-max-height", // the large photo, so photo and name stay within 90% of the screen
 ] as const;
 
 export type SharedVariable = (typeof SHARED_VARIABLES)[number];

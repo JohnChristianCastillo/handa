@@ -22,13 +22,21 @@ interface RequestOptions {
   body?: unknown;
 }
 
-export async function api<T>(path: string, { method = "GET", body }: RequestOptions = {}): Promise<T> {
+export function api<T>(path: string, { method = "GET", body }: RequestOptions = {}): Promise<T> {
+  // Writes send JSON; the API rejects anything else (except a photo upload).
+  return send<T>(path, method === "GET" ? { method } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+}
+
+/** A file upload: multipart, with the boundary set by the browser. */
+export function upload<T>(path: string, form: FormData): Promise<T> {
+  return send<T>(path, { method: "PUT", body: form });
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
   let res: Response;
   try {
     res = await fetch(path, {
-      method,
-      // Writes always send JSON (the API rejects anything else).
-      ...(method === "GET" ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) }),
+      ...init,
       credentials: "same-origin",
       // Behind Cloudflare Access an expired login answers with a redirect to
       // the login page; treat that as "log in again" instead of following it.
@@ -41,7 +49,7 @@ export async function api<T>(path: string, { method = "GET", body }: RequestOpti
     throw new ApiRequestError(401, "login_expired");
   }
   if (!res.ok) {
-    let error: ApiError = { error: res.status === 401 ? "login_expired" : "server_error" };
+    let error: ApiError = { error: res.status === 401 ? "login_expired" : res.status === 413 ? "photo_too_large" : "server_error" };
     try {
       error = (await res.json()) as ApiError;
     } catch {

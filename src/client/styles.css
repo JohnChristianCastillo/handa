@@ -683,6 +683,149 @@ body {
   margin-top: var(--hd-space-5);
 }
 
+/* ---------- dish photo ---------- */
+
+/* Name and note, with the plate left of them when the dish has a photo. */
+.hd-dish-main {
+  display: flex;
+  align-items: center;
+  gap: var(--hd-plate-gap);
+  min-width: 0;
+}
+
+.hd-dish-main > div {
+  min-width: 0;
+}
+
+/* A small enamel plate: the thumbnail cropped to a circle inside the rim colour. */
+.hd-plate {
+  flex: none;
+  box-sizing: border-box;
+  display: block;
+  width: var(--hd-plate-size);
+  height: var(--hd-plate-size);
+  padding: 0;
+  border: var(--hd-plate-rim) solid var(--hd-rim);
+  border-radius: 50%;
+  background: var(--hd-surface);
+  overflow: hidden;
+  object-fit: cover;
+  cursor: pointer;
+}
+
+.hd-plate img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hd-plate--preview {
+  cursor: default;
+}
+
+.hd-photo-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-3) var(--hd-space-4);
+}
+
+/* The large view: the uncropped photo on the scrim, the name under it. */
+.hd-photo-view {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hd-ink);
+}
+
+.hd-photo-view::backdrop {
+  background: var(--hd-scrim);
+}
+
+.hd-photo-stage {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-3);
+  padding: var(--hd-space-3) var(--hd-page-pad);
+}
+
+.hd-photo-bar {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hd-photo-close {
+  width: var(--hd-touch);
+  height: var(--hd-touch);
+  border: 0;
+  border-radius: var(--hd-control-radius);
+  background: var(--hd-surface);
+  color: var(--hd-ink);
+  font: 400 var(--hd-size-course) / 1 var(--hd-font);
+  cursor: pointer;
+}
+
+.hd-photo-figure {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--hd-space-3);
+}
+
+.hd-photo-large {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  max-height: var(--hd-photo-max-height);
+  border: var(--hd-plate-rim) solid var(--hd-rim);
+  border-radius: var(--hd-control-radius);
+  background: var(--hd-surface);
+}
+
+/* Name and errors sit on the surface colour, so they read on any page under the scrim. */
+.hd-photo-name,
+.hd-photo-error {
+  max-width: 100%;
+  margin: 0;
+  padding: var(--hd-space-1) var(--hd-space-3);
+  border-radius: var(--hd-control-radius);
+  background: var(--hd-surface);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.hd-photo-name {
+  font-weight: 700;
+  font-size: var(--hd-size-dish);
+  line-height: var(--hd-line-heading);
+}
+
+.hd-photo-error {
+  color: var(--hd-danger);
+  font-weight: 700;
+  font-size: var(--hd-size-small);
+}
+
+.hd-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--hd-space-3);
+}
+
 /* ---------- forms ---------- */
 
 .hd-form {

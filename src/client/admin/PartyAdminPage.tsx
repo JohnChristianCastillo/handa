@@ -54,6 +54,8 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
   const base = apiPath`/api/admin/parties/${party.id}`;
   const [deleting, setDeleting] = useState<Idea | null>(null);
   const [lastDeleting, setLastDeleting] = useState<Idea | null>(null);
+  const [removingPhoto, setRemovingPhoto] = useState<Idea | null>(null);
+  const [lastRemovingPhoto, setLastRemovingPhoto] = useState<Idea | null>(null);
   const [deletingItem, setDeletingItem] = useState<ShoppingItem | null>(null);
   const [lastDeletingItem, setLastDeletingItem] = useState<ShoppingItem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -126,6 +128,10 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
                     onDelete={() => {
                       setDeleting(idea);
                       setLastDeleting(idea);
+                    }}
+                    onRemovePhoto={() => {
+                      setRemovingPhoto(idea);
+                      setLastRemovingPhoto(idea);
                     }}
                   />
                 ))}
@@ -226,6 +232,21 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
         <p>{t("confirm.delete")}</p>
         {deletingIngredients.length > 0 ? <p>{deleteIngredientsText(deletingIngredients)}</p> : null}
       </ConfirmDialog>
+
+      <ConfirmDialog
+        open={removingPhoto !== null}
+        title={t("photo.removeTitle", { name: lastRemovingPhoto?.name ?? "" })}
+        confirmLabel={t("photo.remove")}
+        danger
+        busy={busy}
+        onClose={() => setRemovingPhoto(null)}
+        onConfirm={() => {
+          if (!removingPhoto) return;
+          void act(`${ideaPath(removingPhoto.id)}/photo`, "DELETE").then(() => setRemovingPhoto(null));
+        }}
+      >
+        <p>{t("photo.removeBody")}</p>
+      </ConfirmDialog>
     </>
   );
 }
@@ -286,9 +307,10 @@ interface AdminIdeaProps {
   onClaim: (personId: string) => void;
   onRemoveCook: (personId: string) => void;
   onDelete: () => void;
+  onRemovePhoto: () => void;
 }
 
-function AdminIdea({ idea, guests, busy, onClaim, onRemoveCook, onDelete }: AdminIdeaProps) {
+function AdminIdea({ idea, guests, busy, onClaim, onRemoveCook, onDelete, onRemovePhoto }: AdminIdeaProps) {
   const free = guests.filter((guest) => !idea.cooks.some((cook) => cook.id === guest.id));
   const [claimFor, setClaimFor] = useState(free[0]?.id ?? "");
   const selected = free.some((guest) => guest.id === claimFor) ? claimFor : (free[0]?.id ?? "");
@@ -328,6 +350,11 @@ function AdminIdea({ idea, guests, busy, onClaim, onRemoveCook, onDelete }: Admi
               {t("adminParty.claim")}
             </button>
           </>
+        ) : null}
+        {idea.photoId ? (
+          <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={onRemovePhoto}>
+            {t("photo.remove")}
+          </button>
         ) : null}
         <button type="button" className="hd-btn hd-btn--text hd-danger-text" disabled={busy} onClick={onDelete}>
           {t("adminParty.deleteIdea")}

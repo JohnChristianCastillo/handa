@@ -26,6 +26,10 @@ export function errorMessage(error: unknown): string {
       return t("error.tooManyItems");
     case "too_many_ingredients":
       return t("error.tooManyIngredients");
+    case "photo_too_large":
+      return t("photo.tooLarge");
+    case "photo_type":
+      return t("photo.unreadable");
     case "name_taken":
       return t("people.taken", { names: joinList(error.names) });
     case "no_host":

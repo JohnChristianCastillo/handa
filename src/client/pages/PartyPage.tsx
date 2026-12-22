@@ -4,6 +4,7 @@ import type { Idea, ParticipantPartyResponse } from "../../shared/api";
 import {
   canAddIdea,
   canChangeIdea,
+  canChangePhoto,
   canClaim,
   canUnclaim,
   offersIngredients,
@@ -12,15 +13,17 @@ import {
   type Viewer,
 } from "../../shared/rules";
 import { t } from "../i18n";
-import { api, ApiRequestError, apiPath } from "../lib/api";
+import { api, ApiRequestError, apiPath, upload } from "../lib/api";
 import { formatWhen } from "../lib/dates";
 import { changedMessage, errorMessage } from "../lib/errors";
 import { ideasByCourse, stillOpenSentence } from "../lib/party";
+import { photoForm, photoUrl, preparePhoto, type PreparedPhoto } from "../lib/photo";
 import { deleteIngredientsText, dishIngredients, ingredientNames, toBuyCount, withMarks, type PendingMarks } from "../lib/shopping";
 import { useApiData, useNow } from "../lib/useApiData";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
 import { LoadError } from "../components/LoadError";
+import { PhotoButton, PhotoView } from "../components/Photo";
 import { useToast } from "../components/Toast";
 import { IdeaForm, type IdeaValues } from "./IdeaForm";
 import { Loading, Message, Shell, SignedOut } from "./Shell";
@@ -73,7 +76,8 @@ type Pending =
   | { kind: "late"; idea: Idea }
   | { kind: "backOut"; idea: Idea }
   | { kind: "delete"; idea: Idea }
-  | { kind: "ingredients"; idea: Idea };
+  | { kind: "ingredients"; idea: Idea }
+  | { kind: "removePhoto"; idea: Idea };
 
 interface BoardProps {
   tab: PartyTab;
@@ -92,6 +96,10 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
   const [busy, setBusy] = useState(false);
   // Shopping marks shown before the server answers; kept here so the tab number follows them too.
   const [marks, setMarks] = useState<PendingMarks>({});
+  // The idea whose photo is shown large, the idea whose photo is uploading, and an error to show on the large photo.
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   const viewer: Viewer = { kind: "guest", personId: me.id, isHost: view.meIsHost };
   const phase = partyPhase(party, now);
@@ -99,6 +107,10 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
   const shoppingProps = { view, now, viewer, marks, setMarks, setView, reload };
   const base = apiPath`/api/parties/${party.id}`;
   const ideaPath = (ideaId: string, claim = false) => `${base}/ideas/${encodeURIComponent(ideaId)}${claim ? "/claim" : ""}`;
+
+  const photoPath = (ideaId: string) => `${ideaPath(ideaId)}/photo`;
+  const ideaFacts = (idea: Idea) => ({ suggestedBy: idea.suggestedBy.id, cookIds: idea.cooks.map((cook) => cook.id) });
+  const viewed = viewing ? ideas.find((idea) => idea.id === viewing && idea.photoId !== null) : undefined;
 
   function open(next: Pending) {
     setPending(next);
@@ -137,15 +149,65 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
     else void writeAndToast(ideaPath(idea.id, true), "POST");
   }
 
+  /** Uploads a prepared photo. Returns what went wrong, or null when it is saved. */
+  async function sendPhoto(ideaId: string, photo: PreparedPhoto): Promise<string | null> {
+    try {
+      setView(await upload<ParticipantPartyResponse>(photoPath(ideaId), photoForm(photo)));
+      return null;
+    } catch (error) {
+      const changed = changedMessage(error);
+      if (changed) void reload();
+      return changed ?? errorMessage(error);
+    }
+  }
+
+  /** "Add a photo" and "Change photo": makes both sizes of the chosen file and uploads them. One upload at a time. */
+  async function choosePhoto(ideaId: string, file: File): Promise<string | null> {
+    if (uploading) return null;
+    setUploading(ideaId);
+    try {
+      const photo = await preparePhoto(file);
+      return photo ? await sendPhoto(ideaId, photo) : t("photo.unreadable");
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  /**
+   * Saves the idea, then its photo if one was chosen. When only the photo fails,
+   * the dish stays saved and a message says so.
+   */
   async function submitIdea(values: IdeaValues): Promise<string | null> {
     const note = values.note || null;
-    if (pending?.kind === "edit") {
-      return write(ideaPath(pending.idea.id), "PATCH", { name: values.name, course: values.course, note });
-    }
+    const editing = pending?.kind === "edit" ? pending.idea : null;
+    const before = new Set(ideas.map((idea) => idea.id));
     const ingredients = values.ingredients.map((row) => ({ name: row.name, amount: row.amount || null, have: row.have }));
-    const error = await write(`${base}/ideas`, "POST", { name: values.name, course: values.course, note, claim: values.claim, ingredients });
-    if (!error) toast(t("idea.added", { name: values.name }));
-    return error;
+    setBusy(true);
+    try {
+      const next = editing
+        ? await api<ParticipantPartyResponse>(ideaPath(editing.id), { method: "PATCH", body: { name: values.name, course: values.course, note } })
+        : await api<ParticipantPartyResponse>(`${base}/ideas`, {
+            method: "POST",
+            body: { name: values.name, course: values.course, note, claim: values.claim, ingredients },
+          });
+      setView(next);
+      // The new idea is the one of mine with this name that was not there before.
+      const ideaId = editing?.id ?? next.ideas.find((idea) => !before.has(idea.id) && idea.suggestedBy.id === me.id && idea.name === values.name)?.id;
+      const photoError = values.photo ? (ideaId ? await sendPhoto(ideaId, values.photo) : t("error.generic")) : null;
+      setPending(null);
+      if (photoError) toast(t("photo.savedWithout", { name: values.name, reason: photoError }), "error");
+      else if (!editing) toast(t("idea.added", { name: values.name }));
+      return null;
+    } catch (error) {
+      const changed = changedMessage(error);
+      if (!changed) return errorMessage(error);
+      setPending(null);
+      toast(changed, "error");
+      await reload();
+      return null;
+    } finally {
+      setBusy(false);
+    }
   }
 
   const close = () => setPending(null);
@@ -190,20 +252,36 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
             ) : null}
             {list.map((idea) => {
               const mine = idea.cooks.some((cook) => cook.id === me.id);
-              const facts = { suggestedBy: idea.suggestedBy.id, cookIds: idea.cooks.map((cook) => cook.id) };
+              const facts = ideaFacts(idea);
               const canTake = !mine && canClaim(viewer, party, now) === null;
               const canChange = canChangeIdea(viewer, party, facts, now) === null;
               const ingredients = dishIngredients(items, idea.id);
               const total = ingredients.items.length;
               const showIngredients = total > 0 || offersIngredients(viewer, party, facts, now);
+              const addPhoto = idea.photoId === null && canChangePhoto(viewer, facts) === null;
               return (
                 <li className={mine ? "hd-dish hd-dish--mine" : "hd-dish"} key={idea.id}>
-                  <div>
-                    <h3 className="hd-dish-name">{idea.name}</h3>
-                    <p className="hd-dish-note">
-                      {idea.note ? `${idea.note} ` : ""}
-                      {idea.suggestedBy.id === me.id ? t("party.suggestedByYou") : t("party.suggestedBy", { name: idea.suggestedBy.name })}
-                    </p>
+                  <div className="hd-dish-main">
+                    {idea.photoId ? (
+                      <button
+                        type="button"
+                        className="hd-plate"
+                        aria-label={t("photo.show", { name: idea.name })}
+                        onClick={() => {
+                          setPhotoError(null);
+                          setViewing(idea.id);
+                        }}
+                      >
+                        <img src={photoUrl(party.id, idea.photoId, "thumb")} alt="" loading="lazy" decoding="async" />
+                      </button>
+                    ) : null}
+                    <div>
+                      <h3 className="hd-dish-name">{idea.name}</h3>
+                      <p className="hd-dish-note">
+                        {idea.note ? `${idea.note} ` : ""}
+                        {idea.suggestedBy.id === me.id ? t("party.suggestedByYou") : t("party.suggestedBy", { name: idea.suggestedBy.name })}
+                      </p>
+                    </div>
                   </div>
                   <ul className="hd-places" aria-label={t("party.cooks")}>
                     {idea.cooks.map((cook) =>
@@ -219,7 +297,7 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
                     )}
                     {idea.cooks.length === 0 ? <li className="hd-place hd-place--open">{t("party.nobody")}</li> : null}
                   </ul>
-                  {canTake || (mine && canUnclaim(viewer, party, now) === null) || canChange || showIngredients ? (
+                  {canTake || (mine && canUnclaim(viewer, party, now) === null) || canChange || showIngredients || addPhoto ? (
                     <div className="hd-dish-actions">
                       {canTake && idea.cooks.length === 0 ? (
                         <button type="button" className="hd-btn hd-btn--primary" disabled={busy} onClick={() => take(idea)}>
@@ -240,6 +318,15 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
                         <button type="button" className="hd-btn hd-btn--text" onClick={() => open({ kind: "ingredients", idea })}>
                           {total > 0 ? t("ingredients.button", { have: ingredients.have, total }) : t("ingredients.add")}
                         </button>
+                      ) : null}
+                      {addPhoto ? (
+                        <PhotoButton
+                          className="hd-btn hd-btn--text"
+                          label={t("photo.add")}
+                          uploading={uploading === idea.id}
+                          disabled={uploading !== null}
+                          onFile={(file) => void choosePhoto(idea.id, file).then((error) => error && toast(error, "error"))}
+                        />
                       ) : null}
                       {canChange ? (
                         <>
@@ -269,8 +356,8 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
           <IdeaForm
             initial={
               shown.kind === "edit"
-                ? { name: shown.idea.name, course: shown.idea.course, note: shown.idea.note ?? "", claim: false, ingredients: [] }
-                : { name: "", course: shown.course, note: "", claim: false, ingredients: [] }
+                ? { name: shown.idea.name, course: shown.idea.course, note: shown.idea.note ?? "", claim: false, ingredients: [], photo: null }
+                : { name: "", course: shown.course, note: "", claim: false, ingredients: [], photo: null }
             }
             withClaim={shown.kind === "add"}
             locked={phase === "locked"}
@@ -278,6 +365,7 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
             onSubmit={submitIdea}
             onCancel={close}
             names={ingredientNames(view.shopping)}
+            currentPhoto={shown.kind === "edit" && shown.idea.photoId ? photoUrl(party.id, shown.idea.photoId, "thumb") : null}
           />
         ) : null}
       </Dialog>
@@ -319,6 +407,51 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
       >
         <p>{t("confirm.delete")}</p>
         {confirmIngredients.length > 0 ? <p>{deleteIngredientsText(confirmIngredients)}</p> : null}
+      </ConfirmDialog>
+
+      <PhotoView
+        photo={viewed?.photoId ? { src: photoUrl(party.id, viewed.photoId, "full"), name: viewed.name } : null}
+        onClosed={() => setViewing(null)}
+        error={photoError}
+        actions={
+          viewed && canChangePhoto(viewer, ideaFacts(viewed)) === null ? (
+            <>
+              <PhotoButton
+                className="hd-btn hd-btn--quiet"
+                label={t("photo.change")}
+                uploading={uploading === viewed.id}
+                disabled={uploading !== null}
+                onFile={(file) => {
+                  setPhotoError(null);
+                  void choosePhoto(viewed.id, file).then(setPhotoError);
+                }}
+              />
+              <button type="button" className="hd-btn hd-btn--quiet" disabled={uploading !== null} onClick={() => open({ kind: "removePhoto", idea: viewed })}>
+                {t("photo.remove")}
+              </button>
+            </>
+          ) : null
+        }
+      />
+
+      <ConfirmDialog
+        open={pending?.kind === "removePhoto"}
+        title={t("photo.removeTitle", { name: confirmIdea?.name ?? "" })}
+        confirmLabel={t("photo.remove")}
+        danger
+        busy={busy}
+        onClose={close}
+        onConfirm={() => {
+          if (!confirmIdea) return;
+          void write(photoPath(confirmIdea.id), "DELETE").then((error) => {
+            if (error) {
+              setPending(null);
+              setPhotoError(error);
+            }
+          });
+        }}
+      >
+        <p>{t("photo.removeBody")}</p>
       </ConfirmDialog>
 
       <IngredientsDialog

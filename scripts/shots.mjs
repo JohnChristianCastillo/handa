@@ -38,7 +38,7 @@ function party(id, name, startsIn, theme = "everyday") {
 let ideaSeq = 0;
 function idea(name, course, suggestedBy, cooks, note = null) {
   ideaSeq++;
-  return { id: `idea-${ideaSeq}`, name, course, note, suggestedBy, cooks, createdAt: now - (100 - ideaSeq) * HOUR };
+  return { id: `idea-${ideaSeq}`, name, course, note, suggestedBy, cooks, photoId: null, createdAt: now - (100 - ideaSeq) * HOUR };
 }
 
 const mixedIdeas = [
@@ -51,6 +51,26 @@ const mixedIdeas = [
   idea("Chocolate mousse", "dessert", anna, []),
   idea("Calamansi juice", "drinks", marco, [anna]),
 ];
+
+// Demo photos are drawn shapes (SVG), not pictures: a landscape, a portrait and a square one.
+mixedIdeas[0].photoId = "photo-adobo";
+mixedIdeas[2].photoId = "photo-rice";
+mixedIdeas[4].photoId = "photo-flan";
+const PHOTOS = {
+  "photo-adobo": { width: 1600, height: 1200, ground: "#7a4a2a", shapes: ['<ellipse cx="50%" cy="55%" rx="38%" ry="34%" fill="#f4efe4"/>', '<circle cx="42%" cy="50%" r="11%" fill="#5b3418"/>', '<circle cx="58%" cy="60%" r="10%" fill="#6e4021"/>', '<circle cx="55%" cy="42%" r="7%" fill="#4a2a12"/>'] },
+  "photo-rice": { width: 1200, height: 1200, ground: "#3f6e8c", shapes: ['<circle cx="50%" cy="50%" r="40%" fill="#ffffff"/>', '<circle cx="50%" cy="50%" r="30%" fill="#f3ead2"/>', '<circle cx="44%" cy="46%" r="3%" fill="#c99a3b"/>', '<circle cx="57%" cy="55%" r="3%" fill="#c99a3b"/>'] },
+  "photo-flan": { width: 1200, height: 1600, ground: "#e9dccb", shapes: ['<ellipse cx="50%" cy="60%" rx="42%" ry="18%" fill="#ffffff"/>', '<ellipse cx="50%" cy="52%" rx="30%" ry="14%" fill="#e2a33c"/>', '<ellipse cx="50%" cy="46%" rx="26%" ry="9%" fill="#8a4b12"/>'] },
+};
+
+/** A drawn demo photo as SVG; the thumbnail is the square centre of it, like the app makes it. */
+function photoSvg(photoId, thumb) {
+  const photo = PHOTOS[photoId];
+  if (!photo) return null;
+  const side = Math.min(photo.width, photo.height);
+  const viewBox = thumb ? `${(photo.width - side) / 2} ${(photo.height - side) / 2} ${side} ${side}` : `0 0 ${photo.width} ${photo.height}`;
+  const size = thumb ? 'width="224" height="224"' : `width="${photo.width}" height="${photo.height}"`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" ${size} viewBox="${viewBox}"><svg width="${photo.width}" height="${photo.height}"><rect width="100%" height="100%" fill="${photo.ground}"/>${photo.shapes.join("")}</svg></svg>`;
+}
 
 let itemSeq = 0;
 function item(name, amount, addedBy, { dish = null, gettingBy = null, boughtBy = null } = {}) {
@@ -137,6 +157,11 @@ const adminParties = {
 
 /** The API answer for a path, as [status, body]. */
 function answer(pathname, { signedOut }) {
+  const photo = /^\/api\/parties\/[\w-]+\/photos\/([\w-]+)(\/thumb)?$/.exec(pathname);
+  if (photo) {
+    const svg = photoSvg(photo[1], Boolean(photo[2]));
+    return svg ? [200, svg] : [404, { error: "not_found" }];
+  }
   if (pathname === "/api/me") return signedOut ? [401, { error: "not_logged_in" }] : [200, me];
   const participant = /^\/api\/parties\/([\w-]+)$/.exec(pathname);
   if (participant) {
@@ -155,6 +180,10 @@ const SHOTS = [
   { name: "signed-out", path: "/", signedOut: true },
   { name: "party-mixed", path: "/p/mixed" },
   { name: "party-mixed-still", path: "/p/mixed", reducedMotion: "reduce", fullPage: false },
+  { name: "party-mixed-everyday", path: "/p/mixed-everyday" },
+  { name: "party-photo-christmas", path: "/p/mixed", click: "Show photo of Chicken adobo", fullPage: false },
+  { name: "party-photo-everyday", path: "/p/mixed-everyday", click: "Show photo of Chicken adobo", fullPage: false },
+  { name: "party-photo-portrait", path: "/p/mixed-everyday", click: "Show photo of Leche flan", fullPage: false },
   { name: "party-empty", path: "/p/empty" },
   { name: "party-locked", path: "/p/locked" },
   { name: "party-add-dialog", path: "/p/mixed", click: "Add an idea", fullPage: false },
@@ -207,8 +236,9 @@ async function main() {
         });
         const page = await context.newPage();
         await page.route(new URL("/api/**", base).href, async (route) => {
-          const [status, json] = answer(new URL(route.request().url()).pathname, shot);
-          await route.fulfill({ status, json });
+          const [status, body] = answer(new URL(route.request().url()).pathname, shot);
+          if (typeof body === "string") await route.fulfill({ status, body, contentType: "image/svg+xml" });
+          else await route.fulfill({ status, json: body });
         });
         page.on("request", (request) => {
           const url = new URL(request.url());

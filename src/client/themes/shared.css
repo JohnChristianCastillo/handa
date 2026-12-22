@@ -54,6 +54,11 @@
   --hd-space-6: 44px;
   --hd-dialog-shadow: 0 16px 40px rgba(23, 36, 63, 0.28);
   --hd-scrim: rgba(23, 36, 63, 0.55);
+  --hd-plate-size: 56px;
+  --hd-plate-rim: 3px;
+  --hd-plate-gap: 14px;
+  /* The large photo: 90% of the screen, less the room for its name, the close button and the actions. */
+  --hd-photo-max-height: calc(90svh - 3 * var(--hd-touch) - 3 * var(--hd-space-3));
 }
 
 @media (max-width: 600px) {
