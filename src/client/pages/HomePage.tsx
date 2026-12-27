@@ -6,6 +6,7 @@ import { formatWhen } from "../lib/dates";
 import { errorMessage } from "../lib/errors";
 import { useApiData } from "../lib/useApiData";
 import { LoadError } from "../components/LoadError";
+import { ConnectLine } from "./Google";
 import { Loading, Shell, SignedOut } from "./Shell";
 
 /** `/`: your parties, or how to get in when this device has no login. */
@@ -24,10 +25,11 @@ export function HomePage() {
     return <Shell>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
   }
 
-  const { me, upcoming, earlier, now } = state.data;
+  const { me, google, upcoming, earlier, now } = state.data;
   return (
     <Shell me={me} atHome>
       <h1 className="hd-title on-ground">{t("home.title")}</h1>
+      {google.available && !google.email ? <ConnectLine /> : null}
       {upcoming.length === 0 ? <p className="hd-lead on-ground">{t("home.none")}</p> : null}
       <ul className="hd-party-list">
         {upcoming.map((party) => (

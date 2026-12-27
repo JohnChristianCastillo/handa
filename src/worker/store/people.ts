@@ -192,6 +192,36 @@ export async function personByTokenHash(db: D1Database, tokenHash: string): Prom
 
 // ---------- Google accounts ----------
 
+/** The connected email address of a live person, or null. */
+export async function googleEmailOf(db: D1Database, personId: string): Promise<string | null> {
+  const row = await db
+    .prepare(
+      `SELECT g.email FROM google_account g JOIN person p ON p.id = g.person_id
+       WHERE g.person_id = ? AND p.removed_at IS NULL`,
+    )
+    .bind(personId)
+    .first<{ email: string }>();
+  return row?.email ?? null;
+}
+
+/**
+ * True when this token was the last personal link of someone who has since
+ * connected Google. Connecting raises the link version by one, so that link
+ * was made from the version before it. Used only to say so on the page.
+ */
+export async function isReplacedLink(db: D1Database, secret: string, tokenHash: string): Promise<boolean> {
+  const { results } = await db
+    .prepare(
+      `SELECT p.id, p.link_version FROM person p JOIN google_account g ON g.person_id = p.id
+       WHERE p.removed_at IS NULL AND p.link_version > 1`,
+    )
+    .all<{ id: string; link_version: number }>();
+  for (const row of results) {
+    if ((await hashToken(await deriveLinkToken(secret, row.id, row.link_version - 1))) === tokenHash) return true;
+  }
+  return false;
+}
+
 /** The live person this Google account is connected to. */
 export async function personByGoogleSub(db: D1Database, sub: string): Promise<string | null> {
   const row = await db

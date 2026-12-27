@@ -1,0 +1,33 @@
+import { t } from "../i18n";
+import { Shell } from "./Shell";
+
+/** `/privacy`: public, readable without logging in. Google asks for it before the app can be published. */
+export function PrivacyPage() {
+  return (
+    <Shell>
+      <article className="hd-message hd-prose on-ground">
+        <h1 className="hd-title">{t("privacy.title")}</h1>
+        <p className="hd-lead">{t("privacy.about")}</p>
+
+        <h2 className="hd-subheading">{t("privacy.storedTitle")}</h2>
+        <ul>
+          <li>{t("privacy.storedName")}</li>
+          <li>{t("privacy.storedParty")}</li>
+          <li>{t("privacy.storedLogin")}</li>
+          <li>{t("privacy.storedGoogle")}</li>
+        </ul>
+
+        <h2 className="hd-subheading">{t("privacy.whyTitle")}</h2>
+        <p>{t("privacy.why")}</p>
+
+        <h2 className="hd-subheading">{t("privacy.notTitle")}</h2>
+        <p>{t("privacy.not")}</p>
+
+        <h2 className="hd-subheading">{t("privacy.removeTitle")}</h2>
+        <p>
+          {t("privacy.remove")} <a href="https://johnchristiancastillo.com">{t("privacy.site")}</a>.
+        </p>
+      </article>
+    </Shell>
+  );
+}

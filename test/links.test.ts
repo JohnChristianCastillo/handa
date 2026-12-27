@@ -22,6 +22,9 @@ import {
   RATE_LIMIT_TEST_TIMEOUT,
 } from "./helpers";
 
+/** Google off, so a link goes straight to its landing page (the welcome page is tested in google.test.ts). */
+const NO_GOOGLE = { GOOGLE_CLIENT_ID: "" };
+
 describe("personal links", () => {
   it("are derived from the secret, the person and the version", async () => {
     const [ana] = await addPeople("Ana");
@@ -46,7 +49,7 @@ describe("personal links", () => {
   it("log in with a safe cookie and redirect without the token", async () => {
     const [ana] = await addPeople("Ana");
     const token = await linkToken(ana!.id);
-    const res = await openLink(token);
+    const res = await openLink(token, {}, NO_GOOGLE);
     expect(res.status).toBe(302);
     expect(res.headers.get("Location")).toBe("/");
     expect(res.headers.get("Cache-Control")).toBe("no-store");
@@ -72,9 +75,9 @@ describe("personal links", () => {
     const token = await linkToken(ana!.id);
     const past = await createParty({ startsAt: Date.now() - DAY, guests: [ana!] });
     const one = await createParty({ guests: [ana!] });
-    expect((await openLink(token)).headers.get("Location")).toBe(`/p/${one.party.id}`);
+    expect((await openLink(token, {}, NO_GOOGLE)).headers.get("Location")).toBe(`/p/${one.party.id}`);
     await createParty({ guests: [ana!] });
-    expect((await openLink(token)).headers.get("Location")).toBe("/");
+    expect((await openLink(token, {}, NO_GOOGLE)).headers.get("Location")).toBe("/");
     expect(past.party.id).toBeTruthy();
   });
 
@@ -83,7 +86,7 @@ describe("personal links", () => {
     const token = await linkToken(ana!.id);
     await createParty({ startsAt: Date.now() - 13 * HOUR, guests: [ana!] });
     const tonight = await createParty({ startsAt: Date.now() - HOUR, guests: [ana!] });
-    expect((await openLink(token)).headers.get("Location")).toBe(`/p/${tonight.party.id}`);
+    expect((await openLink(token, {}, NO_GOOGLE)).headers.get("Location")).toBe(`/p/${tonight.party.id}`);
   });
 
   it("send invalid and malformed tokens to the error page without a cookie", async () => {

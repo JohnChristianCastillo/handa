@@ -705,6 +705,26 @@ body {
   color: var(--hd-danger);
 }
 
+/* Google: a secondary button with Google's own "G" left of the text. Also used as a link. */
+.hd-btn--google,
+.on-ground a.hd-btn--google {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hd-space-3);
+  background: var(--hd-surface);
+  color: var(--hd-ink);
+  border: var(--hd-button-border) solid var(--hd-input-line);
+  font-weight: 700;
+  text-decoration: none;
+  text-shadow: none;
+}
+
+.hd-google-g {
+  width: var(--hd-icon-size);
+  height: var(--hd-icon-size);
+  flex: none;
+}
+
 /* ---------- dialogs ---------- */
 
 .hd-dialog {
@@ -1257,4 +1277,145 @@ body {
     grid-column: 2;
     justify-content: flex-start;
   }
+}
+
+/* ---------- header links, footer ---------- */
+
+.hd-header-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--hd-space-1) var(--hd-space-3);
+}
+
+.hd-footer {
+  margin: var(--hd-course-gap) 0 0;
+  font-size: var(--hd-size-small);
+}
+
+/* ---------- Google: welcome, connect line, account ---------- */
+
+.hd-welcome,
+.hd-account {
+  margin: var(--hd-space-6) 0 0;
+  background: var(--hd-surface);
+  color: var(--hd-ink);
+  border: var(--hd-tray-rim) solid var(--hd-rim);
+  border-radius: var(--hd-tray-radius);
+  padding: var(--hd-space-5) var(--hd-tray-pad);
+}
+
+.hd-account {
+  margin-top: var(--hd-space-5);
+}
+
+.hd-welcome-title {
+  font-weight: 800;
+  font-size: var(--hd-size-course);
+  line-height: var(--hd-line-heading);
+  margin: 0;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.hd-welcome p {
+  margin: var(--hd-space-3) 0 0;
+}
+
+.hd-welcome .hd-actions {
+  align-items: center;
+  gap: var(--hd-space-3) var(--hd-space-5);
+}
+
+.hd-welcome .hd-welcome-help,
+.hd-account-hint {
+  margin-top: var(--hd-space-4);
+  font-size: var(--hd-size-small);
+  color: var(--hd-ink-muted);
+}
+
+.hd-welcome-help a {
+  color: var(--hd-ink);
+}
+
+.hd-connect-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--hd-space-4);
+  margin: var(--hd-space-2) 0 0;
+  font-size: var(--hd-size-small);
+}
+
+.on-ground .hd-connect-line a {
+  font-weight: 400;
+}
+
+.hd-connect-line .hd-btn--text {
+  color: var(--hd-link-on-ground);
+  font-size: var(--hd-size-small);
+  font-weight: 400;
+  text-shadow: inherit;
+}
+
+.hd-signed-out-google {
+  margin: var(--hd-space-5) 0 var(--hd-space-2);
+}
+
+.hd-account-list {
+  margin: 0;
+  display: grid;
+  gap: var(--hd-space-4);
+}
+
+.hd-account-list dt {
+  font-size: var(--hd-size-small);
+  color: var(--hd-ink-muted);
+}
+
+.hd-account-list dd {
+  margin: var(--hd-space-1) 0 0;
+  font-weight: 700;
+  font-size: var(--hd-size-dish);
+  overflow-wrap: anywhere;
+}
+
+.hd-account-list dd p {
+  margin: 0 0 var(--hd-space-3);
+  font-weight: 400;
+  font-size: var(--hd-size-body);
+}
+
+.hd-account-logout {
+  margin: var(--hd-space-5) 0 0;
+  padding: var(--hd-space-4) 0 0;
+  border-top: var(--hd-line-width) solid var(--hd-line);
+}
+
+.hd-account .hd-btn--quiet {
+  border: var(--hd-line-width) solid var(--hd-input-line);
+}
+
+.hd-account-hint {
+  margin-bottom: 0;
+}
+
+.hd-connected-as {
+  color: var(--hd-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- privacy ---------- */
+
+.hd-prose {
+  max-width: var(--hd-measure);
+}
+
+.hd-prose ul {
+  margin: 0;
+  padding-left: var(--hd-space-5);
+}
+
+.hd-prose li + li {
+  margin-top: var(--hd-space-2);
 }

@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from "react-router";
+import { GoogleButton } from "../components/GoogleButton";
 import { t, type StringKey } from "../i18n";
 import { Message, Shell } from "./Shell";
 
@@ -17,6 +18,20 @@ export function TooManyTriesPage() {
     <Shell>
       <Message title={t("message.tooManyTitle")}>
         <p>{t("message.tooMany")}</p>
+      </Message>
+    </Shell>
+  );
+}
+
+/** The old link of someone who connected Google. */
+export function LinkReplacedPage() {
+  return (
+    <Shell>
+      <Message title={t("message.linkReplacedTitle")}>
+        <p>{t("message.linkReplaced")}</p>
+        <div className="hd-actions">
+          <GoogleButton purpose="login" />
+        </div>
       </Message>
     </Shell>
   );

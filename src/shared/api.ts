@@ -95,9 +95,16 @@ export interface MyParty extends Party {
 
 export interface MeResponse {
   me: PersonRef;
+  /** Whether Google login is on here, and the connected address (null: not connected). */
+  google: { available: boolean; email: string | null };
   upcoming: MyParty[];
   earlier: MyParty[];
   now: number;
+}
+
+/** `GET /api/login-options`: what the signed-out page can offer. */
+export interface LoginOptionsResponse {
+  google: boolean;
 }
 
 export interface ParticipantPartyResponse extends PartyView {

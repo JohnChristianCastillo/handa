@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import type { MeResponse, Party, ParticipantPartyResponse, RecipeResponse, ShoppingResponse } from "../../shared/api";
+import type { LoginOptionsResponse, MeResponse, Party, ParticipantPartyResponse, RecipeResponse, ShoppingResponse } from "../../shared/api";
 import { normaliseRecipeUrl } from "../../shared/recipe";
 import {
   canAddIdea,
@@ -27,7 +27,8 @@ import * as people from "../store/people";
 import * as photos from "../store/photos";
 import * as recipes from "../store/recipes";
 import * as shopping from "../store/shopping";
-import { participantAuth, type ParticipantVariables } from "./auth";
+import { googleConfig } from "../lib/google";
+import { logout, participantAuth, type ParticipantVariables } from "./auth";
 
 type ParticipantEnv = { Bindings: Env; Variables: ParticipantVariables };
 type ParticipantContext = Context<ParticipantEnv>;
@@ -124,6 +125,15 @@ export function participantRoutes() {
   const api = new Hono<ParticipantEnv>();
 
   // Scoped paths, so unknown /api paths still answer 404.
+  // Open to everyone: the signed-out page asks whether to show the Google button.
+  api.get("/login-options", (c) => c.json<LoginOptionsResponse>({ google: googleConfig(c.env) !== null }));
+
+  // Logging out works with or without a valid login; the cookie goes either way.
+  api.post("/logout", async (c) => {
+    await logout(c, Date.now());
+    return c.body(null, 204);
+  });
+
   api.use("/me", participantAuth);
   api.use("/parties/*", participantAuth);
   api.on(["POST", "PATCH", "PUT", "DELETE"], "/parties/*", rateLimit("WRITE_LIMIT"));
@@ -134,6 +144,7 @@ export function participantRoutes() {
     const mine = await parties.myParties(c.env.DB, me.id);
     return c.json<MeResponse>({
       me,
+      google: { available: googleConfig(c.env) !== null, email: await people.googleEmailOf(c.env.PEOPLE, me.id) },
       upcoming: mine.filter((party) => isUpcoming(party, now)),
       earlier: mine.filter((party) => !isUpcoming(party, now)).reverse(),
       now,

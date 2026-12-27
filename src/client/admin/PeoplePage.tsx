@@ -162,13 +162,18 @@ function PeopleAdmin({ people, setData }: { people: AdminPerson[]; setData: (dat
                 <h3 className="hd-dish-name">{person.name}</h3>
                 <p className="hd-dish-note">
                   {person.isHost ? `${t("people.isMe")}. ` : ""}
-                  {person.hasLink ? t("people.hasLink") : t("people.noLink")}
+                  {person.googleEmail ? null : person.hasLink ? t("people.hasLink") : t("people.noLink")}
                 </p>
               </div>
               <div className="hd-dish-actions">
-                <button type="button" className="hd-btn hd-btn--primary" disabled={busy} onClick={() => copyLink(person, false)}>
-                  {t("people.copyLink")}
-                </button>
+                {person.googleEmail ? (
+                  // In place of "Copy link": a connected person has no link.
+                  <span className="hd-connected-as">{t("people.connectedAs", { email: person.googleEmail })}</span>
+                ) : (
+                  <button type="button" className="hd-btn hd-btn--primary" disabled={busy} onClick={() => copyLink(person, false)}>
+                    {t("people.copyLink")}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="hd-btn hd-btn--text"
@@ -222,7 +227,11 @@ function PeopleAdmin({ people, setData }: { people: AdminPerson[]; setData: (dat
         onClose={() => setNewLinkFor(null)}
         onConfirm={() => newLinkFor && void copyLink(newLinkFor, true)}
       >
-        <p>{t("people.newLinkBody", { name: lastNewLinkFor?.name ?? "" })}</p>
+        <p>
+          {lastNewLinkFor?.googleEmail
+            ? t("people.newLinkGoogleBody", { name: lastNewLinkFor.name, email: lastNewLinkFor.googleEmail })
+            : t("people.newLinkBody", { name: lastNewLinkFor?.name ?? "" })}
+        </p>
       </ConfirmDialog>
 
       <Dialog open={renaming !== null} onClose={() => setRenaming(null)} title={t("people.renameTitle", { name: lastRenaming?.name ?? "" })}>

@@ -83,6 +83,8 @@ export const SHARED_VARIABLES = [
   "--hd-plate-rim", // rim of the plate and of the large photo
   "--hd-plate-gap", // between the plate and the dish name
   "--hd-drop-line", // where a dragged dish will land
+  "--hd-icon-size", // Google's "G" on its button
+  "--hd-button-border", // the Google button: a secondary button with a border
   "--hd-photo-max-height", // the large photo, so photo and name stay within 90% of the screen
 ] as const;
 

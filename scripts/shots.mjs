@@ -149,6 +149,7 @@ parties["locked-christmas"] = { ...parties.locked, party: { ...parties.locked.pa
 
 const me = {
   me: anna,
+  google: { available: true, email: null },
   upcoming: [
     { ...parties.locked.party, myDishes: [{ id: "x", name: "Pancit", course: "main" }, { id: "w", name: "Halo-halo", course: "dessert" }] },
     { ...parties.mixed.party, myDishes: [{ id: "y", name: "Chicken adobo", course: "main" }, { id: "v", name: "Bibingka", course: "dessert" }, { id: "z", name: "Calamansi juice", course: "drinks" }] },
@@ -161,7 +162,7 @@ const me = {
 const adminPeople = {
   people: [
     { id: "anna", name: "Anna", isHost: true, hasLink: true, linkVersion: 1, googleEmail: null, createdAt: now },
-    { id: "marco", name: "Marco", isHost: false, hasLink: true, linkVersion: 1, googleEmail: null, createdAt: now },
+    { id: "marco", name: "Marco", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "marco.castillo@example.com", createdAt: now },
     { id: "rosa", name: "Rosa", isHost: false, hasLink: false, linkVersion: 0, googleEmail: null, createdAt: now },
     { id: "lola", name: "Lola Maria Concepcion", isHost: false, hasLink: false, linkVersion: 0, googleEmail: null, createdAt: now },
   ],
@@ -172,7 +173,7 @@ const adminParties = {
 };
 
 /** The API answer for a path, as [status, body]. */
-function answer(pathname, { signedOut, host = false }) {
+function answer(pathname, { signedOut, host = false, connected = false }) {
   const photo = /^\/api\/parties\/[\w-]+\/photos\/([\w-]+)(\/thumb)?$/.exec(pathname);
   if (photo) {
     const svg = photoSvg(photo[1], Boolean(photo[2]));
@@ -180,7 +181,11 @@ function answer(pathname, { signedOut, host = false }) {
   }
   const recipe = /^\/api\/parties\/[\w-]+\/ideas\/([\w-]+)\/recipe$/.exec(pathname);
   if (recipe) return [200, { recipe: RECIPES[recipe[1]] ?? null }];
-  if (pathname === "/api/me") return signedOut ? [401, { error: "not_logged_in" }] : [200, me];
+  if (pathname === "/api/me") {
+    if (signedOut) return [401, { error: "not_logged_in" }];
+    return [200, connected ? { ...me, google: { available: true, email: "anna@example.com" } } : me];
+  }
+  if (pathname === "/api/login-options") return [200, { google: true }];
   const participant = /^\/api\/parties\/([\w-]+)$/.exec(pathname);
   if (participant) {
     const view = parties[participant[1]];
@@ -208,6 +213,12 @@ const SHOTS = [
   { name: "home", path: "/" },
   { name: "signed-out", path: "/", signedOut: true },
   { name: "google-not-connected", path: "/not-connected" },
+  { name: "google-welcome", path: "/welcome?next=/p/mixed" },
+  { name: "google-link-replaced", path: "/link-replaced" },
+  { name: "account", path: "/account" },
+  { name: "account-connected", path: "/account", connected: true },
+  { name: "home-connected", path: "/", connected: true },
+  { name: "privacy", path: "/privacy", signedOut: true },
   { name: "google-problem-cancelled", path: "/google-problem?reason=cancelled&for=login" },
   { name: "google-problem-taken", path: "/google-problem?reason=taken&for=connect" },
   { name: "party-mixed", path: "/p/mixed" },
@@ -259,6 +270,7 @@ const SHOTS = [
   { name: "admin-people", path: "/admin/people" },
   { name: "admin-people-rename", path: "/admin/people", click: "Rename", fullPage: false },
   { name: "admin-people-remove", path: "/admin/people", click: "Remove", fullPage: false },
+  { name: "admin-people-new-link-google", path: "/admin/people", person: "Marco", click: "New link", fullPage: false },
   { name: "admin-party", path: "/admin/parties/mixed" },
   { name: "not-found", path: "/nope" },
 ];
@@ -303,7 +315,9 @@ async function main() {
         if (shot.check) await page.getByRole("checkbox", { name: shot.check }).check();
         // With `dish`, buttons are looked up by their exact name inside that dish's row; with `section`, inside that course.
         const row = (name) => page.locator("li.hd-dish", { has: page.getByRole("heading", { name, exact: true }) });
-        const scope = shot.dish
+        const scope = shot.person
+          ? page.locator("li.hd-admin-row", { has: page.getByRole("heading", { name: shot.person, exact: true }) })
+          : shot.dish
           ? row(shot.dish)
           : shot.section
             ? page.locator("section.hd-course", { has: page.getByRole("heading", { name: shot.section, exact: true }) })

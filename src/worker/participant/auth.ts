@@ -3,14 +3,15 @@
 // and the PEOPLE database stores only its SHA-256.
 
 import type { Context, MiddlewareHandler } from "hono";
-import { getCookie, setCookie } from "hono/cookie";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { PersonRef } from "../../shared/api";
 import { isUpcoming, UPCOMING_AFTER_START_MS } from "../../shared/rules";
 import { hashToken, newToken } from "../lib/crypto";
 import { apiError } from "../lib/http";
 import { isTokenShaped, linkSecret } from "../lib/links";
 import { isRateLimited } from "../lib/rateLimit";
-import { personByTokenHash } from "../store/people";
+import { googleConfig } from "../lib/google";
+import { isReplacedLink, personByTokenHash } from "../store/people";
 
 /** 400 days, the longest lifetime browsers accept. */
 const COOKIE_MAX_AGE_S = 400 * 24 * 60 * 60;
@@ -67,7 +68,11 @@ interface LoginRow {
  * person removed) no longer count. Active people get their cookie renewed
  * once a day, so they stay logged in.
  */
-export async function resolvePerson<E extends WorkerEnv>(c: Context<E>, now: number): Promise<PersonRef | null> {
+export async function resolvePerson<E extends WorkerEnv>(
+  c: Context<E>,
+  now: number,
+  { renew = true }: { renew?: boolean } = {},
+): Promise<PersonRef | null> {
   const loginId = getCookie(c, cookieName(c));
   if (!isTokenShaped(loginId)) return null;
   const row = await c.env.PEOPLE.prepare(
@@ -78,7 +83,7 @@ export async function resolvePerson<E extends WorkerEnv>(c: Context<E>, now: num
     .bind(await hashToken(loginId))
     .first<LoginRow>();
   if (!row) return null;
-  if (now - row.last_seen_at >= RENEW_INTERVAL_MS) {
+  if (renew && now - row.last_seen_at >= RENEW_INTERVAL_MS) {
     await c.env.PEOPLE.prepare("UPDATE login SET last_seen_at = ? WHERE id_hash = ?").bind(now, row.id_hash).run();
     setLoginCookie(c, loginId);
   }
@@ -110,19 +115,48 @@ export async function landingPath(db: D1Database, personId: string, now: number)
   return upcoming.length === 1 ? `/p/${upcoming[0]!.id}` : "/";
 }
 
-/** Handles a personal link: log in and go on, or to the "link not valid" page. */
+/** Ends this browser's login: the stored login is revoked and the cookie removed. */
+export async function logout<E extends WorkerEnv>(c: Context<E>, now: number): Promise<void> {
+  const loginId = getCookie(c, cookieName(c));
+  if (isTokenShaped(loginId)) {
+    await c.env.PEOPLE.prepare("UPDATE login SET revoked_at = ? WHERE id_hash = ? AND revoked_at IS NULL")
+      .bind(now, await hashToken(loginId))
+      .run();
+  }
+  deleteCookie(c, cookieName(c), { httpOnly: true, secure: secureCookies(c), sameSite: "Lax", path: "/" });
+}
+
+/** Where a first visit from a personal link goes: the welcome page offering Google, then the landing page. */
+export function welcomePath(next: string): string {
+  return `/welcome?${new URLSearchParams({ next }).toString()}`;
+}
+
+/**
+ * Handles a personal link: log in and go on, or to the "link not valid" page.
+ * The first time a person opens it on a device, and Google is on, the welcome
+ * page offers connecting Google first. The link of someone who connected
+ * Google leads to a page that says so.
+ */
 export async function joinWithToken<E extends WorkerEnv>(c: Context<E>, token: string | undefined): Promise<Response> {
   c.header("Cache-Control", "no-store");
   // Checked before the token, so guessing links gets slow either way.
   if (await isRateLimited(c, "JOIN_LIMIT")) return c.redirect("/too-many-tries", 302);
-  if (!linkSecret(c.env)) {
+  const secret = linkSecret(c.env);
+  if (!secret) {
     console.error("LINK_SECRET is missing; personal links are refused");
     return c.redirect("/link-invalid", 302);
   }
   if (!isTokenShaped(token)) return c.redirect("/link-invalid", 302);
-  const personId = await personByTokenHash(c.env.PEOPLE, await hashToken(token));
-  if (!personId) return c.redirect("/link-invalid", 302);
+  const tokenHash = await hashToken(token);
+  const personId = await personByTokenHash(c.env.PEOPLE, tokenHash);
+  if (!personId) {
+    const replaced = await isReplacedLink(c.env.PEOPLE, secret, tokenHash);
+    return c.redirect(replaced ? "/link-replaced" : "/link-invalid", 302);
+  }
   const now = Date.now();
+  const before = await resolvePerson(c, now, { renew: false });
   await startLogin(c, personId, now);
-  return c.redirect(await landingPath(c.env.DB, personId, now), 302);
+  const landing = await landingPath(c.env.DB, personId, now);
+  const firstTime = before?.id !== personId;
+  return c.redirect(firstTime && googleConfig(c.env) ? welcomePath(landing) : landing, 302);
 }

@@ -299,7 +299,7 @@ describe("google: connect", () => {
 
     expect(await meStatus(cookie)).toBe(200);
     expect(await meStatus(otherDevice)).toBe(401);
-    expect((await openLink(token)).headers.get("Location")).toBe("/link-invalid");
+    expect((await openLink(token)).headers.get("Location")).toBe("/link-replaced");
 
     const after = await apiJson<PartyView>(`/parties/${partyId}`, { cookie });
     expect({ ...after, now: 0 }).toEqual({ ...before, now: 0 });
@@ -471,5 +471,81 @@ describe("google: privacy", () => {
     for (const secret of secrets) expect(everything).not.toContain(secret);
     // The email shows only on the admin page, never in a log.
     expect(lines.join("\n")).not.toContain(email);
+  });
+});
+
+describe("google: screens", () => {
+  it("sends the first visit from a link to the welcome page, and later visits straight on", async () => {
+    const [ana, ben] = await addPeople("Ana", "Ben");
+    const party = await createParty({ guests: [ana!] });
+    const token = await linkToken(ana!.id);
+    const first = await openLink(token);
+    expect(first.headers.get("Location")).toBe(`/welcome?next=${encodeURIComponent(`/p/${party.party.id}`)}`);
+    const cookie = cookieFrom(first);
+    expect(await meStatus(cookie)).toBe(200);
+
+    // Same person on this device: no welcome.
+    const again = await openLink(token, { Cookie: cookie });
+    expect(again.headers.get("Location")).toBe(`/p/${party.party.id}`);
+
+    // Someone else logged in on this device: welcome again.
+    const benCookie = await loginAs(ben!);
+    const other = await openLink(token, { Cookie: benCookie });
+    expect(other.headers.get("Location")).toBe(`/welcome?next=${encodeURIComponent(`/p/${party.party.id}`)}`);
+  });
+
+  it("tells the old link of a connected person apart, and nothing else", async () => {
+    const [ana] = await addPeople("Ana");
+    const older = await linkToken(ana!.id);
+    const before = await linkToken(ana!.id, "new-link");
+    const cookie = cookieFrom(await openLink(before));
+    expect(await openLink(older).then((res) => res.headers.get("Location"))).toBe("/link-invalid");
+    expect((await connect(cookie, newSub())).status).toBe(302);
+
+    const replaced = await openLink(before);
+    expect(replaced.headers.get("Location")).toBe("/link-replaced");
+    expect(replaced.headers.get("Set-Cookie")).toBeNull();
+    expect((await openLink(older)).headers.get("Location")).toBe("/link-invalid");
+
+    // "New link" disconnects Google: the link from before connecting is just invalid again.
+    const fresh = await linkToken(ana!.id, "new-link");
+    expect((await openLink(before)).headers.get("Location")).toBe("/link-invalid");
+    expect((await openLink(fresh)).status).toBe(302);
+  });
+
+  it("says whether Google is on, for the signed-out page", async () => {
+    const on = await siteRequest("/api/login-options");
+    expect(on.status).toBe(200);
+    expect(await on.json()).toEqual({ google: true });
+    const off = await testApp.request(`${ORIGIN}/api/login-options`, {}, { ...env, GOOGLE_CLIENT_SECRET: "" });
+    expect(await off.json()).toEqual({ google: false });
+  });
+
+  it("shows the connected address to its own person only", async () => {
+    const [ana] = await addPeople("Ana");
+    const cookie = await loginAs(ana!);
+    expect((await apiJson<MeResponse>("/me", { cookie })).google).toEqual({ available: true, email: null });
+    await connect(cookie, newSub(), "Ana@Example.com");
+    expect((await apiJson<MeResponse>("/me", { cookie })).google).toEqual({ available: true, email: "ana@example.com" });
+  });
+
+  it("logs out this browser only, and refuses a logout from another site", async () => {
+    const [ana] = await addPeople("Ana");
+    const token = await linkToken(ana!.id);
+    const cookie = cookieFrom(await openLink(token));
+    const otherDevice = cookieFrom(await openLink(token));
+
+    const foreign = await siteRequest("/api/logout", { method: "POST", cookie, headers: { Origin: "https://evil.test" } });
+    expect(foreign.status).toBe(403);
+    expect(await meStatus(cookie)).toBe(200);
+
+    const res = await siteRequest("/api/logout", { method: "POST", cookie });
+    expect(res.status).toBe(204);
+    expect(res.headers.get("Set-Cookie")).toMatch(/^__Host-handa=;.*Max-Age=0/i);
+    expect(await meStatus(cookie)).toBe(401);
+    expect(await meStatus(otherDevice)).toBe(200);
+
+    // Without a login it still answers, so the page can always go on.
+    expect((await siteRequest("/api/logout", { method: "POST" })).status).toBe(204);
   });
 });
