@@ -1092,6 +1092,17 @@ body {
   padding: var(--hd-space-4);
 }
 
+.hd-admin-emails {
+  margin-top: var(--hd-space-3);
+  display: grid;
+  gap: var(--hd-space-2);
+}
+
+.hd-admin-emails p,
+.hd-admin-emails .hd-actions {
+  margin: 0;
+}
+
 .hd-admin-list {
   list-style: none;
   margin: var(--hd-space-3) 0 0;
@@ -1382,6 +1393,11 @@ body {
 
 .hd-account-list dd p {
   margin: 0 0 var(--hd-space-3);
+  font-weight: 400;
+  font-size: var(--hd-size-body);
+}
+
+.hd-account-list dd .hd-field {
   font-weight: 400;
   font-size: var(--hd-size-body);
 }

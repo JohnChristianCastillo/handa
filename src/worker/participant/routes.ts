@@ -21,13 +21,16 @@ import {
 } from "../../shared/rules";
 import { apiError, readJson } from "../lib/http";
 import { rateLimit } from "../lib/rateLimit";
-import { emptyBody, ideaBody, ideaPatchBody, ingredientsBody, orderBody, recipeBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
+import { emailOffBody, emailsBody, emptyBody, ideaBody, ideaPatchBody, ingredientsBody, orderBody, recipeBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
+import * as emails from "../store/emails";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
 import * as photos from "../store/photos";
 import * as recipes from "../store/recipes";
 import * as shopping from "../store/shopping";
+import { verifyEmailOffToken } from "../lib/emailToken";
 import { googleConfig } from "../lib/google";
+import { linkSecret } from "../lib/links";
 import { logout, participantAuth, type ParticipantVariables } from "./auth";
 
 type ParticipantEnv = { Bindings: Env; Variables: ParticipantVariables };
@@ -134,7 +137,19 @@ export function participantRoutes() {
     return c.body(null, 204);
   });
 
+  // "Stop these emails" page: the token from the email can only switch emails off.
+  api.post("/email-off", rateLimit("JOIN_LIMIT"), async (c) => {
+    const body = await readJson(c, emailOffBody);
+    if (!body.ok) return body.response;
+    const secret = linkSecret(c.env);
+    const personId = secret ? await verifyEmailOffToken(secret, body.data.token) : null;
+    if (!personId) return apiError(c, 400, "bad_email_token");
+    await emails.setEmailsOn(c.env.DB, personId, false, Date.now());
+    return c.body(null, 204);
+  });
+
   api.use("/me", participantAuth);
+  api.use("/me/*", participantAuth);
   api.use("/parties/*", participantAuth);
   api.on(["POST", "PATCH", "PUT", "DELETE"], "/parties/*", rateLimit("WRITE_LIMIT"));
 
@@ -145,10 +160,19 @@ export function participantRoutes() {
     return c.json<MeResponse>({
       me,
       google: { available: googleConfig(c.env) !== null, email: await people.googleEmailOf(c.env.PEOPLE, me.id) },
+      emails: { on: !(await emails.emailsOff(c.env.DB, [me.id])).has(me.id) },
       upcoming: mine.filter((party) => isUpcoming(party, now)),
       earlier: mine.filter((party) => !isUpcoming(party, now)).reverse(),
       now,
     });
+  });
+
+  // The switch on "Your account".
+  api.put("/me/emails", rateLimit("WRITE_LIMIT"), async (c) => {
+    const body = await readJson(c, emailsBody);
+    if (!body.ok) return body.response;
+    await emails.setEmailsOn(c.env.DB, c.get("me").id, body.data.on, Date.now());
+    return c.json<{ on: boolean }>({ on: body.data.on });
   });
 
   api.get("/parties/:partyId", async (c) => {

@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { api } from "../lib/api";
+import { errorMessage } from "../lib/errors";
 import { GoogleButton } from "../components/GoogleButton";
 import { t, type StringKey } from "../i18n";
 import { Message, Shell } from "./Shell";
@@ -87,6 +90,65 @@ export function NotFoundPage() {
         <p>
           <Link to="/">{t("message.home")}</Link>
         </p>
+      </Message>
+    </Shell>
+  );
+}
+
+/**
+ * `/stop-emails?t=...`, from the link in every email. Mail programs open links
+ * by themselves, so only the button switches emails off.
+ */
+export function StopEmailsPage() {
+  const [params] = useSearchParams();
+  const [token] = useState(() => params.get("t") ?? "");
+  const [state, setState] = useState<"ask" | "busy" | "done">("ask");
+  const [error, setError] = useState<string | null>(null);
+
+  async function stop() {
+    setState("busy");
+    try {
+      await api<void>("/api/email-off", { method: "POST", body: { token } });
+      setState("done");
+      setError(null);
+    } catch (failure) {
+      setState("ask");
+      setError(errorMessage(failure));
+    }
+  }
+
+  if (!token) {
+    return (
+      <Shell>
+        <Message title={t("stopEmails.title")}>
+          <p>{t("stopEmails.invalid")}</p>
+        </Message>
+      </Shell>
+    );
+  }
+  if (state === "done") {
+    return (
+      <Shell>
+        <Message title={t("stopEmails.doneTitle")}>
+          <p>{t("stopEmails.done")}</p>
+        </Message>
+      </Shell>
+    );
+  }
+  return (
+    <Shell>
+      <Message title={t("stopEmails.title")}>
+        <p>{t("stopEmails.body")}</p>
+        {error ? (
+          <p className="hd-form-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className="hd-actions">
+          <button type="button" className="hd-btn hd-btn--primary" disabled={state === "busy"} onClick={() => void stop()}>
+            {t("stopEmails.button")}
+          </button>
+        </div>
       </Message>
     </Shell>
   );

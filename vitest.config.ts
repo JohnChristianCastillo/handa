@@ -11,6 +11,7 @@ export default defineConfig({
       miniflare: {
         bindings: {
           ENVIRONMENT: "production",
+          SITE_URL: "https://handa.test",
           ADMIN_EMAILS: "admin@example.com",
           ACCESS_TEAM_DOMAIN: "test-team.cloudflareaccess.com",
           ACCESS_AUD: "test-aud",

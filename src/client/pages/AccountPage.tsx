@@ -5,6 +5,7 @@ import { t } from "../i18n";
 import { api, ApiRequestError } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { useApiData } from "../lib/useApiData";
+import { CheckboxField } from "../components/Field";
 import { GoogleButton } from "../components/GoogleButton";
 import { LoadError } from "../components/LoadError";
 import { useToast } from "../components/Toast";
@@ -12,7 +13,7 @@ import { Loading, Shell, SignedOut } from "./Shell";
 
 /** `/account`: name, Google, log out. */
 export function AccountPage() {
-  const { state } = useApiData<MeResponse>("/api/me");
+  const { state, setData } = useApiData<MeResponse>("/api/me");
   const navigate = useNavigate();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -29,7 +30,21 @@ export function AccountPage() {
     return <Shell>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
   }
 
-  const { me, google } = state.data;
+  const data = state.data;
+  const { me, google, emails } = data;
+
+  async function setEmails(on: boolean) {
+    setBusy(true);
+    try {
+      await api<{ on: boolean }>("/api/me/emails", { method: "PUT", body: { on } });
+      setData({ ...data, emails: { on } });
+      toast(t("account.emailsSaved"));
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function logOut() {
     setBusy(true);
@@ -63,6 +78,20 @@ export function AccountPage() {
                     <GoogleButton purpose="connect" />
                   </>
                 )}
+              </dd>
+            </div>
+          ) : null}
+          {google.email ? (
+            <div>
+              <dt>{t("account.emails")}</dt>
+              <dd>
+                <CheckboxField
+                  label={t("account.emailsOn")}
+                  hint={t("account.emailsHint", { email: google.email })}
+                  checked={emails.on}
+                  disabled={busy}
+                  onChange={(event) => void setEmails(event.target.checked)}
+                />
               </dd>
             </div>
           ) : null}

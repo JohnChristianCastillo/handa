@@ -8,6 +8,7 @@ import { WelcomePage } from "./pages/Google";
 import { HomePage } from "./pages/HomePage";
 import {
   GoogleProblemPage,
+  StopEmailsPage,
   LinkInvalidPage,
   LinkReplacedPage,
   NotConnectedPage,
@@ -44,6 +45,7 @@ export function App() {
           <Route path="/too-many-tries" element={<TooManyTriesPage />} />
           <Route path="/not-connected" element={<NotConnectedPage />} />
           <Route path="/google-problem" element={<GoogleProblemPage />} />
+          <Route path="/stop-emails" element={<StopEmailsPage />} />
           <Route path="/admin" element={<PartiesPage />} />
           <Route path="/admin/people" element={<PeoplePage />} />
           <Route path="/admin/parties/:partyId" element={<AdminPartyRoute />} />

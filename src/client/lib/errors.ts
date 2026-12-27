@@ -34,6 +34,10 @@ export function errorMessage(error: unknown): string {
       return t("recipe.badLink");
     case "name_taken":
       return t("people.taken", { names: joinList(error.names) });
+    case "party_started":
+      return t("adminParty.emailStarted");
+    case "bad_email_token":
+      return t("stopEmails.invalid");
     case "no_host":
       return t("admin.noHost");
     case "link_secret_missing":

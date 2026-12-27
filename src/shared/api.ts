@@ -97,6 +97,8 @@ export interface MeResponse {
   me: PersonRef;
   /** Whether Google login is on here, and the connected address (null: not connected). */
   google: { available: boolean; email: string | null };
+  /** Whether I get party emails (only sent when Google is connected). */
+  emails: { on: boolean };
   upcoming: MyParty[];
   earlier: MyParty[];
   now: number;
@@ -137,6 +139,8 @@ export interface AdminPerson {
   linkVersion: number;
   /** The connected Google account's email address; such a person has no personal link. */
   googleEmail: string | null;
+  /** The last email to this person failed because Cloudflare has not confirmed the address yet. */
+  emailsUnconfirmed: boolean;
   createdAt: number;
 }
 
@@ -162,7 +166,34 @@ export interface AdminPartiesResponse {
   parties: AdminPartySummary[];
 }
 
-export type AdminPartyResponse = PartyView;
+/** Who the invitation email can go to, per guest. Only on the admin page. */
+export interface AdminPartyEmails {
+  /** Connected, emails on, not invited to this party yet (also those whose last try was refused before sending). */
+  toInvite: PersonRef[];
+  invited: PersonRef[];
+  /** The last try ended in an unknown error: it may have gone out. Only "Send again" tries it again. */
+  mayNotHaveArrived: PersonRef[];
+  /** Part of toInvite: the last try failed because Cloudflare has not confirmed the address. */
+  notConfirmed: PersonRef[];
+  notConnected: PersonRef[];
+  emailsOff: PersonRef[];
+  /** False once the party has started: no invitations then. */
+  canInvite: boolean;
+}
+
+export interface AdminPartyResponse extends PartyView {
+  emails: AdminPartyEmails;
+}
+
+/** `POST /api/admin/parties/:partyId/emails/invite`: the party again, and how sending went. */
+export interface AdminInviteResponse extends AdminPartyResponse {
+  result: { sent: PersonRef[]; notConfirmed: PersonRef[]; failed: PersonRef[]; mayNotHaveArrived: PersonRef[] };
+}
+
+/** `POST /api/email-off`: the "Stop these emails" page. */
+export interface EmailOffRequest {
+  token: string;
+}
 
 export interface AdminOpenAsMeResponse {
   path: string;

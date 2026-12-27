@@ -26,6 +26,7 @@ function toAdminPerson(row: PersonRow): AdminPerson {
     hasLink: row.token_hash !== null,
     linkVersion: row.link_version,
     googleEmail: row.google_email,
+    emailsUnconfirmed: false,
     createdAt: row.created_at,
   };
 }
@@ -202,6 +203,19 @@ export async function googleEmailOf(db: D1Database, personId: string): Promise<s
     .bind(personId)
     .first<{ email: string }>();
   return row?.email ?? null;
+}
+
+/** Connected email addresses of these people, live people only. One query. */
+export async function googleEmailsOf(db: D1Database, personIds: readonly string[]): Promise<Map<string, string>> {
+  if (personIds.length === 0) return new Map();
+  const { results } = await db
+    .prepare(
+      `SELECT g.person_id, g.email FROM google_account g JOIN person p ON p.id = g.person_id
+       WHERE g.person_id IN (SELECT value FROM json_each(?)) AND p.removed_at IS NULL`,
+    )
+    .bind(JSON.stringify(personIds))
+    .all<{ person_id: string; email: string }>();
+  return new Map(results.map((row) => [row.person_id, row.email]));
 }
 
 /**

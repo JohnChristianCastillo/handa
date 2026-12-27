@@ -1,8 +1,17 @@
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import type { AdminPartyResponse, AdminPeopleResponse, AdminPerson, Idea, PersonRef, ShoppingItem } from "../../shared/api";
+import type {
+  AdminInviteResponse,
+  AdminPartyEmails,
+  AdminPartyResponse,
+  AdminPeopleResponse,
+  AdminPerson,
+  Idea,
+  PersonRef,
+  ShoppingItem,
+} from "../../shared/api";
 import { LIMITS, type Course } from "../../shared/rules";
-import { t } from "../i18n";
+import { joinList, t } from "../i18n";
 import { api, apiPath } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { ideasByCourse } from "../lib/party";
@@ -82,6 +91,24 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
     if (error) toast(error, "error");
   }
 
+  async function sendInvites(personIds: string[], again = false) {
+    setBusy(true);
+    try {
+      const { result, ...next } = await api<AdminInviteResponse>(`${base}/emails/invite`, { method: "POST", body: { personIds, again } });
+      setView(next);
+      const names = (list: PersonRef[]) => joinList(list.map((person) => person.name));
+      if (result.sent.length > 0) toast(t("adminParty.emailSent", { names: names(result.sent) }));
+      if (result.notConfirmed.length > 0) toast(t("adminParty.emailResultNotConfirmed", { names: names(result.notConfirmed) }), "error");
+      if (result.mayNotHaveArrived.length > 0) toast(t("adminParty.emailResultUnknown", { names: names(result.mayNotHaveArrived) }), "error");
+      if (result.failed.length > 0) toast(t("adminParty.emailResultFailed", { names: names(result.failed) }), "error");
+    } catch (error) {
+      void reload();
+      toast(errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const savePartyDetails = (values: PartyValues) => write(base, "PATCH", values, t("partyForm.saved"));
   const ideaPath = (ideaId: string) => `${base}/ideas/${encodeURIComponent(ideaId)}`;
   const cookPath = (ideaId: string, personId: string) => `${ideaPath(ideaId)}/cooks/${encodeURIComponent(personId)}`;
@@ -108,6 +135,11 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
           busy={busy}
           onSave={(personIds) => write(`${base}/guests`, "PUT", { personIds }, t("adminParty.guestsSaved"))}
         />
+      </section>
+
+      <section className="hd-admin-section">
+        <h2 className="hd-heading on-ground">{t("adminParty.emailsTitle")}</h2>
+        <InviteEmails emails={view.emails} busy={busy} onSend={(personIds, again) => void sendInvites(personIds, again)} />
       </section>
 
       <section className="hd-admin-section">
@@ -269,6 +301,55 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
         <p>{t("recipe.removeBody")}</p>
       </ConfirmDialog>
     </>
+  );
+}
+
+interface InviteEmailsProps {
+  emails: AdminPartyEmails;
+  busy: boolean;
+  onSend: (personIds: string[], again?: boolean) => void;
+}
+
+/** Who the invitation goes to, the button that sends it, and "Send again" for one that may not have arrived. */
+function InviteEmails({ emails, busy, onSend }: InviteEmailsProps) {
+  const names = (list: PersonRef[]) => joinList(list.map((person) => person.name));
+  const count = emails.toInvite.length;
+  return (
+    <div className="hd-panel hd-admin-emails">
+      {!emails.canInvite ? (
+        <p>{t("adminParty.emailStarted")}</p>
+      ) : count === 0 ? (
+        <p>{t("adminParty.emailNobody")}</p>
+      ) : (
+        <>
+          <p>{t("adminParty.emailTo", { names: names(emails.toInvite) })}</p>
+          <div className="hd-actions">
+            <button type="button" className="hd-btn hd-btn--primary" disabled={busy} onClick={() => onSend(emails.toInvite.map((person) => person.id))}>
+              {count === 1 ? t("adminParty.emailButtonOne") : t("adminParty.emailButton", { count })}
+            </button>
+          </div>
+        </>
+      )}
+      {emails.mayNotHaveArrived.length > 0 ? (
+        <>
+          <p>{t("adminParty.emailMayNotHaveArrived", { names: names(emails.mayNotHaveArrived) })}</p>
+          {emails.canInvite ? (
+            <div className="hd-dish-actions">
+              {emails.mayNotHaveArrived.map((person) => (
+                <button key={person.id} type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => onSend([person.id], true)}>
+                  {t("adminParty.emailAgain", { name: person.name })}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+      {emails.notConfirmed.length > 0 ? <p className="hd-dish-note">{t("adminParty.emailNotConfirmed", { names: names(emails.notConfirmed) })}</p> : null}
+      {emails.invited.length > 0 ? <p className="hd-dish-note">{t("adminParty.emailInvited", { names: names(emails.invited) })}</p> : null}
+      {emails.notConnected.length > 0 ? <p className="hd-dish-note">{t("adminParty.emailNotConnected", { names: names(emails.notConnected) })}</p> : null}
+      {emails.emailsOff.length > 0 ? <p className="hd-dish-note">{t("adminParty.emailsOff", { names: names(emails.emailsOff) })}</p> : null}
+      <p className="hd-dish-note">{t("adminParty.emailHint")}</p>
+    </div>
   );
 }
 

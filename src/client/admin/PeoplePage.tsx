@@ -164,6 +164,7 @@ function PeopleAdmin({ people, setData }: { people: AdminPerson[]; setData: (dat
                   {person.isHost ? `${t("people.isMe")}. ` : ""}
                   {person.googleEmail ? null : person.hasLink ? t("people.hasLink") : t("people.noLink")}
                 </p>
+                {person.emailsUnconfirmed ? <p className="hd-dish-note">{t("people.emailsUnconfirmed")}</p> : null}
               </div>
               <div className="hd-dish-actions">
                 {person.googleEmail ? (

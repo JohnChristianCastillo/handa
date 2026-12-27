@@ -14,7 +14,7 @@
     "not_found_handling": "single-page-application",
     // These paths always reach the Worker; everything else is a static asset
     // or the SPA fallback.
-    "run_worker_first": ["/api/*", "/j/*", "/auth/*"]
+    "run_worker_first": ["/api/*", "/j/*", "/auth/*", "/email/*"]
   },
 
   // PEOPLE holds people and logins only, nothing specific to this app, so other
@@ -47,12 +47,21 @@
     { "name": "UPLOAD_LIMIT", "namespace_id": "7403", "simple": { "limit": 30, "period": 60 } }
   ],
 
+  // Party emails through Cloudflare Email Sending, only from this address and
+  // only to destination addresses confirmed in the dashboard.
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["handa@notify.johnchristiancastillo.com"] }],
+
+  // Hourly: reminders in the 24 hours before a party's lock (UTC).
+  "triggers": { "crons": ["0 * * * *"] },
+
   // Non-secret settings. Local overrides go in .dev.vars.
   // ADMIN_EMAILS (comma-separated), LINK_SECRET and GOOGLE_CLIENT_SECRET are
   // Worker secrets, so they stay out of the repo. Google login is off while
   // GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is empty.
   "vars": {
     "ENVIRONMENT": "production",
+    // The address links in emails point to.
+    "SITE_URL": "https://handa.johnchristiancastillo.com",
     "ACCESS_TEAM_DOMAIN": "solitary-feather-26cb.cloudflareaccess.com",
     "ACCESS_AUD": "135efeb6c800a12d0358cb09bc0c2176cb638f7ce117031921da14089a879c6d",
     "GOOGLE_CLIENT_ID": "939522105928-vin7dejjb2ac8fudv2huqqi0glmb722h.apps.googleusercontent.com"

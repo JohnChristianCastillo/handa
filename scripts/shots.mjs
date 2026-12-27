@@ -150,6 +150,7 @@ parties["locked-christmas"] = { ...parties.locked, party: { ...parties.locked.pa
 const me = {
   me: anna,
   google: { available: true, email: null },
+  emails: { on: true },
   upcoming: [
     { ...parties.locked.party, myDishes: [{ id: "x", name: "Pancit", course: "main" }, { id: "w", name: "Halo-halo", course: "dessert" }] },
     { ...parties.mixed.party, myDishes: [{ id: "y", name: "Chicken adobo", course: "main" }, { id: "v", name: "Bibingka", course: "dessert" }, { id: "z", name: "Calamansi juice", course: "drinks" }] },
@@ -161,16 +162,31 @@ const me = {
 
 const adminPeople = {
   people: [
-    { id: "anna", name: "Anna", isHost: true, hasLink: true, linkVersion: 1, googleEmail: null, createdAt: now },
-    { id: "marco", name: "Marco", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "marco.castillo@example.com", createdAt: now },
-    { id: "rosa", name: "Rosa", isHost: false, hasLink: false, linkVersion: 0, googleEmail: null, createdAt: now },
-    { id: "lola", name: "Lola Maria Concepcion", isHost: false, hasLink: false, linkVersion: 0, googleEmail: null, createdAt: now },
+    { id: "anna", name: "Anna", isHost: true, hasLink: true, linkVersion: 1, googleEmail: null, emailsUnconfirmed: false, createdAt: now },
+    { id: "marco", name: "Marco", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "marco.castillo@example.com", emailsUnconfirmed: true, createdAt: now },
+    { id: "rosa", name: "Rosa", isHost: false, hasLink: false, linkVersion: 0, googleEmail: null, emailsUnconfirmed: false, createdAt: now },
+    { id: "lola", name: "Lola Maria Concepcion", isHost: false, hasLink: false, linkVersion: 0, googleEmail: null, emailsUnconfirmed: false, createdAt: now },
   ],
 };
 
 const adminParties = {
   parties: [parties.mixed, parties.empty, parties.locked].map((view) => ({ ...view.party, guestCount: view.guests.length, ideaCount: view.ideas.length })),
 };
+
+/** The invitation part of the admin party page: two to email (one unconfirmed), one that may not have arrived, the rest not connected. */
+function adminEmails(view) {
+  const [first, second, third, ...rest] = view.guests;
+  const list = (...people) => people.filter(Boolean);
+  return {
+    toInvite: list(first, second),
+    invited: [],
+    mayNotHaveArrived: list(third),
+    notConfirmed: list(second),
+    notConnected: rest,
+    emailsOff: [],
+    canInvite: view.party.startsAt > now,
+  };
+}
 
 /** The API answer for a path, as [status, body]. */
 function answer(pathname, { signedOut, host = false, connected = false }) {
@@ -194,7 +210,7 @@ function answer(pathname, { signedOut, host = false, connected = false }) {
   if (pathname === "/api/admin/people") return [200, adminPeople];
   if (pathname === "/api/admin/parties") return [200, adminParties];
   const admin = /^\/api\/admin\/parties\/([\w-]+)$/.exec(pathname);
-  if (admin && parties[admin[1]]) return [200, { ...parties[admin[1]], now }];
+  if (admin && parties[admin[1]]) return [200, { ...parties[admin[1]], emails: adminEmails(parties[admin[1]]), now }];
   return [404, { error: "not_found" }];
 }
 
@@ -219,6 +235,7 @@ const SHOTS = [
   { name: "account-connected", path: "/account", connected: true },
   { name: "home-connected", path: "/", connected: true },
   { name: "privacy", path: "/privacy", signedOut: true },
+  { name: "stop-emails", path: "/stop-emails?t=demo", signedOut: true },
   { name: "google-problem-cancelled", path: "/google-problem?reason=cancelled&for=login" },
   { name: "google-problem-taken", path: "/google-problem?reason=taken&for=connect" },
   { name: "party-mixed", path: "/p/mixed" },
@@ -272,6 +289,7 @@ const SHOTS = [
   { name: "admin-people-remove", path: "/admin/people", click: "Remove", fullPage: false },
   { name: "admin-people-new-link-google", path: "/admin/people", person: "Marco", click: "New link", fullPage: false },
   { name: "admin-party", path: "/admin/parties/mixed" },
+  { name: "admin-party-emails", path: "/admin/parties/mixed", scroll: ".hd-admin-emails", fullPage: false },
   { name: "not-found", path: "/nope" },
 ];
 

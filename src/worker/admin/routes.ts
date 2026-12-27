@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import type {
+  AdminInviteResponse,
   AdminLinkResponse,
   AdminMeResponse,
   AdminOpenAsMeResponse,
@@ -25,6 +26,7 @@ import {
   LIMITS,
   type Viewer,
 } from "../../shared/rules";
+import { invitePlan, sendInvitations } from "../emails";
 import { apiError, readJson } from "../lib/http";
 import { linkSecret } from "../lib/links";
 import { landingPath, startLogin } from "../participant/auth";
@@ -33,6 +35,7 @@ import {
   emptyBody,
   guestsBody,
   ideaPatchBody,
+  inviteBody,
   orderBody,
   partyBody,
   partyPatchBody,
@@ -41,6 +44,7 @@ import {
   renameBody,
   shoppingBody,
 } from "../schemas";
+import * as emails from "../store/emails";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
 import * as photos from "../store/photos";
@@ -61,10 +65,31 @@ async function loadParty(c: AdminContext): Promise<Party | Response> {
   return (await parties.getParty(c.env.DB, c.req.param("partyId") ?? "")) ?? apiError(c, 404, "not_found");
 }
 
+async function adminPartyView(env: Env, partyId: string): Promise<AdminPartyResponse | null> {
+  const now = Date.now();
+  const view = await parties.partyView(env, partyId, now);
+  return view ? { ...view, emails: await invitePlan(env, view, now) } : null;
+}
+
 async function partyResponse(c: AdminContext, partyId: string, status: 200 | 201 = 200): Promise<Response> {
-  const view = await parties.partyView(c.env, partyId, Date.now());
+  const view = await adminPartyView(c.env, partyId);
   if (!view) return apiError(c, 404, "not_found");
   return c.json<AdminPartyResponse>(view, status);
+}
+
+/** People with "Hasn't confirmed emails yet", which lives in DB. */
+async function withEmailNotes(env: Env, list: AdminPerson[]): Promise<AdminPerson[]> {
+  const unconfirmed = await emails.unconfirmedPeople(env.DB);
+  return list.map((person) => ({ ...person, emailsUnconfirmed: unconfirmed.has(person.id) }));
+}
+
+async function peopleResponse(env: Env): Promise<AdminPeopleResponse> {
+  return { people: await withEmailNotes(env, await people.listPeople(env.PEOPLE)) };
+}
+
+async function onePerson(env: Env, personId: string): Promise<AdminPerson | null> {
+  const person = await people.getPerson(env.PEOPLE, personId);
+  return person ? ((await withEmailNotes(env, [person]))[0] ?? null) : null;
 }
 
 function nameTaken(c: AdminContext, names: string[]): Response {
@@ -92,7 +117,7 @@ export function adminRoutes(accessKeys: AccessKeys) {
 
   // ---------- people ----------
 
-  admin.get("/people", async (c) => c.json<AdminPeopleResponse>({ people: await people.listPeople(c.env.PEOPLE) }));
+  admin.get("/people", async (c) => c.json<AdminPeopleResponse>(await peopleResponse(c.env)));
 
   // Adds one or several people at once.
   admin.post("/people", async (c) => {
@@ -104,7 +129,7 @@ export function adminRoutes(accessKeys: AccessKeys) {
     const taken = await people.takenNames(c.env.PEOPLE, names);
     if (taken.length > 0) return nameTaken(c, taken);
     await people.addPeople(c.env.PEOPLE, names, Date.now());
-    return c.json<AdminPeopleResponse>({ people: await people.listPeople(c.env.PEOPLE) }, 201);
+    return c.json<AdminPeopleResponse>(await peopleResponse(c.env), 201);
   });
 
   admin.patch("/people/:personId", async (c) => {
@@ -115,7 +140,7 @@ export function adminRoutes(accessKeys: AccessKeys) {
     const taken = await people.takenNames(c.env.PEOPLE, [body.data.name], person.id);
     if (taken.length > 0) return nameTaken(c, taken);
     await people.renamePerson(c.env.PEOPLE, person.id, body.data.name);
-    const updated = await people.getPerson(c.env.PEOPLE, person.id);
+    const updated = await onePerson(c.env, person.id);
     return updated ? c.json<AdminPersonResponse>({ person: updated }) : apiError(c, 404, "not_found");
   });
 
@@ -126,7 +151,7 @@ export function adminRoutes(accessKeys: AccessKeys) {
     const body = await readJson(c, emptyBody);
     if (!body.ok) return body.response;
     await people.setHost(c.env.PEOPLE, person.id);
-    return c.json<AdminPeopleResponse>({ people: await people.listPeople(c.env.PEOPLE) });
+    return c.json<AdminPeopleResponse>(await peopleResponse(c.env));
   });
 
   // Copies the current link: the same link every time. Someone who connected
@@ -225,6 +250,22 @@ export function adminRoutes(accessKeys: AccessKeys) {
     if (live.size !== personIds.length) return apiError(c, 400, "unknown_person");
     await parties.setGuests(c.env.DB, party.id, personIds, Date.now());
     return partyResponse(c, party.id);
+  });
+
+  // The invitation email, to the guests the admin saw on the button. Ticking a
+  // guest never sends anything; only this does.
+  admin.post("/parties/:partyId/emails/invite", async (c) => {
+    const party = await loadParty(c);
+    if (party instanceof Response) return party;
+    const body = await readJson(c, inviteBody);
+    if (!body.ok) return body.response;
+    if (Date.now() >= party.startsAt) return apiError(c, 409, "party_started");
+    const view = await parties.partyView(c.env, party.id, Date.now());
+    if (!view) return apiError(c, 404, "not_found");
+    const result = await sendInvitations(c.env, view, body.data.personIds, Date.now(), body.data.again ?? false);
+    const after = await adminPartyView(c.env, party.id);
+    if (!after) return apiError(c, 404, "not_found");
+    return c.json<AdminInviteResponse>({ ...after, result });
   });
 
   // ---------- ideas and claims, for any guest ----------
@@ -422,7 +463,7 @@ export function adminRoutes(accessKeys: AccessKeys) {
 }
 
 async function linkResponse(c: AdminContext, personId: string, token: string): Promise<Response> {
-  const person = await people.getPerson(c.env.PEOPLE, personId);
+  const person = await onePerson(c.env, personId);
   if (!person) return apiError(c, 404, "not_found");
   return c.json<AdminLinkResponse>({ person, link: `${new URL(c.req.url).origin}/j/${token}` });
 }

@@ -110,3 +110,10 @@ export function refusalResponse(c: Context, refusal: Refusal, names?: string[]):
   if (names) return c.json<ApiError>({ error: refusal, names }, 409);
   return apiError(c, 409, refusal);
 }
+
+/** The people the admin saw on "Email 4 guests", or one person with "Send again". */
+export const inviteBody = z.object({ personIds: z.array(z.string().min(1)).min(1).max(500), again: z.boolean().optional() }).strict();
+
+export const emailsBody = z.object({ on: z.boolean() }).strict();
+
+export const emailOffBody = z.object({ token: z.string().min(1).max(200) }).strict();
