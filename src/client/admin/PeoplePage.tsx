@@ -21,12 +21,22 @@ export function PeoplePage() {
       <h1 className="hd-title on-ground">{t("admin.people")}</h1>
       {state.status === "loading" ? <Loading /> : null}
       {state.status === "error" ? <LoadError message={errorMessage(state.error)} /> : null}
-      {state.status === "ready" ? <PeopleAdmin people={state.data.people} setData={setData} /> : null}
+      {state.status === "ready" ? <PeopleAdmin people={state.data.people} emailCheck={state.data.emailCheck} setData={setData} /> : null}
     </AdminShell>
   );
 }
 
-function PeopleAdmin({ people, setData }: { people: AdminPerson[]; setData: (data: AdminPeopleResponse) => void }) {
+/** Why adding a person's address failed. */
+function emailProblemText({ reason, code }: NonNullable<AdminPerson["emailProblem"]>): string {
+  if (reason === "refused" && code !== null) return t("people.emailProblem.refusedCode", { code });
+  return t(`people.emailProblem.${reason}`);
+}
+
+interface PeopleAdminProps extends AdminPeopleResponse {
+  setData: (data: AdminPeopleResponse) => void;
+}
+
+function PeopleAdmin({ people, emailCheck, setData }: PeopleAdminProps) {
   const toast = useToast();
   const [names, setNames] = useState("");
   const [addError, setAddError] = useState<string>();
@@ -41,7 +51,7 @@ function PeopleAdmin({ people, setData }: { people: AdminPerson[]; setData: (dat
   const [lastRemoving, setLastRemoving] = useState<AdminPerson | null>(null);
 
   function replacePerson(person: AdminPerson) {
-    setData({ people: people.map((p) => (p.id === person.id ? person : p)) });
+    setData({ emailCheck, people: people.map((p) => (p.id === person.id ? person : p)) });
   }
 
   async function add(event: FormEvent) {
@@ -108,7 +118,7 @@ function PeopleAdmin({ people, setData }: { people: AdminPerson[]; setData: (dat
     setBusy(true);
     try {
       await api<void>(apiPath`/api/admin/people/${person.id}`, { method: "DELETE" });
-      setData({ people: people.filter((p) => p.id !== person.id) });
+      setData({ emailCheck, people: people.filter((p) => p.id !== person.id) });
       toast(t("people.removed", { name: person.name }));
     } catch (error) {
       toast(errorMessage(error), "error");
@@ -154,6 +164,9 @@ function PeopleAdmin({ people, setData }: { people: AdminPerson[]; setData: (dat
 
       <section className="hd-admin-section">
         <h2 className="hd-heading on-ground">{t("people.listTitle")}</h2>
+        {emailCheck === "no_access" || emailCheck === "unavailable" ? (
+          <p className="on-ground">{t(`people.emailCheck.${emailCheck}`)}</p>
+        ) : null}
         {people.length === 0 ? <p className="on-ground">{t("people.none")}</p> : null}
         <ul className="hd-admin-list">
           {people.map((person) => (
@@ -164,7 +177,13 @@ function PeopleAdmin({ people, setData }: { people: AdminPerson[]; setData: (dat
                   {person.isHost ? `${t("people.isMe")}. ` : ""}
                   {person.googleEmail ? null : person.hasLink ? t("people.hasLink") : t("people.noLink")}
                 </p>
-                {person.emailsUnconfirmed ? <p className="hd-dish-note">{t("people.emailsUnconfirmed")}</p> : null}
+                {person.emailProblem ? (
+                  <p className="hd-dish-note">{emailProblemText(person.emailProblem)}</p>
+                ) : person.emailStatus ? (
+                  <p className="hd-dish-note">{t(`people.emailStatus.${person.emailStatus}`)}</p>
+                ) : person.emailsUnconfirmed ? (
+                  <p className="hd-dish-note">{t("people.emailsUnconfirmed")}</p>
+                ) : null}
               </div>
               <div className="hd-dish-actions">
                 {person.googleEmail ? (

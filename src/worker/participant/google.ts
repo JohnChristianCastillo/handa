@@ -5,10 +5,13 @@
 
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { addAddressLater } from "../addresses";
+import { addressConfig } from "../lib/cloudflareAddresses";
 import { hashToken, newToken } from "../lib/crypto";
 import { authorizeUrl, exchangeCode, googleConfig, type GoogleProvider } from "../lib/google";
 import { isTokenShaped } from "../lib/links";
 import { isRateLimited } from "../lib/rateLimit";
+import { emailsOff } from "../store/emails";
 import { connectGoogle, personByGoogleSub, updateGoogleEmail } from "../store/people";
 import { cookieName, landingPath, resolvePerson, secureCookies, startLogin } from "./auth";
 
@@ -165,7 +168,7 @@ export function googleRoutes(google: GoogleProvider) {
       const personId = await personByGoogleSub(c.env.PEOPLE, identity.sub);
       if (!personId) return c.redirect("/not-connected", 302);
       await startLogin(c, personId, now);
-      await updateGoogleEmail(c.env.PEOPLE, personId, identity.email);
+      if (await updateGoogleEmail(c.env.PEOPLE, personId, identity.email)) addAddressLater(c, personId);
       return c.redirect(await landingPath(c.env.DB, personId, now), 302);
     }
 
@@ -175,7 +178,11 @@ export function googleRoutes(google: GoogleProvider) {
     if (!me || me.id !== attempt.personId || !isTokenShaped(loginId)) return problem(c, "signed-out", purpose);
     const outcome = await connectGoogle(c.env.PEOPLE, me.id, identity, await hashToken(loginId), now);
     if (outcome !== "connected") return problem(c, outcome, purpose);
-    return c.redirect(await landingPath(c.env.DB, me.id, now), 302);
+    const landing = await landingPath(c.env.DB, me.id, now);
+    if (!addressConfig(c.env) || (await emailsOff(c.env.DB, [me.id])).has(me.id)) return c.redirect(landing, 302);
+    // Says once which email to expect, then goes on to the landing page.
+    addAddressLater(c, me.id);
+    return c.redirect(`/connected?${new URLSearchParams({ next: landing }).toString()}`, 302);
   });
 
   return routes;

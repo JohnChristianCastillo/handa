@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
-import type { MeResponse } from "../../shared/api";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import type { MeResponse, MyEmailStatus } from "../../shared/api";
 import { t } from "../i18n";
 import { ApiRequestError } from "../lib/api";
 import { errorMessage } from "../lib/errors";
@@ -48,6 +48,37 @@ export function WelcomePage() {
         <p className="hd-welcome-help">
           {t("welcome.help")} <Link to="/privacy">{t("footer.privacy")}</Link>
         </p>
+      </section>
+    </Shell>
+  );
+}
+
+/** `/connected?next=…`: right after connecting, which confirmation email to expect. Goes straight on when there is none. */
+export function ConnectedPage() {
+  const { state } = useApiData<MyEmailStatus>("/api/me/email-status");
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const next = safeNext(params.get("next"));
+
+  if (state.status === "loading") {
+    return (
+      <Shell>
+        <Loading />
+      </Shell>
+    );
+  }
+  const { status, email } = state.status === "ready" ? state.data : { status: null, email: null };
+  if (!email || (status !== "waiting" && status !== "coming")) return <Navigate to={next} replace />;
+  return (
+    <Shell>
+      <section className="hd-welcome">
+        <h1 className="hd-welcome-title">{t("connected.title")}</h1>
+        <p>{t(`emails.${status}`, { email })}</p>
+        <div className="hd-actions">
+          <button type="button" className="hd-btn hd-btn--primary" onClick={() => navigate(next, { replace: true })}>
+            {t("connected.continue")}
+          </button>
+        </div>
       </section>
     </Shell>
   );

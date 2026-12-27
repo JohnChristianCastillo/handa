@@ -163,25 +163,30 @@ const me = {
 const adminPeople = {
   people: [
     { id: "anna", name: "Anna", isHost: true, hasLink: true, linkVersion: 1, googleEmail: null, emailsUnconfirmed: false, createdAt: now },
-    { id: "marco", name: "Marco", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "marco.castillo@example.com", emailsUnconfirmed: true, createdAt: now },
+    { id: "marco", name: "Marco", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "marco.castillo@example.com", emailsUnconfirmed: false, emailStatus: "waiting", emailProblem: null, createdAt: now },
     { id: "rosa", name: "Rosa", isHost: false, hasLink: false, linkVersion: 0, googleEmail: null, emailsUnconfirmed: false, createdAt: now },
     { id: "lola", name: "Lola Maria Concepcion", isHost: false, hasLink: false, linkVersion: 0, googleEmail: null, emailsUnconfirmed: false, createdAt: now },
+    { id: "ines", name: "Ines", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "ines@example.com", emailStatus: "on", emailProblem: null, createdAt: now },
+    { id: "paolo", name: "Paolo", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "paolo@example.com", emailStatus: "off", emailProblem: null, createdAt: now },
+    { id: "tess", name: "Tess", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "tess@example.com", emailStatus: "waiting", emailProblem: { reason: "limit", code: 2009 }, createdAt: now },
   ],
+  emailCheck: "ok",
 };
 
 const adminParties = {
   parties: [parties.mixed, parties.empty, parties.locked].map((view) => ({ ...view.party, guestCount: view.guests.length, ideaCount: view.ideas.length })),
 };
 
-/** The invitation part of the admin party page: two to email (one unconfirmed), one that may not have arrived, the rest not connected. */
+/** The invitation part of the admin party page: one to email, one skipped (not confirmed), one that may not have arrived, the rest not connected. */
 function adminEmails(view) {
   const [first, second, third, ...rest] = view.guests;
   const list = (...people) => people.filter(Boolean);
   return {
-    toInvite: list(first, second),
+    toInvite: list(first),
     invited: [],
     mayNotHaveArrived: list(third),
-    notConfirmed: list(second),
+    notConfirmed: [],
+    waiting: list(second),
     notConnected: rest,
     emailsOff: [],
     canInvite: view.party.startsAt > now,
@@ -201,6 +206,7 @@ function answer(pathname, { signedOut, host = false, connected = false }) {
     if (signedOut) return [401, { error: "not_logged_in" }];
     return [200, connected ? { ...me, google: { available: true, email: "anna@example.com" } } : me];
   }
+  if (pathname === "/api/me/email-status") return [200, connected ? { status: "waiting", email: "anna@example.com" } : { status: null, email: null }];
   if (pathname === "/api/login-options") return [200, { google: true }];
   const participant = /^\/api\/parties\/([\w-]+)$/.exec(pathname);
   if (participant) {
@@ -230,6 +236,7 @@ const SHOTS = [
   { name: "signed-out", path: "/", signedOut: true },
   { name: "google-not-connected", path: "/not-connected" },
   { name: "google-welcome", path: "/welcome?next=/p/mixed" },
+  { name: "google-connected", path: "/connected?next=/p/mixed", connected: true },
   { name: "google-link-replaced", path: "/link-replaced" },
   { name: "account", path: "/account" },
   { name: "account-connected", path: "/account", connected: true },

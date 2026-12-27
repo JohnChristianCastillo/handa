@@ -74,6 +74,12 @@ Logging in with Google is optional and stays off until both `GOOGLE_CLIENT_ID` (
 npx wrangler secret put GOOGLE_CLIENT_SECRET
 ```
 
+Party emails only reach addresses that their owners confirmed at Cloudflare. With `CLOUDFLARE_ACCOUNT_ID` (a var) and the secret `EMAIL_ADDRESSES_TOKEN` set, Handa adds the address when someone connects Google, and Cloudflare emails them the confirmation link. The API token needs only the permission "Email Routing Addresses: Edit". Handa never changes or deletes an address in that list. Without the token, add addresses in the Cloudflare dashboard.
+
+```sh
+npx wrangler secret put EMAIL_ADDRESSES_TOKEN
+```
+
 ## License
 
 [MIT](LICENSE)

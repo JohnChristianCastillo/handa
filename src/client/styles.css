@@ -1397,6 +1397,10 @@ body {
   font-size: var(--hd-size-body);
 }
 
+.hd-account-list dd .hd-account-confirm {
+  margin: var(--hd-space-3) 0 0;
+}
+
 .hd-account-list dd .hd-field {
   font-weight: 400;
   font-size: var(--hd-size-body);

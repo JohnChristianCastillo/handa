@@ -10,3 +10,5 @@ LINK_SECRET=local-development-only-link-secret-change-me
 # In production GOOGLE_CLIENT_ID is a var and GOOGLE_CLIENT_SECRET a Worker secret.
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
+# Adds email addresses to Cloudflare's list in production. Never used in development; leave empty.
+EMAIL_ADDRESSES_TOKEN=

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import type { MeResponse } from "../../shared/api";
+import type { MeResponse, MyEmailStatus } from "../../shared/api";
 import { t } from "../i18n";
 import { api, ApiRequestError } from "../lib/api";
 import { errorMessage } from "../lib/errors";
@@ -10,6 +10,15 @@ import { GoogleButton } from "../components/GoogleButton";
 import { LoadError } from "../components/LoadError";
 import { useToast } from "../components/Toast";
 import { Loading, Shell, SignedOut } from "./Shell";
+
+/** Which confirmation email to expect; nothing once the address is confirmed. Looks again when the tab is reopened. */
+function ConfirmLine() {
+  const { state } = useApiData<MyEmailStatus>("/api/me/email-status");
+  if (state.status !== "ready") return null;
+  const { status, email } = state.data;
+  if (!email || (status !== "waiting" && status !== "coming")) return null;
+  return <p className="hd-account-confirm">{t(`emails.${status}`, { email })}</p>;
+}
 
 /** `/account`: name, Google, log out. */
 export function AccountPage() {
@@ -92,6 +101,7 @@ export function AccountPage() {
                   disabled={busy}
                   onChange={(event) => void setEmails(event.target.checked)}
                 />
+                {emails.on ? <ConfirmLine /> : null}
               </dd>
             </div>
           ) : null}

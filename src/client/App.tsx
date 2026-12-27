@@ -4,7 +4,7 @@ import { PartyAdminPage } from "./admin/PartyAdminPage";
 import { PeoplePage } from "./admin/PeoplePage";
 import { ToastProvider } from "./components/Toast";
 import { AccountPage } from "./pages/AccountPage";
-import { WelcomePage } from "./pages/Google";
+import { ConnectedPage, WelcomePage } from "./pages/Google";
 import { HomePage } from "./pages/HomePage";
 import {
   GoogleProblemPage,
@@ -38,6 +38,7 @@ export function App() {
           <Route path="/p/:partyId" element={<PartyRoute tab="dishes" />} />
           <Route path="/p/:partyId/shopping" element={<PartyRoute tab="shopping" />} />
           <Route path="/welcome" element={<WelcomePage />} />
+          <Route path="/connected" element={<ConnectedPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/link-invalid" element={<LinkInvalidPage />} />

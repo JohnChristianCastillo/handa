@@ -344,6 +344,7 @@ function InviteEmails({ emails, busy, onSend }: InviteEmailsProps) {
           ) : null}
         </>
       ) : null}
+      {emails.waiting.length > 0 ? <p className="hd-dish-note">{t("adminParty.emailWaiting", { names: names(emails.waiting) })}</p> : null}
       {emails.notConfirmed.length > 0 ? <p className="hd-dish-note">{t("adminParty.emailNotConfirmed", { names: names(emails.notConfirmed) })}</p> : null}
       {emails.invited.length > 0 ? <p className="hd-dish-note">{t("adminParty.emailInvited", { names: names(emails.invited) })}</p> : null}
       {emails.notConnected.length > 0 ? <p className="hd-dish-note">{t("adminParty.emailNotConnected", { names: names(emails.notConnected) })}</p> : null}

@@ -26,6 +26,7 @@ import {
   LIMITS,
   type Viewer,
 } from "../../shared/rules";
+import { withEmailStatus } from "../addresses";
 import { invitePlan, sendInvitations } from "../emails";
 import { apiError, readJson } from "../lib/http";
 import { linkSecret } from "../lib/links";
@@ -44,7 +45,6 @@ import {
   renameBody,
   shoppingBody,
 } from "../schemas";
-import * as emails from "../store/emails";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
 import * as photos from "../store/photos";
@@ -77,19 +77,13 @@ async function partyResponse(c: AdminContext, partyId: string, status: 200 | 201
   return c.json<AdminPartyResponse>(view, status);
 }
 
-/** People with "Hasn't confirmed emails yet", which lives in DB. */
-async function withEmailNotes(env: Env, list: AdminPerson[]): Promise<AdminPerson[]> {
-  const unconfirmed = await emails.unconfirmedPeople(env.DB);
-  return list.map((person) => ({ ...person, emailsUnconfirmed: unconfirmed.has(person.id) }));
-}
-
 async function peopleResponse(env: Env): Promise<AdminPeopleResponse> {
-  return { people: await withEmailNotes(env, await people.listPeople(env.PEOPLE)) };
+  return withEmailStatus(env, await people.listPeople(env.PEOPLE));
 }
 
 async function onePerson(env: Env, personId: string): Promise<AdminPerson | null> {
   const person = await people.getPerson(env.PEOPLE, personId);
-  return person ? ((await withEmailNotes(env, [person]))[0] ?? null) : null;
+  return person ? ((await withEmailStatus(env, [person])).people[0] ?? null) : null;
 }
 
 function nameTaken(c: AdminContext, names: string[]): Response {

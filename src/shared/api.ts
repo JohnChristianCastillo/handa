@@ -104,6 +104,16 @@ export interface MeResponse {
   now: number;
 }
 
+/**
+ * `GET /api/me/email-status`: whether my address can get emails yet.
+ * waiting: Cloudflare sent the confirmation email; coming: it still has to;
+ * null: nothing to say (emails off, not connected, or not known).
+ */
+export interface MyEmailStatus {
+  status: "confirmed" | "waiting" | "coming" | null;
+  email: string | null;
+}
+
 /** `GET /api/login-options`: what the signed-out page can offer. */
 export interface LoginOptionsResponse {
   google: boolean;
@@ -141,11 +151,17 @@ export interface AdminPerson {
   googleEmail: string | null;
   /** The last email to this person failed because Cloudflare has not confirmed the address yet. */
   emailsUnconfirmed: boolean;
+  /** For a connected person: can emails reach them? Null when not known (then emailsUnconfirmed says what is known). */
+  emailStatus: "on" | "waiting" | "off" | null;
+  /** Why adding the address to Cloudflare's list failed, with Cloudflare's error number. */
+  emailProblem: { reason: "limit" | "no_access" | "refused" | "unavailable"; code: number | null } | null;
   createdAt: number;
 }
 
 export interface AdminPeopleResponse {
   people: AdminPerson[];
+  /** How reading Cloudflare's list went. Null when Handa does not add addresses itself, or nobody is connected. */
+  emailCheck: "ok" | "no_access" | "unavailable" | null;
 }
 
 export interface AdminPersonResponse {
@@ -175,6 +191,8 @@ export interface AdminPartyEmails {
   mayNotHaveArrived: PersonRef[];
   /** Part of toInvite: the last try failed because Cloudflare has not confirmed the address. */
   notConfirmed: PersonRef[];
+  /** Skipped: not invited yet, and Cloudflare's list says the address is not confirmed. */
+  waiting: PersonRef[];
   notConnected: PersonRef[];
   emailsOff: PersonRef[];
   /** False once the party has started: no invitations then. */

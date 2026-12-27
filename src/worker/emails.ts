@@ -1,9 +1,10 @@
 // Party emails: the invitation the admin sends, and one reminder in the 24 hours
 // before the lock (hourly cron). Sent through Cloudflare Email Sending to
-// addresses the admin confirmed as destinations. No link in an email logs anyone
+// addresses their owners confirmed (see addresses.ts). No link in an email logs anyone
 // in: the button opens the party page, which asks for a login as usual.
 
 import type { AdminPartyEmails, Idea, PartyView, PersonRef } from "../shared/api";
+import { unconfirmedAddresses } from "./addresses";
 import { emailOffToken } from "./lib/emailToken";
 import { linkSecret } from "./lib/links";
 import * as emails from "./store/emails";
@@ -255,12 +256,19 @@ export async function invitePlan(env: Env, view: PartyView, now: number): Promis
     invited: [],
     mayNotHaveArrived: [],
     notConfirmed: [],
+    waiting: [],
     notConnected,
     emailsOff: off,
     canInvite: now < view.party.startsAt,
   };
-  for (const { person } of recipients.values()) {
+  const unconfirmed = await unconfirmedAddresses(env, [...recipients.values()].map(({ email }) => email));
+  for (const { person, email } of recipients.values()) {
     const row = rows.invite.get(person.id);
+    if (unconfirmed && emails.mayTry(row)) {
+      // Cloudflare's list says who can get it, so the last try no longer matters.
+      (unconfirmed.has(email) ? plan.waiting : plan.toInvite).push(person);
+      continue;
+    }
     if (emails.mayTry(row)) plan.toInvite.push(person);
     else if (emails.mayNotHaveArrived(row, now)) plan.mayNotHaveArrived.push(person);
     else plan.invited.push(person);

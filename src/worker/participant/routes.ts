@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
-import type { LoginOptionsResponse, MeResponse, Party, ParticipantPartyResponse, RecipeResponse, ShoppingResponse } from "../../shared/api";
+import type { LoginOptionsResponse, MeResponse,
+  MyEmailStatus, Party, ParticipantPartyResponse, RecipeResponse, ShoppingResponse } from "../../shared/api";
 import { normaliseRecipeUrl } from "../../shared/recipe";
 import {
   canAddIdea,
@@ -22,6 +23,7 @@ import {
 import { apiError, readJson } from "../lib/http";
 import { rateLimit } from "../lib/rateLimit";
 import { emailOffBody, emailsBody, emptyBody, ideaBody, ideaPatchBody, ingredientsBody, orderBody, recipeBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
+import { addAddressLater, myEmailStatus } from "../addresses";
 import * as emails from "../store/emails";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
@@ -167,11 +169,15 @@ export function participantRoutes() {
     });
   });
 
+  // Apart from /me, because it may have to ask Cloudflare.
+  api.get("/me/email-status", async (c) => c.json<MyEmailStatus>(await myEmailStatus(c.env, c.get("me").id)));
+
   // The switch on "Your account".
   api.put("/me/emails", rateLimit("WRITE_LIMIT"), async (c) => {
     const body = await readJson(c, emailsBody);
     if (!body.ok) return body.response;
     await emails.setEmailsOn(c.env.DB, c.get("me").id, body.data.on, Date.now());
+    if (body.data.on) addAddressLater(c, c.get("me").id);
     return c.json<{ on: boolean }>({ on: body.data.on });
   });
 

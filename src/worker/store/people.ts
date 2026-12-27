@@ -27,6 +27,8 @@ function toAdminPerson(row: PersonRow): AdminPerson {
     linkVersion: row.link_version,
     googleEmail: row.google_email,
     emailsUnconfirmed: false,
+    emailStatus: null,
+    emailProblem: null,
     createdAt: row.created_at,
   };
 }
@@ -218,6 +220,17 @@ export async function googleEmailsOf(db: D1Database, personIds: readonly string[
   return new Map(results.map((row) => [row.person_id, row.email]));
 }
 
+/** Every connected email address of a live person, by person id. */
+export async function allGoogleEmails(db: D1Database): Promise<Map<string, string>> {
+  const { results } = await db
+    .prepare(
+      `SELECT g.person_id, g.email FROM google_account g JOIN person p ON p.id = g.person_id
+       WHERE p.removed_at IS NULL ORDER BY g.connected_at`,
+    )
+    .all<{ person_id: string; email: string }>();
+  return new Map(results.map((row) => [row.person_id, row.email]));
+}
+
 /**
  * True when this token was the last personal link of someone who has since
  * connected Google. Connecting raises the link version by one, so that link
@@ -248,12 +261,13 @@ export async function personByGoogleSub(db: D1Database, sub: string): Promise<st
   return row?.id ?? null;
 }
 
-/** Keeps the stored address in step with Google's, for mail and the admin page. */
-export async function updateGoogleEmail(db: D1Database, personId: string, email: string): Promise<void> {
-  await db
+/** Keeps the stored address in step with Google's, for mail and the admin page. True when it changed. */
+export async function updateGoogleEmail(db: D1Database, personId: string, email: string): Promise<boolean> {
+  const { meta } = await db
     .prepare("UPDATE google_account SET email = ? WHERE person_id = ? AND email != ?")
     .bind(email, personId, email)
     .run();
+  return meta.changes > 0;
 }
 
 export type ConnectResult = "connected" | "taken" | "already";
