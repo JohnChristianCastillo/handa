@@ -38,7 +38,7 @@ Requirements: Node.js 22 or newer.
 npm install
 cp .dev.vars.example .dev.vars   # local-only settings
 npm run db:migrate:local         # apply both migration sets to local D1
-npm run dev                      # app and API on http://localhost:5173
+npm run dev                      # app and API on http://localhost:5174
 ```
 
 With `ENVIRONMENT=development` in `.dev.vars`, the admin API skips the Cloudflare Access check. That bypass never applies anywhere else. Local D1 data lives in `.wrangler/` and never touches the real databases.
@@ -66,6 +66,12 @@ The Worker needs two secrets, set once after the first deploy: `ADMIN_EMAILS` (c
 ```sh
 npx wrangler secret put ADMIN_EMAILS
 npx wrangler secret put LINK_SECRET
+```
+
+Logging in with Google is optional and stays off until both `GOOGLE_CLIENT_ID` (a var in `wrangler.jsonc`) and the secret `GOOGLE_CLIENT_SECRET` are set. Someone can connect a Google account only from their personal link; after that the link no longer works, and "New link" on the admin page disconnects Google again. Only Google's account id and the email address are stored. The flow runs on the server (authorization code with PKCE); no Google script is loaded on any page. Locally the dev server is fixed to port 5174, so the redirect address `http://localhost:5174/auth/google/callback` matches the one registered with Google.
+
+```sh
+npx wrangler secret put GOOGLE_CLIENT_SECRET
 ```
 
 ## License

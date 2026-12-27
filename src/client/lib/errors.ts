@@ -38,6 +38,8 @@ export function errorMessage(error: unknown): string {
       return t("admin.noHost");
     case "link_secret_missing":
       return t("people.linkSecretMissing");
+    case "google_connected":
+      return t("people.googleConnected");
     case "not_a_guest":
       return t("adminParty.notAGuest");
     case "unknown_person":

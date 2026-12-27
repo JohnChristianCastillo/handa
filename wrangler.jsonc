@@ -14,7 +14,7 @@
     "not_found_handling": "single-page-application",
     // These paths always reach the Worker; everything else is a static asset
     // or the SPA fallback.
-    "run_worker_first": ["/api/*", "/j/*"]
+    "run_worker_first": ["/api/*", "/j/*", "/auth/*"]
   },
 
   // PEOPLE holds people and logins only, nothing specific to this app, so other
@@ -48,11 +48,13 @@
   ],
 
   // Non-secret settings. Local overrides go in .dev.vars.
-  // ADMIN_EMAILS (comma-separated) and LINK_SECRET are Worker secrets, so they
-  // stay out of the repo.
+  // ADMIN_EMAILS (comma-separated), LINK_SECRET and GOOGLE_CLIENT_SECRET are
+  // Worker secrets, so they stay out of the repo. Google login is off while
+  // GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is empty.
   "vars": {
     "ENVIRONMENT": "production",
     "ACCESS_TEAM_DOMAIN": "solitary-feather-26cb.cloudflareaccess.com",
-    "ACCESS_AUD": "135efeb6c800a12d0358cb09bc0c2176cb638f7ce117031921da14089a879c6d"
+    "ACCESS_AUD": "135efeb6c800a12d0358cb09bc0c2176cb638f7ce117031921da14089a879c6d",
+    "GOOGLE_CLIENT_ID": ""
   }
 }

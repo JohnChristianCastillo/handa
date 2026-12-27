@@ -129,7 +129,8 @@ export function adminRoutes(accessKeys: AccessKeys) {
     return c.json<AdminPeopleResponse>({ people: await people.listPeople(c.env.PEOPLE) });
   });
 
-  // Copies the current link: the same link every time.
+  // Copies the current link: the same link every time. Someone who connected
+  // Google has no link; "New link" disconnects Google first.
   admin.post("/people/:personId/link", async (c) => {
     const person = await loadPerson(c);
     if (person instanceof Response) return person;
@@ -138,10 +139,11 @@ export function adminRoutes(accessKeys: AccessKeys) {
     const secret = linkSecret(c.env);
     if (!secret) return apiError(c, 503, "link_secret_missing");
     const token = await people.currentLinkToken(c.env.PEOPLE, secret, person);
+    if (token === null) return apiError(c, 409, "google_connected");
     return linkResponse(c, person.id, token);
   });
 
-  // A new link: the old link and every login made with it stop working.
+  // A new link: the old link, a connected Google account and every login stop working.
   admin.post("/people/:personId/new-link", async (c) => {
     const person = await loadPerson(c);
     if (person instanceof Response) return person;

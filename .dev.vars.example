@@ -5,3 +5,8 @@ ADMIN_EMAILS=admin@example.com
 # Any made-up value of 32+ characters for local links. In production this is a
 # Worker secret; never reuse the production value here.
 LINK_SECRET=local-development-only-link-secret-change-me
+# Google login, from the "Handa local" web client (redirect URI
+# http://localhost:5174/auth/google/callback). Leave empty to switch it off.
+# In production GOOGLE_CLIENT_ID is a var and GOOGLE_CLIENT_SECRET a Worker secret.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=

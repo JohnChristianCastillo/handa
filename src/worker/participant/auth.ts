@@ -24,7 +24,7 @@ export interface ParticipantVariables {
 }
 
 /** Secure cookies everywhere, except plain http in local development (phone on the LAN). */
-function secureCookies<E extends WorkerEnv>(c: Context<E>): boolean {
+export function secureCookies<E extends WorkerEnv>(c: Context<E>): boolean {
   return c.env.ENVIRONMENT !== "development" || new URL(c.req.url).protocol === "https:";
 }
 

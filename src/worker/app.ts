@@ -2,17 +2,21 @@ import { Hono } from "hono";
 import type { HealthResponse } from "../shared/api";
 import { remoteAccessKeys, type AccessKeys } from "./admin/auth";
 import { adminRoutes } from "./admin/routes";
+import { remoteGoogle, type GoogleProvider } from "./lib/google";
 import { apiError, noStore, requireSameOriginJson } from "./lib/http";
 import { joinWithToken } from "./participant/auth";
+import { googleRoutes } from "./participant/google";
 import { participantRoutes } from "./participant/routes";
 import { securityHeaders } from "./security";
 
 export interface AppOptions {
   /** Keys for verifying Cloudflare Access JWTs. Tests pass local keys. */
   accessKeys?: AccessKeys;
+  /** Google's keys and token endpoint. Tests pass local keys and a fake endpoint. */
+  google?: GoogleProvider;
 }
 
-export function createApp({ accessKeys = remoteAccessKeys }: AppOptions = {}) {
+export function createApp({ accessKeys = remoteAccessKeys, google = remoteGoogle }: AppOptions = {}) {
   const app = new Hono<{ Bindings: Env }>();
 
   app.use("*", securityHeaders);
@@ -25,6 +29,9 @@ export function createApp({ accessKeys = remoteAccessKeys }: AppOptions = {}) {
 
   // Personal links. The token never appears in the redirect.
   app.get("/j/:token", (c) => joinWithToken(c, c.req.param("token")));
+
+  // Logging in with Google, and connecting it from a personal link.
+  app.route("/auth/google", googleRoutes(google));
 
   app.notFound((c) => {
     if (c.req.path.startsWith("/api/")) {

@@ -2,6 +2,7 @@ import { env } from "cloudflare:test";
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type JWTPayload } from "jose";
 import type { AdminLinkResponse, AdminPeopleResponse, AdminPerson, PartyView } from "../src/shared/api";
 import { createApp } from "../src/worker/app";
+import type { GoogleProvider } from "../src/worker/lib/google";
 
 export const ORIGIN = "https://handa.test";
 export const ADMIN_EMAIL = "admin@example.com";
@@ -13,8 +14,55 @@ const accessKeyPair = await generateKeyPair("RS256");
 const accessJwk = { ...(await exportJWK(accessKeyPair.publicKey)), kid: "test-key", alg: "RS256" };
 const localKeys = createLocalJWKSet({ keys: [accessJwk] });
 
-/** The app wired to the local key set instead of Cloudflare's certs endpoint. */
-export const testApp = createApp({ accessKeys: () => localKeys });
+// A stand-in for Google: our own signing keys and a token endpoint that knows
+// only the codes a test registered. No test talks to Google.
+export const GOOGLE_CLIENT_ID = "test-google-client-id";
+const googleKeyPair = await generateKeyPair("RS256");
+const googleJwk = { ...(await exportJWK(googleKeyPair.publicKey)), kid: "google-test-key", alg: "RS256" };
+
+/** What the fake token endpoint answers for a code; each code works once. */
+export const googleCodes = new Map<string, (form: URLSearchParams) => Response | Promise<Response>>();
+
+export const fakeGoogle: GoogleProvider = {
+  keys: createLocalJWKSet({ keys: [googleJwk] }),
+  exchangeCode: async (form) => {
+    const code = form.get("code") ?? "";
+    const answer = googleCodes.get(code);
+    googleCodes.delete(code);
+    return answer ? answer(form) : Response.json({ error: "invalid_grant" }, { status: 400 });
+  },
+};
+
+interface GoogleTokenOptions {
+  sub: string;
+  nonce: string;
+  email?: string;
+  emailVerified?: unknown;
+  aud?: string;
+  iss?: string;
+  expiresIn?: string | number;
+  privateKey?: CryptoKey;
+}
+
+/** Signs an ID token shaped like Google's. */
+export async function googleIdToken(options: GoogleTokenOptions): Promise<string> {
+  const payload: JWTPayload = {
+    email: options.email ?? `${options.sub}@example.com`,
+    email_verified: "emailVerified" in options ? options.emailVerified : true,
+    nonce: options.nonce,
+  };
+  return new SignJWT(payload)
+    .setProtectedHeader({ alg: "RS256", kid: "google-test-key" })
+    .setSubject(options.sub)
+    .setIssuer(options.iss ?? "https://accounts.google.com")
+    .setAudience(options.aud ?? GOOGLE_CLIENT_ID)
+    .setIssuedAt()
+    .setExpirationTime(options.expiresIn ?? "5m")
+    .sign(options.privateKey ?? googleKeyPair.privateKey);
+}
+
+/** The app wired to local key sets instead of Cloudflare's and Google's endpoints. */
+export const testApp = createApp({ accessKeys: () => localKeys, google: fakeGoogle });
 
 interface TokenOptions {
   email?: string;

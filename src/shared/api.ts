@@ -128,6 +128,8 @@ export interface AdminPerson {
   /** True once a link was copied for the current link version. */
   hasLink: boolean;
   linkVersion: number;
+  /** The connected Google account's email address; such a person has no personal link. */
+  googleEmail: string | null;
   createdAt: number;
 }
 

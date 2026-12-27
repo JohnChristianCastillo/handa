@@ -1,5 +1,5 @@
-import { Link } from "react-router";
-import { t } from "../i18n";
+import { Link, useSearchParams } from "react-router";
+import { t, type StringKey } from "../i18n";
 import { Message, Shell } from "./Shell";
 
 export function LinkInvalidPage() {
@@ -17,6 +17,48 @@ export function TooManyTriesPage() {
     <Shell>
       <Message title={t("message.tooManyTitle")}>
         <p>{t("message.tooMany")}</p>
+      </Message>
+    </Shell>
+  );
+}
+
+export function NotConnectedPage() {
+  return (
+    <Shell>
+      <Message title={t("message.notConnectedTitle")}>
+        <p>{t("message.notConnected")}</p>
+      </Message>
+    </Shell>
+  );
+}
+
+const GOOGLE_PROBLEMS: Record<string, { text: StringKey; retry: boolean }> = {
+  cancelled: { text: "message.google.cancelled", retry: true },
+  expired: { text: "message.google.expired", retry: true },
+  unavailable: { text: "message.google.unavailable", retry: true },
+  refused: { text: "message.google.refused", retry: true },
+  "signed-out": { text: "message.google.signedOut", retry: false },
+  taken: { text: "message.google.taken", retry: true },
+  already: { text: "message.google.already", retry: false },
+};
+
+/** Where every failed Google attempt ends: what happened, and a way to try again. */
+export function GoogleProblemPage() {
+  const [params] = useSearchParams();
+  const problem = GOOGLE_PROBLEMS[params.get("reason") ?? ""] ?? GOOGLE_PROBLEMS["expired"]!;
+  const purpose = params.get("for") === "connect" ? "connect" : "login";
+  return (
+    <Shell>
+      <Message title={t("message.googleTitle")}>
+        <p>{t(problem.text)}</p>
+        <p>
+          {problem.retry ? (
+            // A full page load: the server sends the browser on to Google.
+            <a href={`/auth/google/start?for=${purpose}`}>{t("message.tryAgain")}</a>
+          ) : (
+            <Link to="/">{t("message.home")}</Link>
+          )}
+        </p>
       </Message>
     </Shell>
   );

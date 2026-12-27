@@ -12,9 +12,11 @@ interface PersonRow {
   link_version: number;
   token_hash: string | null;
   created_at: number;
+  google_email: string | null;
 }
 
-const PERSON_COLUMNS = "id, name, is_host, link_version, token_hash, created_at";
+const PERSON_COLUMNS = `id, name, is_host, link_version, token_hash, created_at,
+  (SELECT email FROM google_account g WHERE g.person_id = person.id) AS google_email`;
 
 function toAdminPerson(row: PersonRow): AdminPerson {
   return {
@@ -23,6 +25,7 @@ function toAdminPerson(row: PersonRow): AdminPerson {
     isHost: row.is_host === 1,
     hasLink: row.token_hash !== null,
     linkVersion: row.link_version,
+    googleEmail: row.google_email,
     createdAt: row.created_at,
   };
 }
@@ -124,30 +127,39 @@ function revokeLogins(db: D1Database, personId: string, now: number): D1Prepared
     .bind(now, personId);
 }
 
-/** Removes a person: their link and logins stop working; their name stays for old parties. */
+/** Removes a person: their link, Google account and logins stop working; their name stays for old parties. */
 export async function removePerson(db: D1Database, personId: string, now: number): Promise<void> {
   await db.batch([
     db
       .prepare("UPDATE person SET removed_at = ?, token_hash = NULL, is_host = 0 WHERE id = ? AND removed_at IS NULL")
       .bind(now, personId),
+    db.prepare("DELETE FROM google_account WHERE person_id = ?").bind(personId),
     revokeLogins(db, personId, now),
   ]);
 }
 
 /**
  * The person's current link token. Stores its hash so the link works; copying
- * twice gives the same link.
+ * twice gives the same link. Returns null for someone with a Google account:
+ * their link is no longer used, so it is never made valid again here.
  */
-export async function currentLinkToken(db: D1Database, secret: string, person: AdminPerson): Promise<string> {
+export async function currentLinkToken(db: D1Database, secret: string, person: AdminPerson): Promise<string | null> {
   const token = await deriveLinkToken(secret, person.id, person.linkVersion);
-  await db
-    .prepare("UPDATE person SET token_hash = ? WHERE id = ? AND link_version = ? AND removed_at IS NULL")
+  const result = await db
+    .prepare(
+      `UPDATE person SET token_hash = ? WHERE id = ? AND link_version = ? AND removed_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM google_account WHERE person_id = person.id)`,
+    )
     .bind(await hashToken(token), person.id, person.linkVersion)
     .run();
-  return token;
+  return result.meta.changes === 1 ? token : null;
 }
 
-/** Raises the link version: the old link and every login made with it stop working. */
+/**
+ * Raises the link version: the old link and every login made with it stop
+ * working, and a connected Google account is disconnected. This is the way
+ * back for a lost Google account or the wrong person connecting.
+ */
 export async function newLinkToken(db: D1Database, secret: string, person: AdminPerson, now: number): Promise<string> {
   const version = person.linkVersion + 1;
   const token = await deriveLinkToken(secret, person.id, version);
@@ -157,6 +169,13 @@ export async function newLinkToken(db: D1Database, secret: string, person: Admin
         "UPDATE person SET link_version = ?, token_hash = ? WHERE id = ? AND link_version = ? AND removed_at IS NULL",
       )
       .bind(version, await hashToken(token), person.id, person.linkVersion),
+    // Only when the update above happened, so a racing connect is never half undone.
+    db
+      .prepare(
+        `DELETE FROM google_account WHERE person_id = ?1
+         AND EXISTS (SELECT 1 FROM person WHERE id = ?1 AND link_version = ?2 AND removed_at IS NULL)`,
+      )
+      .bind(person.id, version),
     revokeLogins(db, person.id, now),
   ]);
   return token;
@@ -169,4 +188,85 @@ export async function personByTokenHash(db: D1Database, tokenHash: string): Prom
     .bind(tokenHash)
     .first<{ id: string }>();
   return row?.id ?? null;
+}
+
+// ---------- Google accounts ----------
+
+/** The live person this Google account is connected to. */
+export async function personByGoogleSub(db: D1Database, sub: string): Promise<string | null> {
+  const row = await db
+    .prepare(
+      `SELECT p.id FROM google_account g JOIN person p ON p.id = g.person_id
+       WHERE g.sub = ? AND p.removed_at IS NULL`,
+    )
+    .bind(sub)
+    .first<{ id: string }>();
+  return row?.id ?? null;
+}
+
+/** Keeps the stored address in step with Google's, for mail and the admin page. */
+export async function updateGoogleEmail(db: D1Database, personId: string, email: string): Promise<void> {
+  await db
+    .prepare("UPDATE google_account SET email = ? WHERE person_id = ? AND email != ?")
+    .bind(email, personId, email)
+    .run();
+}
+
+export type ConnectResult = "connected" | "taken" | "already";
+
+async function connectRefusal(db: D1Database, personId: string, sub: string): Promise<ConnectResult | null> {
+  const row = await db
+    .prepare(
+      `SELECT
+         EXISTS (SELECT 1 FROM google_account WHERE person_id = ?1) AS has_account,
+         EXISTS (SELECT 1 FROM google_account WHERE sub = ?2 AND person_id != ?1) AS taken`,
+    )
+    .bind(personId, sub)
+    .first<{ has_account: number; taken: number }>();
+  if (row?.taken) return "taken";
+  if (row?.has_account) return "already";
+  return null;
+}
+
+/**
+ * Connects a Google account to a person, all in one batch: the account is
+ * stored, the personal link dies (no hash, version raised) and every other
+ * login of the person ends; the login doing the connecting stays. A Google
+ * account that belongs to someone else, or a person who already has one, is
+ * refused and nothing changes.
+ */
+export async function connectGoogle(
+  db: D1Database,
+  personId: string,
+  identity: { sub: string; email: string },
+  keepLoginHash: string,
+  now: number,
+): Promise<ConnectResult> {
+  const refusal = await connectRefusal(db, personId, identity.sub);
+  if (refusal) return refusal;
+  // The updates run only when this batch stored this account for this person.
+  const connected = "EXISTS (SELECT 1 FROM google_account WHERE person_id = ?1 AND sub = ?2)";
+  try {
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO google_account (person_id, sub, email, connected_at)
+           SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM person WHERE id = ?1 AND removed_at IS NULL)`,
+        )
+        .bind(personId, identity.sub, identity.email, now),
+      db
+        .prepare(`UPDATE person SET token_hash = NULL, link_version = link_version + 1 WHERE id = ?1 AND ${connected}`)
+        .bind(personId, identity.sub),
+      db
+        .prepare(
+          `UPDATE login SET revoked_at = ?3 WHERE person_id = ?1 AND revoked_at IS NULL AND id_hash != ?4
+           AND ${connected}`,
+        )
+        .bind(personId, identity.sub, now, keepLoginHash),
+    ]);
+  } catch {
+    // A unique key lost a race with another connect; the batch changed nothing.
+    return (await connectRefusal(db, personId, identity.sub)) ?? "taken";
+  }
+  return (await personByGoogleSub(db, identity.sub)) === personId ? "connected" : "taken";
 }

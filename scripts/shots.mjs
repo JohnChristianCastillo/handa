@@ -12,7 +12,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright";
 
-const base = new URL(process.env.SHOTS_URL ?? "http://localhost:5173");
+const base = new URL(process.env.SHOTS_URL ?? "http://localhost:5174");
 const outDir = path.resolve(process.argv[2] ?? process.env.SHOTS_DIR ?? "screenshots");
 
 const VIEWPORTS = [
@@ -160,10 +160,10 @@ const me = {
 
 const adminPeople = {
   people: [
-    { id: "anna", name: "Anna", isHost: true, hasLink: true, linkVersion: 1, createdAt: now },
-    { id: "marco", name: "Marco", isHost: false, hasLink: true, linkVersion: 1, createdAt: now },
-    { id: "rosa", name: "Rosa", isHost: false, hasLink: false, linkVersion: 0, createdAt: now },
-    { id: "lola", name: "Lola Maria Concepcion", isHost: false, hasLink: false, linkVersion: 0, createdAt: now },
+    { id: "anna", name: "Anna", isHost: true, hasLink: true, linkVersion: 1, googleEmail: null, createdAt: now },
+    { id: "marco", name: "Marco", isHost: false, hasLink: true, linkVersion: 1, googleEmail: null, createdAt: now },
+    { id: "rosa", name: "Rosa", isHost: false, hasLink: false, linkVersion: 0, googleEmail: null, createdAt: now },
+    { id: "lola", name: "Lola Maria Concepcion", isHost: false, hasLink: false, linkVersion: 0, googleEmail: null, createdAt: now },
   ],
 };
 
@@ -207,6 +207,9 @@ const pastedList = [
 const SHOTS = [
   { name: "home", path: "/" },
   { name: "signed-out", path: "/", signedOut: true },
+  { name: "google-not-connected", path: "/not-connected" },
+  { name: "google-problem-cancelled", path: "/google-problem?reason=cancelled&for=login" },
+  { name: "google-problem-taken", path: "/google-problem?reason=taken&for=connect" },
   { name: "party-mixed", path: "/p/mixed" },
   { name: "party-mixed-still", path: "/p/mixed", reducedMotion: "reduce", fullPage: false },
   { name: "party-mixed-everyday", path: "/p/mixed-everyday" },

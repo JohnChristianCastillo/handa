@@ -15,6 +15,8 @@ export default defineConfig({
           ACCESS_TEAM_DOMAIN: "test-team.cloudflareaccess.com",
           ACCESS_AUD: "test-aud",
           LINK_SECRET: "test-link-secret-that-is-only-used-in-tests",
+          GOOGLE_CLIENT_ID: "test-google-client-id",
+          GOOGLE_CLIENT_SECRET: "test-google-client-secret",
           TEST_PEOPLE_MIGRATIONS: await readD1Migrations("./migrations-people"),
           TEST_MIGRATIONS: await readD1Migrations("./migrations"),
         },
