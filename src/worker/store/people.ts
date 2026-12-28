@@ -29,6 +29,9 @@ function toAdminPerson(row: PersonRow): AdminPerson {
     emailsUnconfirmed: false,
     emailStatus: null,
     emailProblem: null,
+    // Filled in by withKitchen: this database knows nothing about it.
+    kitchen: false,
+    recipeLimit: null,
     createdAt: row.created_at,
   };
 }

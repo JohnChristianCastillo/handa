@@ -99,6 +99,8 @@ export interface MeResponse {
   google: { available: boolean; email: string | null };
   /** Whether I get party emails (only sent when Google is connected). */
   emails: { on: boolean };
+  /** Whether I have Kitchen: my own recipes. */
+  kitchen: boolean;
   upcoming: MyParty[];
   earlier: MyParty[];
   now: number;
@@ -138,6 +140,66 @@ export interface ShoppingResponse {
   now: number;
 }
 
+// ---------- own recipes ----------
+// Only for people with Kitchen access; everyone else gets 404.
+
+export interface RecipeIngredient {
+  /** Stays the same for as long as the ingredient is in the recipe. */
+  id: string;
+  name: string;
+  amount: string | null;
+}
+
+/** A recipe in the list: enough to find it, without its text. */
+export interface OwnRecipeSummary {
+  id: string;
+  name: string;
+  course: Course;
+  owner: PersonRef;
+  /** True when everyone with Kitchen can read it. */
+  shared: boolean;
+  ingredientNames: string[];
+  hasPhoto: boolean;
+  /** Served at /api/recipes/:id/photos/:photoId (and /thumb), or null. */
+  photoId: string | null;
+  updatedAt: number;
+}
+
+export interface OwnRecipe {
+  id: string;
+  name: string;
+  course: Course;
+  owner: PersonRef;
+  shared: boolean;
+  /** Always http or https. */
+  url: string | null;
+  /** Plain text with line breaks. */
+  body: string | null;
+  serves: string | null;
+  ingredients: RecipeIngredient[];
+  photoId: string | null;
+  createdAt: number;
+  /** Send it back when saving: a newer version answers 409 recipe_changed. */
+  updatedAt: number;
+}
+
+/** GET /api/recipes: mine, those of my kitchen and the shared ones. */
+export interface OwnRecipesResponse {
+  recipes: OwnRecipeSummary[];
+  /** How many recipes I have, and how many I may have. */
+  count: number;
+  limit: number;
+}
+
+export interface OwnRecipeResponse {
+  recipe: OwnRecipe;
+}
+
+/** GET /api/recipes/export: all my own recipes in full, and nobody else's. */
+export interface OwnRecipesExportResponse {
+  recipes: OwnRecipe[];
+}
+
 // ---------- admin API ----------
 
 export interface AdminPerson {
@@ -155,6 +217,10 @@ export interface AdminPerson {
   emailStatus: "on" | "waiting" | "off" | null;
   /** Why adding the address to Cloudflare's list failed, with Cloudflare's error number. */
   emailProblem: { reason: "limit" | "no_access" | "refused" | "unavailable"; code: number | null } | null;
+  /** Whether this person has Kitchen. Their recipes are never part of an admin response. */
+  kitchen: boolean;
+  /** The recipe limit set for this person; null means the default. Kept while Kitchen is off. */
+  recipeLimit: number | null;
   createdAt: number;
 }
 

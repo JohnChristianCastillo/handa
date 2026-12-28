@@ -9,8 +9,8 @@ export function apiError(c: Context, status: ContentfulStatusCode, error: string
   return c.json<ApiError>({ error }, status);
 }
 
-/** The one route that takes a file upload instead of JSON: PUT of a dish photo. */
-const UPLOAD_PATH = /^\/api\/parties\/[^/]+\/ideas\/[^/]+\/photo$/;
+/** The routes that take a file upload instead of JSON: PUT of a dish photo or a recipe photo. */
+const UPLOAD_PATH = /^\/api\/(?:parties\/[^/]+\/ideas|recipes)\/[^/]+\/photo$/;
 
 function isUpload(method: string, path: string): boolean {
   return method === "PUT" && UPLOAD_PATH.test(path);

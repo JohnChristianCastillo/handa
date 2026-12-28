@@ -41,10 +41,12 @@ import {
   partyBody,
   partyPatchBody,
   peopleBody,
+  recipeLimitBody,
   refusalResponse,
   renameBody,
   shoppingBody,
 } from "../schemas";
+import { deleteKitchenAccess, setRecipeLimit, switchKitchenOff, switchKitchenOn, withKitchen } from "../store/kitchen";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
 import * as photos from "../store/photos";
@@ -78,12 +80,12 @@ async function partyResponse(c: AdminContext, partyId: string, status: 200 | 201
 }
 
 async function peopleResponse(env: Env): Promise<AdminPeopleResponse> {
-  return withEmailStatus(env, await people.listPeople(env.PEOPLE));
+  return withEmailStatus(env, await withKitchen(env.DB, await people.listPeople(env.PEOPLE)));
 }
 
 async function onePerson(env: Env, personId: string): Promise<AdminPerson | null> {
   const person = await people.getPerson(env.PEOPLE, personId);
-  return person ? ((await withEmailStatus(env, [person])).people[0] ?? null) : null;
+  return person ? ((await withEmailStatus(env, await withKitchen(env.DB, [person]))).people[0] ?? null) : null;
 }
 
 function nameTaken(c: AdminContext, names: string[]): Response {
@@ -134,8 +136,7 @@ export function adminRoutes(accessKeys: AccessKeys) {
     const taken = await people.takenNames(c.env.PEOPLE, [body.data.name], person.id);
     if (taken.length > 0) return nameTaken(c, taken);
     await people.renamePerson(c.env.PEOPLE, person.id, body.data.name);
-    const updated = await onePerson(c.env, person.id);
-    return updated ? c.json<AdminPersonResponse>({ person: updated }) : apiError(c, 404, "not_found");
+    return personResponse(c, person.id);
   });
 
   // "This is me": the person "Open as me" logs in as.
@@ -180,8 +181,37 @@ export function adminRoutes(accessKeys: AccessKeys) {
     const now = Date.now();
     // People first, then party data: the two databases share no transaction.
     await people.removePerson(c.env.PEOPLE, person.id, now);
+    await deleteKitchenAccess(c.env.DB, person.id);
     await parties.untickFromUpcoming(c.env.DB, person.id, now);
     return c.body(null, 204);
+  });
+
+  // Kitchen on or off for one person. Off deletes nothing.
+  admin.put("/people/:personId/kitchen", async (c) => {
+    const person = await loadPerson(c);
+    if (person instanceof Response) return person;
+    const body = await readJson(c, emptyBody);
+    if (!body.ok) return body.response;
+    await switchKitchenOn(c.env.DB, person.id, Date.now());
+    return personResponse(c, person.id);
+  });
+
+  admin.delete("/people/:personId/kitchen", async (c) => {
+    const person = await loadPerson(c);
+    if (person instanceof Response) return person;
+    await switchKitchenOff(c.env.DB, person.id, Date.now());
+    return personResponse(c, person.id);
+  });
+
+  // How many recipes this person may have. Apart from the switch, so setting a
+  // limit never switches Kitchen on by accident.
+  admin.put("/people/:personId/kitchen/limit", async (c) => {
+    const person = await loadPerson(c);
+    if (person instanceof Response) return person;
+    const body = await readJson(c, recipeLimitBody);
+    if (!body.ok) return body.response;
+    if (!(await setRecipeLimit(c.env.DB, person.id, body.data.recipeLimit))) return apiError(c, 409, "kitchen_off");
+    return personResponse(c, person.id);
   });
 
   // "Open as me": logs this browser in as the person marked "this is me".
@@ -454,6 +484,11 @@ export function adminRoutes(accessKeys: AccessKeys) {
   });
 
   return admin;
+}
+
+async function personResponse(c: AdminContext, personId: string): Promise<Response> {
+  const person = await onePerson(c.env, personId);
+  return person ? c.json<AdminPersonResponse>({ person }) : apiError(c, 404, "not_found");
 }
 
 async function linkResponse(c: AdminContext, personId: string, token: string): Promise<Response> {

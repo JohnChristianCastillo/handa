@@ -28,6 +28,13 @@ export const LIMITS = {
   /** Recipe of a dish: the link and the typed text. */
   recipeUrl: 2000,
   recipeBody: 10_000,
+  /** Recipes one person may have, unless the admin set another number for them. */
+  recipesPerPerson: 60,
+  /** The highest number the admin can set. */
+  recipesPerPersonMax: 500,
+  ingredientsPerRecipe: 40,
+  /** "Serves", free text such as "4" or "6 to 8 people". */
+  serves: 40,
 } as const;
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -202,4 +209,35 @@ export function canDropGetting(viewer: Viewer, party: PartyTimes, item: Shopping
   const refusal = canUseShopping(viewer, party, now);
   if (refusal || viewer.kind !== "guest") return refusal;
   return viewer.isHost || item.gettingBy === null || item.gettingBy === viewer.personId ? null : "not_author";
+}
+
+// ---------- a person's own recipes ----------
+
+/** Who is asking about a recipe. Without Kitchen access, recipes do not exist. */
+export interface RecipeViewer {
+  personId: string;
+  hasKitchen: boolean;
+  /** Whether the viewer and the recipe's owner use the same kitchen. */
+  sameKitchen: boolean;
+}
+
+export interface RecipeFacts {
+  ownerId: string;
+  /** An owner who lost Kitchen access takes their recipes out of everyone's sight. */
+  ownerHasKitchen: boolean;
+  shared: boolean;
+}
+
+/** not_readable: answered exactly like a recipe that does not exist. */
+export type RecipeRefusal = "not_readable" | "not_author";
+
+/** Private: the owner and the people in the same kitchen. Shared: everyone with Kitchen access. */
+export function canReadRecipe(viewer: RecipeViewer, recipe: RecipeFacts): RecipeRefusal | null {
+  if (!viewer.hasKitchen || !recipe.ownerHasKitchen) return "not_readable";
+  return recipe.ownerId === viewer.personId || viewer.sameKitchen || recipe.shared ? null : "not_readable";
+}
+
+/** Changing, sharing or deleting a recipe, its photo included: only its owner. */
+export function canChangeRecipe(viewer: RecipeViewer, recipe: RecipeFacts): RecipeRefusal | null {
+  return canReadRecipe(viewer, recipe) ?? (recipe.ownerId === viewer.personId ? null : "not_author");
 }

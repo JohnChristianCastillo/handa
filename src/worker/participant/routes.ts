@@ -25,6 +25,7 @@ import { rateLimit } from "../lib/rateLimit";
 import { emailOffBody, emailsBody, emptyBody, ideaBody, ideaPatchBody, ingredientsBody, orderBody, recipeBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
 import { addAddressLater, myEmailStatus } from "../addresses";
 import * as emails from "../store/emails";
+import { hasKitchen } from "../store/kitchen";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
 import * as photos from "../store/photos";
@@ -34,6 +35,8 @@ import { verifyEmailOffToken } from "../lib/emailToken";
 import { googleConfig } from "../lib/google";
 import { linkSecret } from "../lib/links";
 import { logout, participantAuth, type ParticipantVariables } from "./auth";
+import { photoResponse, readPhotoUpload } from "./photoFiles";
+import { recipeRoutes } from "./recipes";
 
 type ParticipantEnv = { Bindings: Env; Variables: ParticipantVariables };
 type ParticipantContext = Context<ParticipantEnv>;
@@ -96,35 +99,6 @@ async function loadChangeableIdea(c: ParticipantContext): Promise<{ party: Party
   return { party: loaded.party, ideaId };
 }
 
-/** Room for the multipart boundaries and headers around the two files. */
-const UPLOAD_OVERHEAD_BYTES = 64 * 1024;
-
-/**
- * The two JPEG files of a photo upload (`full` and `thumb`), checked for size
- * and, from their first bytes, for type.
- */
-async function readPhotoUpload(c: ParticipantContext): Promise<{ full: Uint8Array; thumb: Uint8Array } | Response> {
-  const declared = Number(c.req.header("Content-Length"));
-  if (Number.isFinite(declared) && declared > LIMITS.photoBytes + LIMITS.thumbBytes + UPLOAD_OVERHEAD_BYTES) {
-    return apiError(c, 413, "photo_too_large");
-  }
-  let form: FormData;
-  try {
-    form = await c.req.formData();
-  } catch {
-    return apiError(c, 400, "invalid_input");
-  }
-  const full = form.get("full");
-  const thumb = form.get("thumb");
-  if (!(full instanceof File) || !(thumb instanceof File) || full.size === 0 || thumb.size === 0) {
-    return apiError(c, 400, "invalid_input");
-  }
-  if (full.size > LIMITS.photoBytes || thumb.size > LIMITS.thumbBytes) return apiError(c, 413, "photo_too_large");
-  const files = { full: new Uint8Array(await full.arrayBuffer()), thumb: new Uint8Array(await thumb.arrayBuffer()) };
-  if (!photos.isJpeg(files.full) || !photos.isJpeg(files.thumb)) return apiError(c, 415, "photo_type");
-  return files;
-}
-
 /** Participant API, mounted at /api. Every route needs a login. */
 export function participantRoutes() {
   const api = new Hono<ParticipantEnv>();
@@ -155,6 +129,9 @@ export function participantRoutes() {
   api.use("/parties/*", participantAuth);
   api.on(["POST", "PATCH", "PUT", "DELETE"], "/parties/*", rateLimit("WRITE_LIMIT"));
 
+  // My own recipes, behind their own guard: login first, then Kitchen access.
+  api.route("/recipes", recipeRoutes());
+
   api.get("/me", async (c) => {
     const me = c.get("me");
     const now = Date.now();
@@ -163,6 +140,7 @@ export function participantRoutes() {
       me,
       google: { available: googleConfig(c.env) !== null, email: await people.googleEmailOf(c.env.PEOPLE, me.id) },
       emails: { on: !(await emails.emailsOff(c.env.DB, [me.id])).has(me.id) },
+      kitchen: await hasKitchen(c.env.DB, me.id),
       upcoming: mine.filter((party) => isUpcoming(party, now)),
       earlier: mine.filter((party) => !isUpcoming(party, now)).reverse(),
       now,
@@ -321,15 +299,7 @@ export function participantRoutes() {
     if (loaded instanceof Response) return loaded;
     const photoId = c.req.param("photoId") ?? "";
     if (!(await photos.isLivePhoto(c.env.DB, loaded.party.id, photoId))) return apiError(c, 404, "not_found");
-    const object = await c.env.PHOTOS.get(photos.photoKey(loaded.party.id, photoId, size));
-    if (!object) return apiError(c, 404, "not_found");
-    return c.body(object.body, 200, {
-      "Content-Type": "image/jpeg",
-      // A photo id never changes content: a new photo gets a new id.
-      "Cache-Control": "private, max-age=604800, immutable",
-      "X-Content-Type-Options": "nosniff",
-      ETag: object.httpEtag,
-    });
+    return photoResponse(c, c.env.PHOTOS, loaded.party.id, photoId, size);
   };
   api.get("/parties/:partyId/photos/:photoId", servePhoto("full"));
   api.get("/parties/:partyId/photos/:photoId/thumb", servePhoto("thumb"));

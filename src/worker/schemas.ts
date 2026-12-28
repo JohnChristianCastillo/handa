@@ -4,7 +4,7 @@ import type { Context } from "hono";
 import { z } from "zod";
 import type { ApiError } from "../shared/api";
 import { normaliseRecipeBody } from "../shared/recipe";
-import { COURSES, LIMITS, THEMES, type Refusal } from "../shared/rules";
+import { COURSES, LIMITS, THEMES, type RecipeRefusal, type Refusal } from "../shared/rules";
 import { apiError } from "./lib/http";
 
 export const name = z.string().trim().min(1).max(LIMITS.name);
@@ -100,12 +100,75 @@ export const recipeBody = z
   .strict()
   .transform(({ url, body }) => ({ url: url?.trim() || null, body: body ? normaliseRecipeBody(body) : null }));
 
+/** Raw link, checked by the route like the one above. */
+const recipeUrl = z
+  .string()
+  .max(LIMITS.recipeUrl)
+  .nullable()
+  .transform((value) => value?.trim() || null);
+const recipeText = z
+  .string()
+  .max(LIMITS.recipeBody)
+  .nullable()
+  .transform((value) => (value ? normaliseRecipeBody(value) : null));
+const serves = z
+  .string()
+  .trim()
+  .max(LIMITS.serves)
+  .nullable()
+  .transform((value) => (value ? value : null));
+
+/** A new recipe of my own. */
+export const ownRecipeBody = z
+  .object({
+    name,
+    course,
+    url: recipeUrl.optional(),
+    body: recipeText.optional(),
+    serves: serves.optional(),
+    ingredients: z
+      .array(z.object({ name, amount: amount.optional() }).strict())
+      .max(LIMITS.ingredientsPerRecipe)
+      .optional(),
+  })
+  .strict();
+
 /**
- * The response for something the rules refuse. A party you are not invited to does not exist.
+ * Saving a recipe. `updatedAt` is the version the change started from.
+ * `ingredients` is the whole list in its order: rows with an id are kept, rows
+ * without one are new, and rows left out are removed.
+ */
+export const ownRecipePatchBody = z
+  .object({
+    updatedAt: time,
+    name: name.optional(),
+    course: course.optional(),
+    url: recipeUrl.optional(),
+    body: recipeText.optional(),
+    serves: serves.optional(),
+    ingredients: z
+      .array(z.object({ id: z.string().min(1).max(100).optional(), name, amount: amount.optional() }).strict())
+      .max(LIMITS.ingredientsPerRecipe)
+      .refine((rows) => {
+        const ids = rows.flatMap((row) => row.id ?? []);
+        return new Set(ids).size === ids.length;
+      })
+      .optional(),
+  })
+  .strict();
+
+/** Null goes back to the default. */
+export const recipeLimitBody = z
+  .object({ recipeLimit: z.number().int().min(1).max(LIMITS.recipesPerPersonMax).nullable() })
+  .strict();
+
+/**
+ * The response for something the rules refuse. A party you are not invited to
+ * does not exist, and neither does a recipe you may not read.
  * With getting: `names` says who is getting the item.
  */
-export function refusalResponse(c: Context, refusal: Refusal, names?: string[]): Response {
-  if (refusal === "not_guest") return apiError(c, 404, "not_found");
+export function refusalResponse(c: Context, refusal: Refusal | RecipeRefusal, names?: string[]): Response {
+  if (refusal === "not_guest" || refusal === "not_readable") return apiError(c, 404, "not_found");
   if (refusal === "not_author") return apiError(c, 403, refusal);
   if (names) return c.json<ApiError>({ error: refusal, names }, 409);
   return apiError(c, 409, refusal);

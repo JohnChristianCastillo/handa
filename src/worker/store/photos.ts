@@ -1,5 +1,6 @@
-// Dish photos: the id lives on `party_dish.photo_id`, the files in R2. Every
-// new photo gets a new id, so a key never changes content.
+// Photo files in R2, in a folder per party (dish photos, with the id on
+// `party_dish.photo_id`) or per recipe (`own_recipe.photo_id`). Every new photo
+// gets a new id, so a key never changes content.
 
 import { newId } from "../lib/crypto";
 
@@ -8,8 +9,13 @@ const PHOTO_ID = /^[A-Za-z0-9_-]{22}$/;
 
 export type PhotoSize = "full" | "thumb";
 
-export function photoKey(partyId: string, photoId: string, size: PhotoSize): string {
-  return size === "thumb" ? `${partyId}/${photoId}-thumb` : `${partyId}/${photoId}`;
+/** Where the photos of a person's own recipe live. Dish photos use the party id as their folder. */
+export function recipeFolder(recipeId: string): string {
+  return `recipes/${recipeId}`;
+}
+
+export function photoKey(folder: string, photoId: string, size: PhotoSize): string {
+  return size === "thumb" ? `${folder}/${photoId}-thumb` : `${folder}/${photoId}`;
 }
 
 /** JPEG files start with FF D8 FF. The declared type and file name are never trusted. */
@@ -18,24 +24,35 @@ export function isJpeg(bytes: Uint8Array): boolean {
 }
 
 /** Stores both sizes under a new id and returns it. If one fails, neither stays. */
-export async function storePhoto(bucket: R2Bucket, partyId: string, full: Uint8Array, thumb: Uint8Array): Promise<string> {
+export async function storePhoto(bucket: R2Bucket, folder: string, full: Uint8Array, thumb: Uint8Array): Promise<string> {
   const photoId = newId();
   const httpMetadata = { contentType: "image/jpeg" };
   try {
-    await bucket.put(photoKey(partyId, photoId, "full"), full, { httpMetadata });
-    await bucket.put(photoKey(partyId, photoId, "thumb"), thumb, { httpMetadata });
+    await bucket.put(photoKey(folder, photoId, "full"), full, { httpMetadata });
+    await bucket.put(photoKey(folder, photoId, "thumb"), thumb, { httpMetadata });
   } catch (error) {
-    await deletePhotoFiles(bucket, partyId, photoId);
+    await deletePhotoFiles(bucket, folder, photoId);
     throw error;
   }
   return photoId;
 }
 
+/** Copies a photo to another folder under a new id. Null when there is none, or its files are gone. */
+export async function copyPhoto(bucket: R2Bucket, from: string, photoId: string | null, to: string): Promise<string | null> {
+  if (!photoId) return null;
+  const [full, thumb] = await Promise.all([
+    bucket.get(photoKey(from, photoId, "full")),
+    bucket.get(photoKey(from, photoId, "thumb")),
+  ]);
+  if (!full || !thumb) return null;
+  return storePhoto(bucket, to, new Uint8Array(await full.arrayBuffer()), new Uint8Array(await thumb.arrayBuffer()));
+}
+
 /** Deletes both files of a photo. A failure is logged, never thrown: the request it belongs to has succeeded. */
-export async function deletePhotoFiles(bucket: R2Bucket, partyId: string, photoId: string | null): Promise<void> {
+export async function deletePhotoFiles(bucket: R2Bucket, folder: string, photoId: string | null): Promise<void> {
   if (!photoId) return;
   try {
-    await bucket.delete([photoKey(partyId, photoId, "full"), photoKey(partyId, photoId, "thumb")]);
+    await bucket.delete([photoKey(folder, photoId, "full"), photoKey(folder, photoId, "thumb")]);
   } catch (error) {
     console.error("Photo cleanup failed", error instanceof Error ? error.name : "unknown");
   }
