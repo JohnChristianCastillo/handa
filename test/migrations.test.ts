@@ -97,6 +97,13 @@ describe("party schema", () => {
     expect(row).toEqual({ theme: "everyday" });
   });
 
+  it("stores the New Year theme", async () => {
+    const { partyId } = await setupDish();
+    await env.DB.prepare("UPDATE party SET theme = 'newyear' WHERE id = ?").bind(partyId).run();
+    const row = await env.DB.prepare("SELECT theme FROM party WHERE id = ?").bind(partyId).first();
+    expect(row).toEqual({ theme: "newyear" });
+  });
+
   it("rejects a lock after the start", async () => {
     await expect(
       env.DB.prepare("INSERT INTO party (id, name, starts_at, lock_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")

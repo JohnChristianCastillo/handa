@@ -399,6 +399,7 @@ export const en = {
 
   "theme.everyday": "Everyday",
   "theme.christmas": "Christmas",
+  "theme.newyear": "New Year",
 
   "adminParty.back": "All parties",
   "adminParty.detailsTitle": "Details",

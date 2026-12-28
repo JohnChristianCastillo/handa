@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SHARED_VARIABLES, THEME_VARIABLES } from "../src/client/themes/contract";
 import christmasCss from "../src/client/themes/christmas/theme.css?raw";
 import everydayCss from "../src/client/themes/everyday/theme.css?raw";
+import newyearCss from "../src/client/themes/newyear/theme.css?raw";
 import sharedCss from "../src/client/themes/shared.css?raw";
 import stylesCss from "../src/client/styles.css?raw";
 import { THEMES } from "../src/shared/rules";
@@ -10,6 +11,7 @@ import { THEMES } from "../src/shared/rules";
 const THEME_CSS: Record<string, string> = {
   everyday: everydayCss,
   christmas: christmasCss,
+  newyear: newyearCss,
 };
 
 /** Reads the --hd-* declarations from the theme's [data-theme="<id>"] block. */
@@ -136,6 +138,31 @@ describe("christmas decoration", () => {
     const animated = [...christmasCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{[^}]*\banimation:\s*xmas-/g)].map((m) => (m[1] as string).trim());
     expect(animated.length).toBeGreaterThan(0);
     for (const selector of animated) expect(selector).toMatch(/^\.xmas-/);
+  });
+});
+
+describe("new year decoration", () => {
+  const css = newyearCss.replace(/\/\*[\s\S]*?\*\//g, "");
+  const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*)\}\s*$/.exec(css)?.[1] ?? "";
+
+  it("stops every animation under reduced motion", () => {
+    expect(reduced).toMatch(/\.theme-decor \*,[\s\S]*::before,[\s\S]*::after\s*\{\s*animation: none !important;/);
+  });
+
+  it("animates only inside the decoration", () => {
+    const animated = [...css.matchAll(/([^{}]+)\{[^}]*\banimation(?:-name)?:(?!\s*none)/g)].map((m) => (m[1] as string).trim());
+    expect(animated.length).toBeGreaterThan(0);
+    for (const selector of animated) expect(selector).toMatch(/^\.ny-/);
+  });
+
+  it("animates only transform and opacity", () => {
+    const keyframes = [...css.matchAll(/@keyframes [\w-]+\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)].map((m) => m[1] as string);
+    expect(keyframes.length).toBeGreaterThan(0);
+    for (const frames of keyframes) {
+      const properties = [...frames.matchAll(/([\w-]+)\s*:/g)].map((m) => m[1] as string);
+      expect(properties.length).toBeGreaterThan(0);
+      for (const property of properties) expect(["transform", "opacity"]).toContain(property);
+    }
   });
 });
 

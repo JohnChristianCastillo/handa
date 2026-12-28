@@ -145,11 +145,22 @@ describe("admin: parties", () => {
     expect(parties.find((p) => p.id === party.id)).toMatchObject({ guestCount: 0, ideaCount: 0 });
   });
 
+  it("creates a party in the New Year theme and changes an existing one to it", async () => {
+    const startsAt = Date.now() + 10 * DAY;
+    const res = await adminRequest("/parties", { method: "POST", body: { name: uniqueName("NYE"), startsAt, theme: "newyear" } });
+    expect(res.status).toBe(201);
+    expect((await res.json<PartyView>()).party.theme).toBe("newyear");
+    const { party } = await createParty();
+    const view = await adminJson<PartyView>(`/parties/${party.id}`, { method: "PATCH", body: { theme: "newyear" } });
+    expect(view.party.theme).toBe("newyear");
+  });
+
   it("refuses a lock after the start and unknown themes", async () => {
     const startsAt = Date.now() + DAY;
     expect((await adminRequest("/parties", { method: "POST", body: { name: "X", startsAt, lockAt: startsAt + 1 } })).status).toBe(400);
     expect((await adminRequest("/parties", { method: "POST", body: { name: "X", startsAt, theme: "halloween" } })).status).toBe(400);
     const { party } = await createParty();
+    expect((await adminRequest(`/parties/${party.id}`, { method: "PATCH", body: { theme: "halloween" } })).status).toBe(400);
     expect((await adminRequest(`/parties/${party.id}`, { method: "PATCH", body: { lockAt: party.startsAt + 1 } })).status).toBe(400);
   });
 

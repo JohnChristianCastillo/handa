@@ -142,10 +142,11 @@ const parties = {
     shopping: allBought,
   },
 };
-// The same lists in the other theme, for the shopping screenshots.
+// The same lists in the other themes.
 parties["mixed-everyday"] = { ...parties.mixed, party: { ...parties.mixed.party, id: "mixed-everyday", theme: "everyday" } };
 parties["empty-christmas"] = { ...parties.empty, party: { ...parties.empty.party, id: "empty-christmas", theme: "christmas" } };
 parties["locked-christmas"] = { ...parties.locked, party: { ...parties.locked.party, id: "locked-christmas", theme: "christmas" } };
+parties["mixed-newyear"] = { ...parties.mixed, party: party("mixed-newyear", "New Year’s Eve", 6 * 24 * HOUR, "newyear") };
 
 const me = {
   me: anna,
@@ -154,6 +155,7 @@ const me = {
   upcoming: [
     { ...parties.locked.party, myDishes: [{ id: "x", name: "Pancit", course: "main" }, { id: "w", name: "Halo-halo", course: "dessert" }] },
     { ...parties.mixed.party, myDishes: [{ id: "y", name: "Chicken adobo", course: "main" }, { id: "v", name: "Bibingka", course: "dessert" }, { id: "z", name: "Calamansi juice", course: "drinks" }] },
+    { ...parties["mixed-newyear"].party, myDishes: [{ id: "n", name: "Pancit canton", course: "main" }] },
     { ...parties.empty.party, myDishes: [] },
   ],
   earlier: [{ ...party("old", "Easter picnic", -200 * 24 * HOUR), myDishes: [{ id: "o", name: "Potato salad", course: "side" }] }],
@@ -248,6 +250,12 @@ const SHOTS = [
   { name: "party-mixed", path: "/p/mixed" },
   { name: "party-mixed-still", path: "/p/mixed", reducedMotion: "reduce", fullPage: false },
   { name: "party-mixed-everyday", path: "/p/mixed-everyday" },
+  { name: "newyear-dishes", path: "/p/mixed-newyear" },
+  { name: "newyear-dishes-fold", path: "/p/mixed-newyear", fullPage: false },
+  { name: "newyear-still", path: "/p/mixed-newyear", reducedMotion: "reduce", fullPage: false },
+  { name: "newyear-shopping", path: "/p/mixed-newyear/shopping" },
+  { name: "newyear-shopping-fold", path: "/p/mixed-newyear/shopping", fullPage: false },
+  { name: "newyear-add-dialog", path: "/p/mixed-newyear", click: "Add an idea", fullPage: false },
   { name: "party-photo-christmas", path: "/p/mixed", click: "Show photo of Chicken adobo", fullPage: false },
   { name: "party-photo-everyday", path: "/p/mixed-everyday", click: "Show photo of Chicken adobo", fullPage: false },
   { name: "party-photo-portrait", path: "/p/mixed-everyday", click: "Show photo of Leche flan", fullPage: false },

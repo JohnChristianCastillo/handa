@@ -8,7 +8,7 @@ Handa (Tagalog for "ready", and for the food prepared for a celebration) is a sm
 - Every person has one permanent personal link. Opening it once on a device logs them in for all their parties; there are no accounts or passwords.
 - Each course is a tray. Guests add dish ideas to it (an idea is not a promise) and take the dishes they will make. A dish can have several cooks, and empty spots stay visible until someone takes them.
 - Before the party a lock time passes: after it nobody can back out or change their own ideas, but open dishes can still be taken until the party starts. The admin can change anything at any time, and can add ideas and take dishes for people who never use their link.
-- Two themes: Everyday and Christmas. Times are shown in Europe/Brussels.
+- Three themes: Everyday, Christmas and New Year. Times are shown in Europe/Brussels.
 - Nothing is sent to third parties: no analytics, fonts or other outside requests. Search engines are asked not to index the site.
 
 ## Stack

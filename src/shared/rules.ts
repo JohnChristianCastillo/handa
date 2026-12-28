@@ -5,7 +5,7 @@
 export const COURSES = ["starter", "main", "side", "dessert", "drinks", "other"] as const;
 export type Course = (typeof COURSES)[number];
 
-export const THEMES = ["everyday", "christmas"] as const;
+export const THEMES = ["everyday", "christmas", "newyear"] as const;
 export type Theme = (typeof THEMES)[number];
 
 export const LIMITS = {
