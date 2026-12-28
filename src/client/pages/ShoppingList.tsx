@@ -792,7 +792,7 @@ function Places({ people, meId }: { people: readonly PersonRef[]; meId: string }
   );
 }
 
-function CheckBox({ checked }: { checked: boolean }) {
+export function CheckBox({ checked }: { checked: boolean }) {
   return (
     <span className="hd-item-box" aria-hidden="true">
       {checked ? (
@@ -819,10 +819,11 @@ interface ItemFormValues {
 const EMPTY: ItemFormValues = { name: "", amount: "", dishId: "" };
 
 interface ItemFormProps {
-  ideas: readonly Idea[];
-  /** Ingredient names already used in the party, suggested while typing. */
+  /** The dishes to choose from; without them there is no dish to choose, as in a kitchen. */
+  ideas?: readonly Idea[];
+  /** Ingredient names already used, suggested while typing. */
   names: readonly string[];
-  initial: ItemFormValues;
+  initial?: ItemFormValues;
   /**
    * row: the quick entry above the list; dish: the quick entry in a dish's
    * ingredients, without the dish choice; dialog: editing one item.
@@ -837,7 +838,7 @@ interface ItemFormProps {
 }
 
 /** Ingredient, amount and dish. The quick entry clears itself and returns to the ingredient after adding. */
-export function ItemForm({ ideas, names, initial, layout, submitLabel, onSubmit, onCancel, onPasteList }: ItemFormProps) {
+export function ItemForm({ ideas, names, initial = EMPTY, layout, submitLabel, onSubmit, onCancel, onPasteList }: ItemFormProps) {
   const nameId = useId();
   const namesId = useId();
   const [values, setValues] = useState(initial);
@@ -845,7 +846,7 @@ export function ItemForm({ ideas, names, initial, layout, submitLabel, onSubmit,
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const quick = layout !== "dialog";
-  const dishOptions = [{ value: "", label: t("shopping.noDish") }, ...ideas.map((idea) => ({ value: idea.id, label: idea.name }))];
+  const dishOptions = [{ value: "", label: t("shopping.noDish") }, ...(ideas ?? []).map((idea) => ({ value: idea.id, label: idea.name }))];
   // A dish deleted meanwhile drops out of the choice.
   const dishId = dishOptions.some((option) => option.value === values.dishId) ? values.dishId : "";
 
@@ -867,7 +868,7 @@ export function ItemForm({ ideas, names, initial, layout, submitLabel, onSubmit,
     }
   }
 
-  const formClass = { row: "hd-panel hd-shop-form", dish: "hd-shop-form hd-shop-form--dish", dialog: "hd-form" }[layout];
+  const formClass = { row: ideas ? "hd-panel hd-shop-form" : "hd-panel hd-shop-form hd-shop-form--short", dish: "hd-shop-form hd-shop-form--dish", dialog: "hd-form" }[layout];
   const formLabel = { row: t("shopping.formTitle"), dish: t("ingredients.formTitle"), dialog: undefined }[layout];
 
   return (
@@ -897,7 +898,7 @@ export function ItemForm({ ideas, names, initial, layout, submitLabel, onSubmit,
           autoComplete="off"
           onChange={(event) => setValues({ ...values, amount: event.target.value })}
         />
-        {layout !== "dish" ? (
+        {ideas && layout !== "dish" ? (
           <SelectField label={t("shopping.dish")} value={dishId} options={dishOptions} onChange={(event) => setValues({ ...values, dishId: event.target.value })} />
         ) : null}
         {quick ? (

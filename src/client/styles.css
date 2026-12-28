@@ -274,7 +274,7 @@ body {
   font-size: var(--hd-size-lead);
 }
 
-.on-ground a.hd-tab[aria-current="page"] {
+.on-ground a.hd-tab[aria-current] {
   font-weight: 800;
   text-decoration-thickness: var(--hd-tab-underline);
   text-underline-offset: calc(var(--hd-underline-offset) + var(--hd-tab-underline));
@@ -1592,6 +1592,108 @@ body {
   z-index: 1;
 }
 
+.hd-segment:disabled {
+  cursor: default;
+}
+
+/* ---------- the kitchen's shopping list ---------- */
+
+.hd-kitchen-title {
+  margin-top: var(--hd-space-4);
+}
+
+/* No dish to choose. */
+.hd-shop-form--short .hd-shop-fields {
+  grid-template-columns: 2fr 1fr auto;
+}
+
+.hd-shop-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-1) var(--hd-space-4);
+  margin: var(--hd-space-5) var(--hd-space-1) 0;
+  font-weight: 700;
+}
+
+.hd-shop-days .hd-segment {
+  white-space: nowrap;
+}
+
+.hd-cooking a {
+  color: var(--hd-ink);
+  text-decoration-thickness: var(--hd-line-width);
+  text-underline-offset: var(--hd-underline-offset);
+}
+
+.hd-cooking + .hd-recipe-filter {
+  margin-top: var(--hd-space-5);
+}
+
+/* Tick, name, amount and "More" on one line; what "More" opens goes below. */
+.hd-item--kitchen {
+  grid-template-columns: var(--hd-touch) 1fr auto auto;
+}
+
+.hd-item--kitchen > .hd-item-more {
+  grid-column: 4;
+  grid-row: 1;
+  min-width: var(--hd-touch);
+}
+
+.hd-item-actions[hidden] {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  /* The tabs stay in reach while the list scrolls. */
+  .hd-tabs--kitchen {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    margin-inline: calc(-1 * var(--hd-page-pad));
+    padding-inline: var(--hd-page-pad);
+    background: var(--hd-ground-color);
+  }
+
+  /* The tab already says it; screen readers keep the title. */
+  .hd-shop-title {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    width: var(--hd-line-width);
+    height: var(--hd-line-width);
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .hd-shop-form--short {
+    margin-top: var(--hd-space-3);
+  }
+
+  .hd-shop-form--short .hd-shop-fields {
+    grid-template-columns: 2fr 1fr;
+  }
+
+  .hd-item--kitchen {
+    column-gap: var(--hd-space-3);
+  }
+
+  .hd-item--kitchen > .hd-item-amount--long {
+    grid-row: 2;
+  }
+
+  .hd-shop-days .hd-segment {
+    padding: 0 var(--hd-space-3);
+  }
+}
+
+@media (max-width: 340px) {
+  .hd-shop-days .hd-segment {
+    padding: 0 var(--hd-space-2);
+  }
+}
+
 /* ---------- recipes ---------- */
 
 .hd-recipe-count {
@@ -1624,11 +1726,18 @@ body {
   margin-top: var(--hd-space-5);
 }
 
+.hd-recipe-row {
+  display: grid;
+  grid-template-columns: var(--hd-touch) 1fr;
+  gap: var(--hd-space-3);
+  align-items: center;
+}
+
 .hd-recipe-row + .hd-recipe-row {
   border-top: var(--hd-line-width) solid var(--hd-line);
 }
 
-/* The whole row opens the recipe. */
+/* Everything beside the tick opens the recipe. */
 .hd-recipe-row-link {
   min-height: var(--hd-touch);
   padding: var(--hd-item-pad) 0;

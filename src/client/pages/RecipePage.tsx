@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { SCALES, scaleAmount, type Scale } from "../../shared/amounts";
+import { scaleAmount, type Scale } from "../../shared/amounts";
 import type { OwnRecipeResponse } from "../../shared/api";
 import { recipeSite } from "../../shared/recipe";
 import { t } from "../i18n";
 import { api, apiPath, ApiRequestError } from "../lib/api";
 import { errorMessage } from "../lib/errors";
-import { recipePhotoUrl } from "../lib/recipes";
+import { recipePhotoUrl, SCALE_OPTIONS } from "../lib/recipes";
 import { useApiData } from "../lib/useApiData";
 import { CheckboxField } from "../components/Field";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { LoadError } from "../components/LoadError";
 import { Segments } from "../components/Segments";
 import { useToast } from "../components/Toast";
+import { KitchenTabs } from "./Kitchen";
 import { WEB } from "./Recipe";
 import { RecipeFormDialog } from "./RecipeForm";
 import { LimitLine } from "./RecipesPage";
@@ -45,8 +46,6 @@ export function RecipePage({ recipeId }: { recipeId: string }) {
   const signedOut = code === "not_logged_in";
   return <Shell visitor={signedOut ? null : undefined}>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
 }
-
-const SCALE_OPTIONS = SCALES.map((value) => ({ value, label: value === "0.5" ? "½x" : `${value}x` }));
 
 interface RecipeViewProps {
   data: OwnRecipeResponse;
@@ -102,6 +101,7 @@ function RecipeView({ data, reload, setData }: RecipeViewProps) {
 
   return (
     <Shell visitor={data} area="kitchen">
+      <KitchenTabs current="recipes" atPage={false} />
       {recipe.photoId ? (
         <img className="hd-recipe-photo" src={recipePhotoUrl(recipe.id, recipe.photoId, "full")} alt={t("recipes.photoOf", { name: recipe.name })} />
       ) : null}

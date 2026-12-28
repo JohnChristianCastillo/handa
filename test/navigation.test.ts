@@ -4,6 +4,7 @@ import type { AdminPerson, OwnRecipesResponse, ParticipantPartyResponse, Visitor
 import { areaPath, areasOf, firstLetter, rememberedVisitor, rememberVisitor } from "../src/client/lib/visitor";
 import accountPage from "../src/client/pages/AccountPage.tsx?raw";
 import googlePages from "../src/client/pages/Google.tsx?raw";
+import kitchenShopping from "../src/client/pages/KitchenShopping.tsx?raw";
 import homePage from "../src/client/pages/HomePage.tsx?raw";
 import partyPage from "../src/client/pages/PartyPage.tsx?raw";
 import recipePage from "../src/client/pages/RecipePage.tsx?raw";
@@ -102,7 +103,7 @@ describe("areas", () => {
 });
 
 describe("the signed-out page", () => {
-  it.each(Object.entries({ accountPage, googlePages, homePage, partyPage, recipePage, recipesPage }))(
+  it.each(Object.entries({ accountPage, googlePages, homePage, kitchenShopping, partyPage, recipePage, recipesPage }))(
     "has no area switch: %s passes no visitor",
     (_name, source) => {
       const before = source.split("<SignedOut />").slice(0, -1);

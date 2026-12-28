@@ -6,6 +6,8 @@ import { ToastProvider } from "./components/Toast";
 import { AccountPage } from "./pages/AccountPage";
 import { ConnectedPage, WelcomePage } from "./pages/Google";
 import { HomePage } from "./pages/HomePage";
+import { KitchenArea } from "./pages/Kitchen";
+import { KitchenShoppingPage } from "./pages/KitchenShopping";
 import {
   GoogleProblemPage,
   StopEmailsPage,
@@ -44,8 +46,11 @@ export function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/parties" element={<HomePage />} />
-          <Route path="/recipes" element={<RecipesPage />} />
-          <Route path="/recipes/:recipeId" element={<RecipeRoute />} />
+          <Route element={<KitchenArea />}>
+            <Route path="/shopping" element={<KitchenShoppingPage />} />
+            <Route path="/recipes" element={<RecipesPage />} />
+            <Route path="/recipes/:recipeId" element={<RecipeRoute />} />
+          </Route>
           <Route path="/p/:partyId" element={<PartyRoute tab="dishes" />} />
           <Route path="/p/:partyId/shopping" element={<PartyRoute tab="shopping" />} />
           <Route path="/welcome" element={<WelcomePage />} />

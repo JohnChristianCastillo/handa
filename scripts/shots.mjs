@@ -126,6 +126,30 @@ function kitchenAnswer(pathname, kitchen) {
   return found ? [200, { ...room, recipe: found }] : [404, { error: "not_found" }];
 }
 
+const kitchenPart = (id, name, amount, addedBy, gotBy = null) => ({ id, name, amount, addedBy, gotBy, gotAt: gotBy ? now : null, createdAt: now });
+
+/** GET /api/kitchen: two ticked recipes, items added by hand, and salt and soy sauce usually at home. */
+function shoppingAnswer(kitchen) {
+  const base = { me: anna, today: "2026-12-28", people: [anna, rosa] };
+  if (kitchen !== "list") return { ...base, meals: [], items: [], pantry: [] };
+  const meal = (recipe, scale, extra, got = []) => ({
+    id: `meal-${recipe.id}`, name: recipe.name, recipeId: recipe.id, scale, day: null, title: null, addedBy: anna, createdAt: now, updatedAt: now,
+    ingredients: [...recipe.ingredients, ...extra].map((row) => ({ ...row, gotBy: got.includes(row.name) ? rosa : null, gotAt: got.includes(row.name) ? now : null })),
+  });
+  const [adobo, , sinigang, rice] = ownRecipes;
+  const extra = (id, amount, name) => ({ id, name, amount });
+  return {
+    ...base,
+    meals: [
+      meal(adobo, "2", [extra("a1", "2", "Onions"), extra("a2", null, "Salt")], ["Bay leaves"]),
+      meal(sinigang, "1", [extra("s1", "1", "onions"), extra("s2", "a pinch", "salt")]),
+      meal(rice, "0.5", []),
+    ],
+    items: [kitchenPart("i1", "Kitchen paper", "2 rolls", rosa), kitchenPart("i2", "Coffee", null, anna), kitchenPart("i3", "Oat milk", "1 l", anna, anna)],
+    pantry: ["salt", "soy sauce", "black pepper"],
+  };
+}
+
 let itemSeq = 0;
 function item(name, amount, addedBy, { dish = null, gettingBy = null, boughtBy = null } = {}) {
   itemSeq++;
@@ -247,6 +271,7 @@ function answer(pathname, { signedOut, host = false, admin = false, connected = 
     const [status, body] = kitchenAnswer(pathname, kitchen);
     return [status, { ...body, kitchen: true, isAdmin: admin }];
   }
+  if (kitchen && pathname === "/api/kitchen") return [200, { ...shoppingAnswer(kitchen), kitchen: true, isAdmin: admin }];
   if (pathname === "/api/me") {
     if (signedOut) return [401, { error: "not_logged_in" }];
     return [200, { ...me, isAdmin: admin, kitchen: Boolean(kitchen), ...(connected ? { google: { available: true, email: "anna@example.com" } } : {}) }];
@@ -361,6 +386,14 @@ const SHOTS = [
   { name: "kitchen-edit", path: "/recipes/adobo", kitchen: true, click: "Edit", fullPage: false },
   { name: "kitchen-edit-end", path: "/recipes/adobo", kitchen: true, click: "Edit", scroll: ".hd-photo-field", fullPage: false },
   { name: "kitchen-edit-discard", path: "/recipes/adobo", kitchen: true, click: "Edit", fill: ["Name", "Adobo"], press: "Escape", fullPage: false },
+  { name: "shopping-kitchen", path: "/shopping", kitchen: "list", narrow: true },
+  { name: "shopping-kitchen-fold", path: "/shopping", kitchen: "list", fullPage: false },
+  { name: "shopping-kitchen-items", path: "/shopping", kitchen: "list", click: ["More for Onions", "Show 2 items", "More for Coffee", "More for Garlic"] },
+  { name: "shopping-kitchen-home", path: "/shopping", kitchen: "list", click: "Show (3)" },
+  { name: "shopping-kitchen-scrolled", path: "/shopping", kitchen: "list", scroll: ".hd-item:nth-child(5)", fullPage: false },
+  { name: "shopping-kitchen-edit", path: "/shopping", kitchen: "list", click: ["More for Coffee", "Edit"], fullPage: false },
+  { name: "shopping-kitchen-empty", path: "/shopping", kitchen: true, fullPage: false },
+  { name: "kitchen-cooking", path: "/recipes", kitchen: "list", click: "All", narrow: true },
   { name: "kitchen-parties", path: "/parties", kitchen: true },
   { name: "kitchen-account", path: "/account", kitchen: true },
   { name: "kitchen-party", path: "/p/mixed", kitchen: true, fullPage: false },

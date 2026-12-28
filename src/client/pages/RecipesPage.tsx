@@ -3,16 +3,20 @@ import { Link, useNavigate } from "react-router";
 import type { OwnRecipesResponse, OwnRecipeSummary } from "../../shared/api";
 import type { Course } from "../../shared/rules";
 import { joinList, t } from "../i18n";
-import { ApiRequestError } from "../lib/api";
+import { apiPath, ApiRequestError } from "../lib/api";
 import { downloadRecipes } from "../lib/download";
 import { errorMessage } from "../lib/errors";
+import { cookingMeals, withRecipe } from "../lib/kitchen";
 import { filterRecipes, recipePhotoUrl, type RecipeFilter } from "../lib/recipes";
 import { useApiData } from "../lib/useApiData";
 import { SelectField, TextField } from "../components/Field";
 import { LoadError } from "../components/LoadError";
 import { Segments } from "../components/Segments";
 import { useToast } from "../components/Toast";
+import { Cooking } from "./Cooking";
 import { COURSE_OPTIONS } from "./IdeaForm";
+import { kitchenError, KitchenTabs, useKitchen } from "./Kitchen";
+import { Tick } from "./KitchenShopping";
 import { NotFoundPage } from "./MessagePages";
 import { RecipeFormDialog } from "./RecipeForm";
 import { Loading, Shell, SignedOut } from "./Shell";
@@ -68,7 +72,8 @@ function RecipeList({ data }: { data: OwnRecipesResponse }) {
   if (count === 0 && (filter.mineOnly || !shared)) {
     return (
       <Shell visitor={data} area="kitchen">
-        <h1 className="hd-title on-ground">{t("kitchen.title")}</h1>
+        <KitchenTabs current="recipes" />
+        <h1 className="hd-title hd-kitchen-title on-ground">{t("kitchen.title")}</h1>
         <p className="hd-lead on-ground">{t("kitchen.about")}</p>
         <div className="hd-actions hd-kitchen-welcome on-ground">
           <button type="button" className="hd-btn hd-btn--quiet" onClick={() => setAdding(true)}>
@@ -80,6 +85,7 @@ function RecipeList({ data }: { data: OwnRecipesResponse }) {
             </button>
           ) : null}
         </div>
+        <Cooking />
         {addDialog}
       </Shell>
     );
@@ -88,7 +94,8 @@ function RecipeList({ data }: { data: OwnRecipesResponse }) {
   const shown = filterRecipes(recipes, filter, me.id);
   return (
     <Shell visitor={data} area="kitchen">
-      <h1 className="hd-title on-ground">{t("recipes.title")}</h1>
+      <KitchenTabs current="recipes" />
+      <h1 className="hd-title hd-kitchen-title on-ground">{t("recipes.title")}</h1>
       {count < limit ? (
         <button type="button" className="hd-btn hd-btn--quiet" onClick={() => setAdding(true)}>
           {t("recipes.add")}
@@ -100,6 +107,8 @@ function RecipeList({ data }: { data: OwnRecipesResponse }) {
         {count < limit ? <span className="hd-muted">{t("recipes.count", { count, limit })}</span> : null}
         {count > 0 ? <DownloadButton owner={me.name} /> : null}
       </div>
+
+      <Cooking />
 
       {recipes.length > 0 ? (
         <div className="hd-panel hd-recipe-filter" role="search">
@@ -148,8 +157,22 @@ function emptyText({ recipes, me }: OwnRecipesResponse, filter: RecipeFilter): s
 
 function RecipeRow({ recipe, mine }: { recipe: OwnRecipeSummary; mine: boolean }) {
   const course = t(`courseOne.${recipe.course}`);
+  const { state, change } = useKitchen();
+  const toast = useToast();
+  const onList = state.status === "ready" && cookingMeals(state.data).some((meal) => meal.recipeId === recipe.id);
+
+  async function toggle() {
+    const now = Date.now();
+    try {
+      await change(apiPath`/recipes/${recipe.id}`, onList ? "DELETE" : "PUT", {}, (view) => withRecipe(view, recipe, !onList, now));
+    } catch (error) {
+      toast(kitchenError(error), "error");
+    }
+  }
+
   return (
     <li className="hd-recipe-row">
+      <Tick checked={onList} label={t("recipes.onList", { name: recipe.name })} disabled={state.status !== "ready"} onClick={() => void toggle()} />
       <Link to={`/recipes/${recipe.id}`} className="hd-dish-main hd-recipe-row-link">
         {recipe.photoId ? <img className="hd-plate" src={recipePhotoUrl(recipe.id, recipe.photoId, "thumb")} alt="" loading="lazy" /> : null}
         <div>

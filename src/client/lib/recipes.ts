@@ -1,8 +1,12 @@
 // Finding a recipe in the list. No DOM types, so the tests can use it.
 
+import { SCALES } from "../../shared/amounts";
 import type { OwnRecipeSummary } from "../../shared/api";
 import { matchKey } from "../../shared/names";
 import type { Course } from "../../shared/rules";
+
+/** The scales to choose from, as buttons. */
+export const SCALE_OPTIONS = SCALES.map((value) => ({ value, label: value === "0.5" ? "½x" : `${value}x` }));
 
 export interface RecipeFilter {
   text: string;
