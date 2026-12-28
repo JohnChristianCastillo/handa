@@ -2,29 +2,25 @@
 // about who has Kitchen.) Every function takes the id from `kitchenOf` and
 // looks only inside that kitchen, so ids from another one find nothing.
 
-import type { KitchenItem, KitchenMark, KitchenMeal, KitchenResponse } from "../../shared/api";
+import type { KitchenItem, KitchenMark, KitchenMeal, KitchenResponse, Visitor } from "../../shared/api";
 import type { Scale } from "../../shared/amounts";
 import { LIMITS } from "../../shared/rules";
 import { newId } from "../lib/crypto";
 import { kitchenOn } from "./kitchen";
 import { namesById, personRef } from "./people";
+import { peopleOf, usedKitchen } from "./sharing";
 
-/** The kitchen this person uses, made the first time. The only place that decides which one that is. */
+/** The kitchen this person uses: the one they joined, or their own, made the first time. The only place that decides which one that is. */
 export async function kitchenOf(db: D1Database, personId: string, now: number): Promise<string> {
-  const find = () => db.prepare("SELECT id FROM kitchen WHERE owner_id = ?").bind(personId).first<{ id: string }>();
+  const find = () => db.prepare(`SELECT ${usedKitchen("?1")} AS id`).bind(personId).first<string>("id");
   const existing = await find();
-  if (existing) return existing.id;
+  if (existing) return existing;
   // Two requests at once: the first insert wins, and both read that one.
   await db
     .prepare("INSERT INTO kitchen (id, owner_id, created_at) VALUES (?, ?, ?) ON CONFLICT (owner_id) DO NOTHING")
     .bind(newId(), personId, now)
     .run();
-  return (await find())!.id;
-}
-
-/** SQL: the ids of the people who use a kitchen. Give it a parameter such as "?1". */
-function peopleOf(kitchenId: string): string {
-  return `SELECT owner_id FROM kitchen WHERE id = ${kitchenId}`;
+  return (await find())!;
 }
 
 /**
@@ -85,10 +81,11 @@ interface ItemRow {
 export async function kitchenView(
   env: Pick<Env, "DB" | "PEOPLE">,
   kitchenId: string,
+  personId: string,
   today: string,
-): Promise<Pick<KitchenResponse, "today" | "meals" | "items" | "pantry" | "people">> {
+): Promise<Omit<KitchenResponse, keyof Visitor>> {
   const db = env.DB;
-  const [mealResult, ingredientResult, itemResult, pantryResult, peopleResult] = await db.batch([
+  const [mealResult, ingredientResult, itemResult, pantryResult, ownerResult, peopleResult, inviteResult] = await db.batch([
     db
       .prepare(
         `SELECT m.id, m.name, r.id AS recipe_id, m.scale, m.day, m.title, m.added_by, m.created_at, m.updated_at
@@ -112,15 +109,25 @@ export async function kitchenView(
       )
       .bind(kitchenId),
     db.prepare("SELECT name_key FROM kitchen_pantry WHERE kitchen_id = ? ORDER BY name_key").bind(kitchenId),
-    db.prepare(`SELECT owner_id AS id FROM (${peopleOf("?1")})`).bind(kitchenId),
+    db.prepare("SELECT owner_id AS id FROM kitchen WHERE id = ?").bind(kitchenId),
+    db.prepare(peopleOf("?1")).bind(kitchenId),
+    db
+      .prepare(
+        `SELECT k.owner_id AS id FROM kitchen_invite i JOIN kitchen k ON k.id = i.kitchen_id
+         WHERE i.person_id = ? ORDER BY i.created_at, k.id`,
+      )
+      .bind(personId),
   ]);
   const meals = mealResult!.results as MealRow[];
   const ingredients = ingredientResult!.results as MealIngredientRow[];
   const items = itemResult!.results as ItemRow[];
-  const people = (peopleResult!.results as { id: string }[]).map((row) => row.id);
+  const ids = (result: D1Result | undefined) => (result!.results as { id: string }[]).map((row) => row.id);
+  const people = ids(peopleResult);
+  const invitedBy = ids(inviteResult);
 
   const names = await namesById(env.PEOPLE, [
     ...people,
+    ...invitedBy,
     ...meals.map((row) => row.added_by),
     ...items.map((row) => row.added_by),
     ...[...ingredients, ...items].flatMap((row) => row.got_by ?? []),
@@ -160,7 +167,9 @@ export async function kitchenView(
       }),
     ),
     pantry: (pantryResult!.results as { name_key: string }[]).map((row) => row.name_key),
+    ownerId: ids(ownerResult)[0]!,
     people: people.map((id) => personRef(names, id)),
+    invitedBy: invitedBy.map((id) => personRef(names, id)),
   };
 }
 

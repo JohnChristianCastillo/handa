@@ -7,6 +7,7 @@ import { AccountPage } from "./pages/AccountPage";
 import { ConnectedPage, WelcomePage } from "./pages/Google";
 import { HomePage } from "./pages/HomePage";
 import { KitchenArea } from "./pages/Kitchen";
+import { KitchenSharingPage } from "./pages/KitchenSharing";
 import { KitchenShoppingPage } from "./pages/KitchenShopping";
 import {
   GoogleProblemPage,
@@ -48,6 +49,7 @@ export function App() {
           <Route path="/parties" element={<HomePage />} />
           <Route element={<KitchenArea />}>
             <Route path="/shopping" element={<KitchenShoppingPage />} />
+            <Route path="/kitchen/sharing" element={<KitchenSharingPage />} />
             <Route path="/recipes" element={<RecipesPage />} />
             <Route path="/recipes/:recipeId" element={<RecipeRoute />} />
           </Route>

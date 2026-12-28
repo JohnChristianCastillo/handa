@@ -48,6 +48,8 @@ function RecipeList({ data }: { data: OwnRecipesResponse }) {
   const shared = recipes.length > count;
   const navigate = useNavigate();
   const toast = useToast();
+  const { state: kitchen } = useKitchen();
+  const together = kitchen.status === "ready" && kitchen.data.people.length > 1;
   const [filter, setFilterState] = useState(lastFilter);
   const [adding, setAdding] = useState(false);
 
@@ -74,7 +76,7 @@ function RecipeList({ data }: { data: OwnRecipesResponse }) {
       <Shell visitor={data} area="kitchen">
         <KitchenTabs current="recipes" />
         <h1 className="hd-title hd-kitchen-title on-ground">{t("kitchen.title")}</h1>
-        <p className="hd-lead on-ground">{t("kitchen.about")}</p>
+        <p className="hd-lead on-ground">{t(together ? "kitchen.aboutTogether" : "kitchen.about")}</p>
         <div className="hd-actions hd-kitchen-welcome on-ground">
           <button type="button" className="hd-btn hd-btn--quiet" onClick={() => setAdding(true)}>
             {t("kitchen.addFirst")}

@@ -254,8 +254,20 @@ export interface KitchenResponse extends Visitor {
   items: KitchenItem[];
   /** What is usually at home, as `matchKey` of the name. */
   pantry: string[];
-  /** Who uses this kitchen. */
+  /** The only one who can invite and remove people. */
+  ownerId: string;
+  /** Who uses this kitchen, its owner first. */
   people: PersonRef[];
+  /** Who wants to share their kitchen with me. */
+  invitedBy: PersonRef[];
+}
+
+/** GET /api/kitchen/sharing. Both lists are empty for someone who is not the owner. */
+export interface KitchenSharingResponse {
+  /** Invited, but no answer yet. */
+  waiting: PersonRef[];
+  /** Everyone else with a kitchen, by name. */
+  others: PersonRef[];
 }
 
 /** One tick. It says how it should be, so sending it again changes nothing. */

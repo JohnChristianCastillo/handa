@@ -24,8 +24,18 @@ export async function switchKitchenOn(db: D1Database, personId: string, now: num
     .run();
 }
 
+/** Ends all sharing of someone who loses Kitchen: they leave, the people in their own kitchen go back to theirs, and invitations end. */
+function endSharing(db: D1Database, personId: string): D1PreparedStatement[] {
+  return ["kitchen_member", "kitchen_invite"].map((table) =>
+    db.prepare(`DELETE FROM ${table} WHERE person_id = ?1 OR kitchen_id IN (SELECT id FROM kitchen WHERE owner_id = ?1)`).bind(personId),
+  );
+}
+
 export async function switchKitchenOff(db: D1Database, personId: string, now: number): Promise<void> {
-  await db.prepare("UPDATE kitchen_access SET off_at = ? WHERE person_id = ? AND off_at IS NULL").bind(now, personId).run();
+  await db.batch([
+    db.prepare("UPDATE kitchen_access SET off_at = ? WHERE person_id = ? AND off_at IS NULL").bind(now, personId),
+    ...endSharing(db, personId),
+  ]);
 }
 
 /** Null sets the default again. False when this person does not have Kitchen. */
@@ -39,7 +49,7 @@ export async function setRecipeLimit(db: D1Database, personId: string, limit: nu
 
 /** For someone who is removed from the app. */
 export async function deleteKitchenAccess(db: D1Database, personId: string): Promise<void> {
-  await db.prepare("DELETE FROM kitchen_access WHERE person_id = ?").bind(personId).run();
+  await db.batch([db.prepare("DELETE FROM kitchen_access WHERE person_id = ?").bind(personId), ...endSharing(db, personId)]);
 }
 
 /** People with their Kitchen switch and recipe limit, for the admin. Nothing about their recipes. */

@@ -1,11 +1,13 @@
 import { Hono, type Context, type MiddlewareHandler } from "hono";
-import type { KitchenGotResponse, KitchenResponse } from "../../shared/api";
+import type { KitchenGotResponse, KitchenResponse, KitchenSharingResponse } from "../../shared/api";
 import { brusselsParts } from "../../shared/dates";
 import { matchKey } from "../../shared/names";
 import { apiError, readJson } from "../lib/http";
 import { rateLimit } from "../lib/rateLimit";
 import { emptyBody, gotBody, kitchenItemBody, kitchenItemPatchBody, mealPatchBody, pantryBody } from "../schemas";
 import * as meals from "../store/meals";
+import { namesById, personRef } from "../store/people";
+import * as sharing from "../store/sharing";
 import { kitchenAuth, participantAuth, type ParticipantVariables } from "./auth";
 import { visitorOf } from "./visitor";
 
@@ -25,13 +27,19 @@ function today(now: number): string {
 async function viewOf(c: KitchenContext): Promise<KitchenResponse> {
   const [visitor, view] = await Promise.all([
     visitorOf(c.env, c.get("me")),
-    meals.kitchenView(c.env, c.get("kitchenId"), today(Date.now())),
+    meals.kitchenView(c.env, c.get("kitchenId"), c.get("me").id, today(Date.now())),
   ]);
   return { ...visitor, ...view };
 }
 
 async function kitchenResponse(c: KitchenContext, status: 200 | 201 = 200): Promise<Response> {
   return c.json<KitchenResponse>(await viewOf(c), status);
+}
+
+/** After joining or leaving: the kitchen I use now. */
+async function newKitchenResponse(c: KitchenContext): Promise<Response> {
+  c.set("kitchenId", await meals.kitchenOf(c.env.DB, c.get("me").id, Date.now()));
+  return kitchenResponse(c);
 }
 
 /** The shopping list and the meals of the kitchen I use, mounted at /api/kitchen. */
@@ -123,6 +131,50 @@ export function kitchenRoutes() {
     if (!body.ok) return body.response;
     await meals.setAtHome(c.env.DB, c.get("kitchenId"), matchKey(body.data.name), body.data.atHome);
     return kitchenResponse(c);
+  });
+
+  // ---------- sharing ----------
+  // An invitation is named by the person on its other side, never by a kitchen id.
+
+  api.get("/sharing", async (c) => {
+    const { waiting, others } = await sharing.invitable(c.env.DB, c.get("me").id, c.get("kitchenId"));
+    const names = await namesById(c.env.PEOPLE, [...waiting, ...others]);
+    const refs = (ids: string[]) => ids.map((id) => personRef(names, id));
+    return c.json<KitchenSharingResponse>({
+      waiting: refs(waiting),
+      others: refs(others).sort((a, b) => a.name.localeCompare(b.name)),
+    });
+  });
+
+  api.put("/sharing/invites/:personId", async (c) => {
+    const body = await readJson(c, emptyBody);
+    if (!body.ok) return body.response;
+    const problem = await sharing.invite(c.env.DB, c.get("me").id, c.req.param("personId"), Date.now());
+    return problem ? apiError(c, problem === "not_found" ? 404 : 409, problem) : kitchenResponse(c);
+  });
+
+  api.delete("/sharing/invites/:personId", async (c) => {
+    await sharing.deleteInvite(c.env.DB, c.get("me").id, c.req.param("personId"));
+    return kitchenResponse(c);
+  });
+
+  // Mine to answer, by who invited me.
+  api.put("/sharing/invited-by/:personId", async (c) => {
+    const body = await readJson(c, emptyBody);
+    if (!body.ok) return body.response;
+    const problem = await sharing.join(c.env.DB, c.get("me").id, c.req.param("personId"), Date.now());
+    return problem ? apiError(c, problem === "not_found" ? 404 : 409, problem) : newKitchenResponse(c);
+  });
+
+  api.delete("/sharing/invited-by/:personId", async (c) => {
+    await sharing.deleteInvite(c.env.DB, c.req.param("personId"), c.get("me").id);
+    return kitchenResponse(c);
+  });
+
+  // The owner removes someone, or I leave.
+  api.delete("/sharing/people/:personId", async (c) => {
+    const ended = await sharing.endMembership(c.env.DB, c.get("me").id, c.req.param("personId"));
+    return ended ? newKitchenResponse(c) : apiError(c, 404, "not_found");
   });
 
   return api;

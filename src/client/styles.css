@@ -1602,6 +1602,32 @@ body {
   margin-top: var(--hd-space-4);
 }
 
+/* Who else uses this kitchen, or the way to share it. */
+.hd-shared-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--hd-space-4);
+  margin: var(--hd-space-1) 0 0;
+}
+
+.hd-shared-line a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hd-touch);
+}
+
+.hd-shared-line--end {
+  margin-top: var(--hd-space-5);
+}
+
+.hd-sharing-row {
+  /* The button stays beside the name on phones, and rows without one are as high. */
+  grid-template-columns: 1fr auto;
+  min-height: calc(var(--hd-touch) + 2 * var(--hd-item-pad));
+  padding-block: var(--hd-item-pad);
+}
+
 /* No dish to choose. */
 .hd-shop-form--short .hd-shop-fields {
   grid-template-columns: 2fr 1fr auto;

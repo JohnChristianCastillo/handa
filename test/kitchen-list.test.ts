@@ -41,7 +41,7 @@ function item(name: string, over: Partial<KitchenItem> = {}): KitchenItem {
 }
 
 function view(over: Partial<KitchenResponse>): KitchenResponse {
-  return { me: ana, kitchen: true, isAdmin: false, today: "2026-12-28", meals: [], items: [], pantry: [], people: [ana, ben], ...over };
+  return { me: ana, kitchen: true, isAdmin: false, today: "2026-12-28", meals: [], items: [], pantry: [], ownerId: ana.id, people: [ana, ben], invitedBy: [], ...over };
 }
 
 const brief = (rows: readonly KitchenRow[]) => rows.map((row) => [row.name, row.amount]);

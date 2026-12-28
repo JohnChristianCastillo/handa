@@ -130,7 +130,14 @@ const kitchenPart = (id, name, amount, addedBy, gotBy = null) => ({ id, name, am
 
 /** GET /api/kitchen: two ticked recipes, items added by hand, and salt and soy sauce usually at home. */
 function shoppingAnswer(kitchen) {
-  const base = { me: anna, today: "2026-12-28", people: [anna, rosa] };
+  const alone = kitchen === "sharing-none" || kitchen === "invited" || kitchen === "empty";
+  const base = {
+    me: anna,
+    today: "2026-12-28",
+    ownerId: kitchen === "member" ? "rosa" : "anna",
+    people: alone ? [anna] : kitchen === "member" ? [rosa, anna] : [anna, rosa],
+    invitedBy: kitchen === "invited" ? [rosa] : [],
+  };
   if (kitchen !== "list") return { ...base, meals: [], items: [], pantry: [] };
   const meal = (recipe, scale, extra, got = []) => ({
     id: `meal-${recipe.id}`, name: recipe.name, recipeId: recipe.id, scale, day: null, title: null, addedBy: anna, createdAt: now, updatedAt: now,
@@ -271,6 +278,10 @@ function answer(pathname, { signedOut, host = false, admin = false, connected = 
     const [status, body] = kitchenAnswer(pathname, kitchen);
     return [status, { ...body, kitchen: true, isAdmin: admin }];
   }
+  if (kitchen && pathname === "/api/kitchen/sharing") {
+    const others = kitchen === "sharing-none" ? [] : [marco, { id: "long", name: "Maria Concepcion de los Santos-Villanueva" }];
+    return [200, { waiting: kitchen === "sharing-none" ? [] : [{ id: "tita", name: "Tita Baby" }], others }];
+  }
   if (kitchen && pathname === "/api/kitchen") return [200, { ...shoppingAnswer(kitchen), kitchen: true, isAdmin: admin }];
   if (pathname === "/api/me") {
     if (signedOut) return [401, { error: "not_logged_in" }];
@@ -393,6 +404,14 @@ const SHOTS = [
   { name: "shopping-kitchen-scrolled", path: "/shopping", kitchen: "list", scroll: ".hd-item:nth-child(5)", fullPage: false },
   { name: "shopping-kitchen-edit", path: "/shopping", kitchen: "list", click: ["More for Coffee", "Edit"], fullPage: false },
   { name: "shopping-kitchen-empty", path: "/shopping", kitchen: true, fullPage: false },
+  { name: "sharing-owner", path: "/kitchen/sharing", kitchen: "list", narrow: true },
+  { name: "sharing-alone", path: "/kitchen/sharing", kitchen: "sharing-none" },
+  { name: "sharing-member", path: "/kitchen/sharing", kitchen: "member" },
+  { name: "sharing-remove", path: "/kitchen/sharing", kitchen: "list", click: "Remove Rosa", fullPage: false },
+  { name: "sharing-leave", path: "/kitchen/sharing", kitchen: "member", click: "Leave", fullPage: false },
+  { name: "sharing-invited-shopping", path: "/shopping", kitchen: "invited", narrow: true },
+  { name: "sharing-invited-recipes", path: "/recipes", kitchen: "invited" },
+  { name: "sharing-invited-recipe", path: "/recipes/adobo", kitchen: "invited", fullPage: false },
   { name: "kitchen-cooking", path: "/recipes", kitchen: "list", click: "All", narrow: true },
   { name: "kitchen-parties", path: "/parties", kitchen: true },
   { name: "kitchen-account", path: "/account", kitchen: true },

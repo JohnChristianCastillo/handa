@@ -26,6 +26,14 @@ export function errorMessage(error: unknown): string {
       return t("error.tooManyItems");
     case "too_many_meals":
       return t("error.tooManyMeals");
+    case "still_sharing":
+      return t("sharing.stillSharing");
+    case "already_joined":
+      return t("sharing.alreadyJoined");
+    case "not_owner":
+      return t("sharing.notOwner");
+    case "kitchen_full":
+      return t("sharing.fullError");
     case "too_many_ingredients":
       return t("error.tooManyIngredients");
     case "photo_too_large":

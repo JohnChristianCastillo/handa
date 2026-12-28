@@ -1,9 +1,9 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import type { KitchenGotResponse, KitchenItem, KitchenResponse } from "../../shared/api";
 import { matchKey } from "../../shared/names";
-import { t } from "../i18n";
+import { joinList, t } from "../i18n";
 import { apiPath, ApiRequestError } from "../lib/api";
-import { errorMessage } from "../lib/errors";
 import {
   CHOOSE_DAYS,
   kitchenLine,
@@ -18,29 +18,15 @@ import {
 } from "../lib/kitchen";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
-import { LoadError } from "../components/LoadError";
 import { Segments } from "../components/Segments";
 import { useToast } from "../components/Toast";
-import { KitchenTabs, kitchenError, useKitchen } from "./Kitchen";
-import { NotFoundPage } from "./MessagePages";
-import { Loading, Shell, SignedOut } from "./Shell";
+import { KitchenPage, KitchenTabs, kitchenError, useKitchen } from "./Kitchen";
+import { Shell } from "./Shell";
 import { CheckBox, ItemForm, type ItemValues } from "./ShoppingList";
 
 /** `/shopping`: the kitchen's shopping list. Without Kitchen access there is no such page. */
 export function KitchenShoppingPage() {
-  const { state } = useKitchen();
-  if (state.status === "ready") return <KitchenList view={state.data} />;
-  if (state.status === "loading") {
-    return (
-      <Shell>
-        <Loading />
-      </Shell>
-    );
-  }
-  const code = state.error instanceof ApiRequestError ? state.error.code : "";
-  if (code === "not_found") return <NotFoundPage />;
-  const signedOut = code === "not_logged_in";
-  return <Shell visitor={signedOut ? null : undefined}>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
+  return <KitchenPage>{(view) => <KitchenList view={view} />}</KitchenPage>;
 }
 
 const REFRESH_MS = 30_000;
@@ -87,6 +73,7 @@ function KitchenList({ view }: { view: KitchenResponse }) {
 
   const { toBuy, atHome, gotIt } = kitchenSections(view, days);
   const pantry = new Set(view.pantry);
+  const sharedWith = view.people.filter((person) => person.id !== view.me.id).map((person) => person.name);
   const close = () => setPending(null);
   const fail = (error: unknown) => toast(kitchenError(error), "error");
 
@@ -166,6 +153,12 @@ function KitchenList({ view }: { view: KitchenResponse }) {
     <Shell visitor={view} area="kitchen">
       <KitchenTabs current="shopping" />
       <h1 className="hd-title hd-kitchen-title hd-shop-title on-ground">{t("tabs.shopping")}</h1>
+      {sharedWith.length > 0 ? (
+        <p className="hd-shared-line on-ground">
+          <span>{t("sharing.with", { names: joinList(sharedWith) })}</span>
+          <Link to="/kitchen/sharing">{t("sharing.title")}</Link>
+        </p>
+      ) : null}
       <ItemForm names={kitchenNames(view)} layout="row" submitLabel={t("shopping.add")} onSubmit={add} />
 
       {CHOOSE_DAYS ? (
@@ -216,6 +209,13 @@ function KitchenList({ view }: { view: KitchenResponse }) {
         >
           <ul className="hd-tray">{rows(gotIt)}</ul>
         </Section>
+      ) : null}
+
+      {/* Below the list, because most people look for it once. */}
+      {sharedWith.length === 0 ? (
+        <p className="hd-shared-line hd-shared-line--end on-ground">
+          <Link to="/kitchen/sharing">{t("sharing.start")}</Link>
+        </p>
       ) : null}
 
       <Dialog open={pending?.kind === "edit"} onClose={close} title={t("shopping.editTitle")}>

@@ -16,22 +16,22 @@ import { visitorOf } from "./visitor";
 type RecipeEnv = { Bindings: Env; Variables: ParticipantVariables };
 type RecipeContext = Context<RecipeEnv>;
 
-/** The logged-in person as the rules see them. Kitchens cannot be shared yet, so nobody is in the same one. */
-function viewer(c: RecipeContext): RecipeViewer {
-  return { personId: c.get("me").id, hasKitchen: true, sameKitchen: false };
+/** The logged-in person as the rules see them, for one recipe. */
+function viewer(c: RecipeContext, { sameKitchen }: { sameKitchen: boolean }): RecipeViewer {
+  return { personId: c.get("me").id, hasKitchen: true, sameKitchen };
 }
 
 /** The recipe from the URL, if the logged-in person may do this with it. */
 async function loadRecipe(c: RecipeContext, rule: typeof canReadRecipe): Promise<recipes.StoredRecipe | Response> {
-  const found = await recipes.getOwnRecipe(c.env.DB, c.req.param("recipeId") ?? "");
+  const found = await recipes.getOwnRecipe(c.env.DB, c.req.param("recipeId") ?? "", c.get("me").id);
   if (!found) return apiError(c, 404, "not_found");
-  const refusal = rule(viewer(c), found.facts);
+  const refusal = rule(viewer(c, found), found.facts);
   return refusal ? refusalResponse(c, refusal) : found.recipe;
 }
 
 async function recipeResponse(c: RecipeContext, recipeId: string, status: 200 | 201 = 200): Promise<Response> {
-  const found = await recipes.getOwnRecipe(c.env.DB, recipeId);
-  if (!found || canReadRecipe(viewer(c), found.facts)) return apiError(c, 404, "not_found");
+  const found = await recipes.getOwnRecipe(c.env.DB, recipeId, c.get("me").id);
+  if (!found || canReadRecipe(viewer(c, found), found.facts)) return apiError(c, 404, "not_found");
   const me = c.get("me");
   const [names, room, visitor] = await Promise.all([
     people.namesById(c.env.PEOPLE, [found.recipe.ownerId]),
@@ -55,7 +55,7 @@ export function recipeRoutes() {
       recipes.recipeCount(c.env.DB, me.id),
       visitorOf(c.env, me),
     ]);
-    const readable = found.filter(({ facts }) => canReadRecipe(viewer(c), facts) === null).map(({ summary }) => summary);
+    const readable = found.filter((one) => canReadRecipe(viewer(c, one), one.facts) === null).map(({ summary }) => summary);
     const names = await people.namesById(c.env.PEOPLE, readable.map((recipe) => recipe.ownerId));
     return c.json<OwnRecipesResponse>({
       ...visitor,

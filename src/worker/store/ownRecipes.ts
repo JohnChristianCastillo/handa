@@ -8,6 +8,7 @@ import { newId } from "../lib/crypto";
 import { kitchenOn } from "./kitchen";
 import { renameMealsStatement } from "./meals";
 import { personRef } from "./people";
+import { sameKitchen } from "./sharing";
 
 interface RecipeRow {
   id: string;
@@ -22,6 +23,7 @@ interface RecipeRow {
   created_at: number;
   updated_at: number;
   owner_on: number;
+  same_kitchen: number;
 }
 
 interface IngredientRow {
@@ -80,10 +82,21 @@ function byRecipe(rows: IngredientRow[]): Map<string, RecipeIngredient[]> {
   return map;
 }
 
-/** A live recipe and what the rules need to know about it, or null. */
-export async function getOwnRecipe(db: D1Database, recipeId: string): Promise<{ recipe: StoredRecipe; facts: RecipeFacts } | null> {
+/** What the rules need to know: about the recipe, and whether the viewer uses the same kitchen as its owner. */
+interface ForRules {
+  facts: RecipeFacts;
+  sameKitchen: boolean;
+}
+
+/** A live recipe, for this viewer to be checked by the rules, or null. */
+export async function getOwnRecipe(db: D1Database, recipeId: string, viewerId: string): Promise<({ recipe: StoredRecipe } & ForRules) | null> {
   const [recipes, ingredients] = await db.batch([
-    db.prepare(`SELECT ${COLUMNS} FROM own_recipe r WHERE r.id = ? AND r.deleted_at IS NULL`).bind(recipeId),
+    db
+      .prepare(
+        `SELECT ${COLUMNS}, ${sameKitchen("r.person_id", "?2")} AS same_kitchen
+         FROM own_recipe r WHERE r.id = ?1 AND r.deleted_at IS NULL`,
+      )
+      .bind(recipeId, viewerId),
     db.prepare("SELECT id, recipe_id, name, amount FROM own_recipe_ingredient WHERE recipe_id = ? ORDER BY position").bind(recipeId),
   ]);
   const row = recipes!.results[0] as RecipeRow | undefined;
@@ -91,16 +104,19 @@ export async function getOwnRecipe(db: D1Database, recipeId: string): Promise<{ 
   return {
     recipe: toRecipe(row, byRecipe(ingredients!.results as IngredientRow[]).get(row.id) ?? []),
     facts: { ownerId: row.person_id, ownerHasKitchen: row.owner_on === 1, shared: row.shared_at !== null },
+    sameKitchen: row.same_kitchen === 1,
   };
 }
 
-/** The recipes this person can find: their own and the shared ones, by name, without their text. */
-export async function listRecipes(db: D1Database, personId: string): Promise<{ summary: StoredSummary; facts: RecipeFacts }[]> {
-  const visible = `r.deleted_at IS NULL AND (r.person_id = ?1 OR r.shared_at IS NOT NULL) AND ${kitchenOn("r.person_id")}`;
+/** The recipes this person can find: their own, those of their kitchen and the shared ones, by name, without their text. */
+export async function listRecipes(db: D1Database, personId: string): Promise<({ summary: StoredSummary } & ForRules)[]> {
+  const inMyKitchen = sameKitchen("r.person_id", "?1");
+  const visible = `r.deleted_at IS NULL AND (r.person_id = ?1 OR r.shared_at IS NOT NULL OR ${inMyKitchen}) AND ${kitchenOn("r.person_id")}`;
   const [recipes, ingredients] = await db.batch([
     db
       .prepare(
-        `SELECT r.id, r.person_id, r.name, r.course, r.photo_id, r.shared_at, r.updated_at FROM own_recipe r
+        `SELECT r.id, r.person_id, r.name, r.course, r.photo_id, r.shared_at, r.updated_at,
+           ${inMyKitchen} AS same_kitchen FROM own_recipe r
          WHERE ${visible} ORDER BY r.name COLLATE NOCASE, r.id`,
       )
       .bind(personId),
@@ -112,7 +128,7 @@ export async function listRecipes(db: D1Database, personId: string): Promise<{ s
       .bind(personId),
   ]);
   const lists = byRecipe(ingredients!.results as IngredientRow[]);
-  type Row = Pick<RecipeRow, "id" | "person_id" | "name" | "course" | "photo_id" | "shared_at" | "updated_at">;
+  type Row = Pick<RecipeRow, "id" | "person_id" | "name" | "course" | "photo_id" | "shared_at" | "updated_at" | "same_kitchen">;
   return (recipes!.results as Row[]).map((row) => ({
     summary: {
       id: row.id,
@@ -126,6 +142,7 @@ export async function listRecipes(db: D1Database, personId: string): Promise<{ s
       updatedAt: row.updated_at,
     },
     facts: { ownerId: row.person_id, ownerHasKitchen: true, shared: row.shared_at !== null },
+    sameKitchen: row.same_kitchen === 1,
   }));
 }
 
