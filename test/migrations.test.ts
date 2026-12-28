@@ -23,7 +23,7 @@ function addPerson(id: string, name: string, extra: { isHost?: 0 | 1; removedAt?
 describe("migrations", () => {
   it("keep people and party data in separate databases", async () => {
     expect(await tables(env.PEOPLE)).toEqual(["google_account", "login", "person"]);
-    expect(await tables(env.DB)).toEqual(["claim", "dish", "email_address", "email_sent", "email_setting", "kitchen_access", "own_recipe", "own_recipe_ingredient", "party", "party_dish", "party_guest", "recipe", "shopping_item"]);
+    expect(await tables(env.DB)).toEqual(["claim", "dish", "email_address", "email_sent", "email_setting", "kitchen", "kitchen_access", "kitchen_item", "kitchen_pantry", "meal", "meal_got", "own_recipe", "own_recipe_ingredient", "party", "party_dish", "party_guest", "recipe", "shopping_item"]);
   });
 });
 

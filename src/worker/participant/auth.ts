@@ -11,6 +11,7 @@ import { apiError } from "../lib/http";
 import { isTokenShaped, linkSecret } from "../lib/links";
 import { isRateLimited } from "../lib/rateLimit";
 import { googleConfig } from "../lib/google";
+import { hasKitchen } from "../store/kitchen";
 import { isReplacedLink, personByTokenHash } from "../store/people";
 
 /** 400 days, the longest lifetime browsers accept. */
@@ -98,6 +99,12 @@ export const participantAuth: MiddlewareHandler<{ Bindings: Env; Variables: Part
   const me = await resolvePerson(c, Date.now());
   if (!me) return apiError(c, 401, "not_logged_in");
   c.set("me", me);
+  return next();
+};
+
+/** After participantAuth: without Kitchen access these routes do not exist. */
+export const kitchenAuth: MiddlewareHandler<{ Bindings: Env; Variables: ParticipantVariables }> = async (c, next) => {
+  if (!(await hasKitchen(c.env.DB, c.get("me").id))) return apiError(c, 404, "not_found");
   return next();
 };
 

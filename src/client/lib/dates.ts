@@ -1,8 +1,7 @@
 // Times are stored as UTC milliseconds and always shown in Europe/Brussels.
 
+import { brusselsParts, TIME_ZONE } from "../../shared/dates";
 import { t } from "../i18n";
-
-export const TIME_ZONE = "Europe/Brussels";
 
 const dayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: TIME_ZONE });
 const dayYearFormat = new Intl.DateTimeFormat("en-GB", {
@@ -12,23 +11,6 @@ const dayYearFormat = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: TIME_ZONE,
 });
-const partsFormat = new Intl.DateTimeFormat("en-GB", {
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: TIME_ZONE,
-});
-
-/** The date ("2026-12-25") and time ("18:00") in Brussels. */
-export function brusselsParts(ms: number): { date: string; time: string } {
-  const parts: Record<string, string> = {};
-  for (const part of partsFormat.formatToParts(new Date(ms))) parts[part.type] = part.value;
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
-}
-
 /** How far Brussels is ahead of UTC at this moment, in ms. */
 function brusselsOffset(ms: number): number {
   const { date, time } = brusselsParts(ms);

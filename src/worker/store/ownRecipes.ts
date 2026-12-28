@@ -6,6 +6,7 @@ import type { OwnRecipe, OwnRecipeSummary, PersonRef, RecipeIngredient } from ".
 import { LIMITS, type Course, type RecipeFacts } from "../../shared/rules";
 import { newId } from "../lib/crypto";
 import { kitchenOn } from "./kitchen";
+import { renameMealsStatement } from "./meals";
 import { personRef } from "./people";
 
 interface RecipeRow {
@@ -203,7 +204,7 @@ export async function addRecipe(db: D1Database, personId: string, recipe: NewRec
  * Saves a recipe that is still at version `from`, all or nothing. With
  * `ingredients`, that is the whole list: rows with an id keep it (the caller
  * checked that the ids are this recipe's), rows without one are new, the rest
- * goes. False when the recipe changed or was deleted meanwhile.
+ * goes. Its open meals follow a new name. False when the recipe changed or was deleted meanwhile.
  */
 export async function saveRecipe(
   db: D1Database,
@@ -214,7 +215,7 @@ export async function saveRecipe(
   now: number,
 ): Promise<boolean> {
   const unchanged = "EXISTS (SELECT 1 FROM own_recipe WHERE id = ?1 AND updated_at = ?2 AND deleted_at IS NULL)";
-  const statements: D1PreparedStatement[] = [];
+  const statements = [renameMealsStatement(db, recipeId, from, fields.name, now)];
   if (ingredients) {
     const rows = JSON.stringify(ingredients.map(({ id, name, amount }) => ({ id: id ?? newId(), name, amount })));
     statements.push(

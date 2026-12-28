@@ -1,6 +1,6 @@
 import type { OwnRecipesExportResponse } from "../../shared/api";
 import { api } from "./api";
-import { brusselsParts } from "./dates";
+import { brusselsParts } from "../../shared/dates";
 import { redrawPhoto } from "./photo";
 import { recipeFile } from "./recipeFile";
 import { recipePhotoUrl } from "./recipes";

@@ -1,8 +1,8 @@
 // Finding a recipe in the list. No DOM types, so the tests can use it.
 
 import type { OwnRecipeSummary } from "../../shared/api";
+import { matchKey } from "../../shared/names";
 import type { Course } from "../../shared/rules";
-import { matchKey } from "./shopping";
 
 export interface RecipeFilter {
   text: string;

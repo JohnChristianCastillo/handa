@@ -1,4 +1,4 @@
-import { Hono, type Context, type MiddlewareHandler } from "hono";
+import { Hono, type Context } from "hono";
 import type { OwnRecipeResponse, OwnRecipesExportResponse, OwnRecipesResponse } from "../../shared/api";
 import { normaliseRecipeUrl } from "../../shared/recipe";
 import { canChangeRecipe, canReadRecipe, type RecipeViewer } from "../../shared/rules";
@@ -6,22 +6,15 @@ import { newId } from "../lib/crypto";
 import { apiError, readJson } from "../lib/http";
 import { rateLimit } from "../lib/rateLimit";
 import { emptyBody, ownRecipeBody, ownRecipePatchBody, refusalResponse } from "../schemas";
-import { hasKitchen } from "../store/kitchen";
 import * as recipes from "../store/ownRecipes";
 import * as people from "../store/people";
 import * as photos from "../store/photos";
-import { participantAuth, type ParticipantVariables } from "./auth";
+import { kitchenAuth, participantAuth, type ParticipantVariables } from "./auth";
 import { photoResponse, readPhotoUpload } from "./photoFiles";
 import { visitorOf } from "./visitor";
 
 type RecipeEnv = { Bindings: Env; Variables: ParticipantVariables };
 type RecipeContext = Context<RecipeEnv>;
-
-/** Without Kitchen access these routes do not exist. */
-const kitchenAuth: MiddlewareHandler<RecipeEnv> = async (c, next) => {
-  if (!(await hasKitchen(c.env.DB, c.get("me").id))) return apiError(c, 404, "not_found");
-  return next();
-};
 
 /** The logged-in person as the rules see them. Kitchens cannot be shared yet, so nobody is in the same one. */
 function viewer(c: RecipeContext): RecipeViewer {

@@ -33,6 +33,13 @@ export const LIMITS = {
   /** The highest number the admin can set. */
   recipesPerPersonMax: 500,
   ingredientsPerRecipe: 40,
+  /** One kitchen: meals that are not done, from today on or without a day, and hand-added items. */
+  mealsPerKitchen: 100,
+  itemsPerKitchen: 300,
+  /** "Lunch", or a title someone typed. */
+  mealTitle: 30,
+  /** Ticks sent in one request. */
+  marksPerRequest: 500,
   /** "Serves", free text such as "4" or "6 to 8 people". */
   serves: 40,
 } as const;

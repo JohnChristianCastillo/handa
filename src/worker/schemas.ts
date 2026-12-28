@@ -3,6 +3,8 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import type { ApiError } from "../shared/api";
+import { SCALES } from "../shared/amounts";
+import { isDay } from "../shared/dates";
 import { normaliseRecipeBody } from "../shared/recipe";
 import { COURSES, LIMITS, THEMES, type RecipeRefusal, type Refusal } from "../shared/rules";
 import { apiError } from "./lib/http";
@@ -156,6 +158,49 @@ export const ownRecipePatchBody = z
       .optional(),
   })
   .strict();
+
+// ---------- kitchen ----------
+
+const id = z.string().min(1).max(100);
+
+/** Null takes the day off, empty text the title. */
+export const mealPatchBody = z
+  .object({
+    name: name.optional(),
+    scale: z.enum(SCALES).optional(),
+    day: z.string().refine(isDay).nullable().optional(),
+    title: z
+      .string()
+      .trim()
+      .max(LIMITS.mealTitle)
+      .nullable()
+      .transform((value) => (value ? value : null))
+      .optional(),
+  })
+  .strict()
+  .refine((body) => Object.values(body).some((value) => value !== undefined));
+
+export const kitchenItemBody = z.object({ name, amount: amount.optional() }).strict();
+
+export const kitchenItemPatchBody = z
+  .object({ name: name.optional(), amount: amount.optional() })
+  .strict()
+  .refine((body) => Object.values(body).some((value) => value !== undefined));
+
+export const gotBody = z
+  .object({
+    marks: z
+      .array(
+        z.union([
+          z.object({ mealId: id, ingredientId: id, got: z.boolean() }).strict(),
+          z.object({ itemId: id, got: z.boolean() }).strict(),
+        ]),
+      )
+      .max(LIMITS.marksPerRequest),
+  })
+  .strict();
+
+export const pantryBody = z.object({ name, atHome: z.boolean() }).strict();
 
 /** Null goes back to the default. */
 export const recipeLimitBody = z

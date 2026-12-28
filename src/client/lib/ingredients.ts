@@ -2,7 +2,7 @@
 // with the amount and the name apart. Runs in the browser only; no DOM types,
 // so the workerd tests can import it.
 
-import { matchKey } from "./shopping";
+import { matchKey } from "../../shared/names";
 
 /** A line is cut to this length before it is read. */
 export const MAX_LINE = 300;

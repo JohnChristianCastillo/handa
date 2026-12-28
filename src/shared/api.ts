@@ -1,5 +1,6 @@
 // Response and request shapes shared by the Worker and the client.
 
+import type { Scale } from "./amounts";
 import type { Course, Theme } from "./rules";
 
 export interface ApiError {
@@ -206,6 +207,63 @@ export interface OwnRecipeResponse extends RecipeRoom, Visitor {
 /** GET /api/recipes/export: all my own recipes in full, and nobody else's. */
 export interface OwnRecipesExportResponse {
   recipes: OwnRecipe[];
+}
+
+// ---------- kitchen ----------
+
+/** An ingredient of a meal's recipe as it is now. The amount is the recipe's: the meal's scale is not in it yet. */
+export interface MealIngredient extends RecipeIngredient {
+  /** Who ticked it for this meal. Null: still to buy. */
+  gotBy: PersonRef | null;
+  gotAt: number | null;
+}
+
+export interface KitchenMeal {
+  id: string;
+  name: string;
+  /** Null for a meal without a recipe, also when its recipe can no longer be read in this kitchen. */
+  recipeId: string | null;
+  scale: Scale;
+  /** "2026-12-25" in Brussels, or null: a ticked recipe without a day. */
+  day: string | null;
+  /** "Lunch", or null. */
+  title: string | null;
+  ingredients: MealIngredient[];
+  addedBy: PersonRef;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Something added to the kitchen's list by hand. */
+export interface KitchenItem {
+  id: string;
+  name: string;
+  amount: string | null;
+  addedBy: PersonRef;
+  gotBy: PersonRef | null;
+  gotAt: number | null;
+  createdAt: number;
+}
+
+/** GET /api/kitchen, and the answer to every write there. */
+export interface KitchenResponse extends Visitor {
+  /** Today in Brussels, as the server sees it. */
+  today: string;
+  /** Not done, and without a day or from today on. Those without a day first, then by day. */
+  meals: KitchenMeal[];
+  items: KitchenItem[];
+  /** What is usually at home, as `matchKey` of the name. */
+  pantry: string[];
+  /** Who uses this kitchen. */
+  people: PersonRef[];
+}
+
+/** One tick. It says how it should be, so sending it again changes nothing. */
+export type KitchenMark = { mealId: string; ingredientId: string; got: boolean } | { itemId: string; got: boolean };
+
+/** PUT /api/kitchen/got. `skipped`: marks for something that is no longer there. */
+export interface KitchenGotResponse extends KitchenResponse {
+  skipped: KitchenMark[];
 }
 
 // ---------- admin API ----------

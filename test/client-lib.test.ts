@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Idea, PersonRef, ShoppingItem } from "../src/shared/api";
 import type { Course } from "../src/shared/rules";
-import { brusselsParts, formatWhen, fromBrussels } from "../src/client/lib/dates";
+import { brusselsParts } from "../src/shared/dates";
+import { matchKey } from "../src/shared/names";
+import { formatWhen, fromBrussels } from "../src/client/lib/dates";
 import { ideasByCourse, moveItem, stillOpenSentence, withCourseOrder } from "../src/client/lib/party";
 import { pastedImage, type PasteData } from "../src/client/lib/paste";
 import {
@@ -9,7 +11,6 @@ import {
   dishIngredients,
   ingredientNames,
   itemLine,
-  matchKey,
   mergedLine,
   mergeItems,
   splitItems,

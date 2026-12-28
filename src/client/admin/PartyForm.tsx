@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import type { Party } from "../../shared/api";
 import { DEFAULT_LOCK_BEFORE_MS, LIMITS, THEMES, type Theme } from "../../shared/rules";
 import { t } from "../i18n";
-import { brusselsParts, formatWhen, fromBrussels } from "../lib/dates";
+import { brusselsParts } from "../../shared/dates";
+import { formatWhen, fromBrussels } from "../lib/dates";
 import { useNow } from "../lib/useApiData";
 import { SelectField, TextField } from "../components/Field";
 

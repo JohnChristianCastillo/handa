@@ -1,4 +1,5 @@
 import type { Idea, PersonRef, ShoppingItem } from "../../shared/api";
+import { matchKey } from "../../shared/names";
 import { joinList, t } from "../i18n";
 import { ideasByCourse } from "./party";
 
@@ -97,11 +98,6 @@ export function itemLine(item: ShoppingItem, meId: string, withDish: boolean): s
 export function deleteIngredientsText(items: readonly ShoppingItem[]): string {
   const kept = items.some((item) => item.boughtAt !== null || item.gettingBy !== null);
   return kept ? t("confirm.deleteIngredientsKept") : t("confirm.deleteIngredients");
-}
-
-/** How ingredients match: on the name alone, ignoring upper and lower case and extra spaces. */
-export function matchKey(name: string): string {
-  return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 /** The names to suggest: every ingredient name in the party once, in the spelling used first, by name. */

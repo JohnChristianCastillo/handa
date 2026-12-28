@@ -35,6 +35,7 @@ import { googleConfig } from "../lib/google";
 import { linkSecret } from "../lib/links";
 import { logout, participantAuth, type ParticipantVariables } from "./auth";
 import { photoResponse, readPhotoUpload } from "./photoFiles";
+import { kitchenRoutes } from "./kitchen";
 import { recipeRoutes } from "./recipes";
 import { visitorOf } from "./visitor";
 
@@ -134,8 +135,9 @@ export function participantRoutes() {
   api.use("/parties/*", participantAuth);
   api.on(["POST", "PATCH", "PUT", "DELETE"], "/parties/*", rateLimit("WRITE_LIMIT"));
 
-  // My own recipes, behind their own guard: login first, then Kitchen access.
+  // My own recipes and the kitchen, behind their own guard: login first, then Kitchen access.
   api.route("/recipes", recipeRoutes());
+  api.route("/kitchen", kitchenRoutes());
 
   api.get("/me", async (c) => {
     const me = c.get("me");
