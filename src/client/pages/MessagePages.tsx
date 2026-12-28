@@ -4,49 +4,49 @@ import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { GoogleButton } from "../components/GoogleButton";
 import { t, type StringKey } from "../i18n";
-import { Message, Shell } from "./Shell";
+import { Message, OpenShell } from "./Shell";
 
 export function LinkInvalidPage() {
   return (
-    <Shell>
+    <OpenShell>
       <Message title={t("message.linkInvalidTitle")}>
         <p>{t("message.linkInvalid")}</p>
       </Message>
-    </Shell>
+    </OpenShell>
   );
 }
 
 export function TooManyTriesPage() {
   return (
-    <Shell>
+    <OpenShell>
       <Message title={t("message.tooManyTitle")}>
         <p>{t("message.tooMany")}</p>
       </Message>
-    </Shell>
+    </OpenShell>
   );
 }
 
 /** The old link of someone who connected Google. */
 export function LinkReplacedPage() {
   return (
-    <Shell>
+    <OpenShell>
       <Message title={t("message.linkReplacedTitle")}>
         <p>{t("message.linkReplaced")}</p>
         <div className="hd-actions">
           <GoogleButton purpose="login" />
         </div>
       </Message>
-    </Shell>
+    </OpenShell>
   );
 }
 
 export function NotConnectedPage() {
   return (
-    <Shell>
+    <OpenShell>
       <Message title={t("message.notConnectedTitle")}>
         <p>{t("message.notConnected")}</p>
       </Message>
-    </Shell>
+    </OpenShell>
   );
 }
 
@@ -66,7 +66,7 @@ export function GoogleProblemPage() {
   const problem = GOOGLE_PROBLEMS[params.get("reason") ?? ""] ?? GOOGLE_PROBLEMS["expired"]!;
   const purpose = params.get("for") === "connect" ? "connect" : "login";
   return (
-    <Shell>
+    <OpenShell>
       <Message title={t("message.googleTitle")}>
         <p>{t(problem.text)}</p>
         <p>
@@ -78,20 +78,20 @@ export function GoogleProblemPage() {
           )}
         </p>
       </Message>
-    </Shell>
+    </OpenShell>
   );
 }
 
 export function NotFoundPage() {
   return (
-    <Shell>
+    <OpenShell>
       <Message title={t("message.notFoundTitle")}>
         <p>{t("message.notFound")}</p>
         <p>
           <Link to="/">{t("message.home")}</Link>
         </p>
       </Message>
-    </Shell>
+    </OpenShell>
   );
 }
 
@@ -119,24 +119,24 @@ export function StopEmailsPage() {
 
   if (!token) {
     return (
-      <Shell>
+      <OpenShell>
         <Message title={t("stopEmails.title")}>
           <p>{t("stopEmails.invalid")}</p>
         </Message>
-      </Shell>
+      </OpenShell>
     );
   }
   if (state === "done") {
     return (
-      <Shell>
+      <OpenShell>
         <Message title={t("stopEmails.doneTitle")}>
           <p>{t("stopEmails.done")}</p>
         </Message>
-      </Shell>
+      </OpenShell>
     );
   }
   return (
-    <Shell>
+    <OpenShell>
       <Message title={t("stopEmails.title")}>
         <p>{t("stopEmails.body")}</p>
         {error ? (
@@ -150,6 +150,6 @@ export function StopEmailsPage() {
           </button>
         </div>
       </Message>
-    </Shell>
+    </OpenShell>
   );
 }

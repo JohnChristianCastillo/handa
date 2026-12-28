@@ -16,7 +16,7 @@ import { useToast } from "../components/Toast";
 import { WEB } from "./Recipe";
 import { RecipeFormDialog } from "./RecipeForm";
 import { LimitLine } from "./RecipesPage";
-import { Loading, Message, Shell, SignedOut } from "./Shell";
+import { Loading, Message, OpenShell, Shell, SignedOut } from "./Shell";
 
 /** `/recipes/:recipeId`: one recipe to cook from, and for its owner to change. */
 export function RecipePage({ recipeId }: { recipeId: string }) {
@@ -32,17 +32,18 @@ export function RecipePage({ recipeId }: { recipeId: string }) {
   const code = state.error instanceof ApiRequestError ? state.error.code : "";
   if (code === "not_found") {
     return (
-      <Shell>
+      <OpenShell>
         <Message title={t("recipes.notFoundTitle")}>
           <p>{t("recipes.notFound")}</p>
           <p>
             <Link to="/">{t("message.home")}</Link>
           </p>
         </Message>
-      </Shell>
+      </OpenShell>
     );
   }
-  return <Shell>{code === "not_logged_in" ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
+  const signedOut = code === "not_logged_in";
+  return <Shell visitor={signedOut ? null : undefined}>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
 }
 
 const SCALE_OPTIONS = SCALES.map((value) => ({ value, label: value === "0.5" ? "½x" : `${value}x` }));
@@ -100,7 +101,7 @@ function RecipeView({ data, reload, setData }: RecipeViewProps) {
     });
 
   return (
-    <Shell me={me} kitchen section="recipes">
+    <Shell visitor={data} area="kitchen">
       {recipe.photoId ? (
         <img className="hd-recipe-photo" src={recipePhotoUrl(recipe.id, recipe.photoId, "full")} alt={t("recipes.photoOf", { name: recipe.name })} />
       ) : null}

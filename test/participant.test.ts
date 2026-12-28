@@ -17,17 +17,6 @@ import {
   RATE_LIMIT_TEST_TIMEOUT,
 } from "./helpers";
 
-describe("participant: who I am", () => {
-  it("says whether I am the host", async () => {
-    const [host, guest] = await addPeople("Host", "Guest");
-    await createParty({ guests: [host!, guest!] });
-    await adminJson(`/people/${host!.id}/me`, { method: "POST" });
-    const isHost = async (cookie: string) => (await apiJson<MeResponse>("/me", { cookie })).isHost;
-    expect(await isHost(await loginAs(host!))).toBe(true);
-    expect(await isHost(await loginAs(guest!))).toBe(false);
-  });
-});
-
 describe("participant: my parties", () => {
   it("lists upcoming and earlier parties with my own dishes only", async () => {
     const [ana, ben] = await addPeople("Ana", "Ben");

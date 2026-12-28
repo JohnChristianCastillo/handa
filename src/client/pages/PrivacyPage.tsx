@@ -1,10 +1,10 @@
 import { t } from "../i18n";
-import { Shell } from "./Shell";
+import { OpenShell } from "./Shell";
 
 /** `/privacy`: public, readable without logging in. Google asks for it before the app can be published. */
 export function PrivacyPage() {
   return (
-    <Shell>
+    <OpenShell>
       <article className="hd-message hd-prose on-ground">
         <h1 className="hd-title">{t("privacy.title")}</h1>
         <p className="hd-lead">{t("privacy.about")}</p>
@@ -33,6 +33,6 @@ export function PrivacyPage() {
           {t("privacy.remove")} <a href="https://johnchristiancastillo.com">{t("privacy.site")}</a>.
         </p>
       </article>
-    </Shell>
+    </OpenShell>
   );
 }

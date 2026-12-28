@@ -30,7 +30,8 @@ export function RecipesPage() {
   }
   const code = state.error instanceof ApiRequestError ? state.error.code : "";
   if (code === "not_found") return <NotFoundPage />;
-  return <Shell>{code === "not_logged_in" ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
+  const signedOut = code === "not_logged_in";
+  return <Shell visitor={signedOut ? null : undefined}>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
 }
 
 /** Kept while the app is open, so coming back from a recipe shows the same list. */
@@ -40,6 +41,7 @@ const COURSE_FILTER = [{ value: "", label: t("recipes.allCourses") }, ...COURSE_
 
 function RecipeList({ data }: { data: OwnRecipesResponse }) {
   const { me, recipes, count, limit } = data;
+  const shared = recipes.length > count;
   const navigate = useNavigate();
   const toast = useToast();
   const [filter, setFilterState] = useState(lastFilter);
@@ -50,9 +52,42 @@ function RecipeList({ data }: { data: OwnRecipesResponse }) {
     setFilterState(lastFilter);
   }
 
+  const addDialog = (
+    <RecipeFormDialog
+      open={adding}
+      recipe={null}
+      onClose={() => setAdding(false)}
+      onSaved={({ recipe }) => {
+        toast(t("idea.added", { name: recipe.name }));
+        navigate(`/recipes/${recipe.id}`);
+      }}
+    />
+  );
+
+  // A kitchen without recipes welcomes; "Look at shared recipes" opens the list on "All".
+  if (count === 0 && (filter.mineOnly || !shared)) {
+    return (
+      <Shell visitor={data} area="kitchen">
+        <h1 className="hd-title on-ground">{t("kitchen.title")}</h1>
+        <p className="hd-lead on-ground">{t("kitchen.about")}</p>
+        <div className="hd-actions hd-kitchen-welcome on-ground">
+          <button type="button" className="hd-btn hd-btn--quiet" onClick={() => setAdding(true)}>
+            {t("kitchen.addFirst")}
+          </button>
+          {shared ? (
+            <button type="button" className="hd-btn hd-btn--text" onClick={() => setFilter({ text: "", course: "", mineOnly: false })}>
+              {t("kitchen.lookShared")}
+            </button>
+          ) : null}
+        </div>
+        {addDialog}
+      </Shell>
+    );
+  }
+
   const shown = filterRecipes(recipes, filter, me.id);
   return (
-    <Shell me={me} kitchen section="recipes">
+    <Shell visitor={data} area="kitchen">
       <h1 className="hd-title on-ground">{t("recipes.title")}</h1>
       {count < limit ? (
         <button type="button" className="hd-btn hd-btn--quiet" onClick={() => setAdding(true)}>
@@ -100,23 +135,13 @@ function RecipeList({ data }: { data: OwnRecipesResponse }) {
         {shown.length === 0 ? <li className="hd-empty">{emptyText(data, filter)}</li> : null}
       </ul>
 
-      <RecipeFormDialog
-        open={adding}
-        recipe={null}
-        onClose={() => setAdding(false)}
-        onSaved={({ recipe }) => {
-          toast(t("idea.added", { name: recipe.name }));
-          navigate(`/recipes/${recipe.id}`);
-        }}
-      />
+      {addDialog}
     </Shell>
   );
 }
 
-function emptyText({ count, recipes, me }: OwnRecipesResponse, filter: RecipeFilter): string {
-  if (recipes.length === 0) return t("recipes.none");
+function emptyText({ recipes, me }: OwnRecipesResponse, filter: RecipeFilter): string {
   if (!filter.mineOnly) return t("recipes.noMatch");
-  if (count === 0) return t("recipes.noneMine");
   // Only say "look in All" when that helps.
   return filterRecipes(recipes, { ...filter, mineOnly: false }, me.id).length > 0 ? t("recipes.noMatchMine") : t("recipes.noMatch");
 }

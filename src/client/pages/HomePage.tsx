@@ -9,7 +9,7 @@ import { LoadError } from "../components/LoadError";
 import { ConnectLine } from "./Google";
 import { Loading, Shell, SignedOut } from "./Shell";
 
-/** `/`, and `/parties` for people with Kitchen: your parties, or how to get in when this device has no login. */
+/** Your parties, or how to get in without a login: at `/`, and at `/parties` for people with Kitchen, whose home is their kitchen. */
 export function HomePage() {
   const { state } = useApiData<MeResponse>("/api/me");
   const { pathname } = useLocation();
@@ -23,13 +23,13 @@ export function HomePage() {
   }
   if (state.status === "error") {
     const signedOut = state.error instanceof ApiRequestError && state.error.code === "not_logged_in";
-    return <Shell>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
+    return <Shell visitor={signedOut ? null : undefined}>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
   }
 
-  const { me, google, kitchen, upcoming, earlier, now } = state.data;
-  if (!kitchen && pathname !== "/") return <Navigate to="/" replace />;
+  const { google, kitchen, upcoming, earlier, now } = state.data;
+  if (kitchen !== (pathname !== "/")) return <Navigate to={kitchen ? "/recipes" : "/"} replace />;
   return (
-    <Shell me={me} kitchen={kitchen} section="parties" atHome>
+    <Shell visitor={state.data} area="parties" atHome>
       <h1 className="hd-title on-ground">{t("home.title")}</h1>
       {google.available && !google.email ? <ConnectLine /> : null}
       {upcoming.length === 0 ? <p className="hd-lead on-ground">{t("home.none")}</p> : null}

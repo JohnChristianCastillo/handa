@@ -27,7 +27,7 @@ import { LoadError } from "../components/LoadError";
 import { PhotoButton, PhotoView } from "../components/Photo";
 import { useToast } from "../components/Toast";
 import { IdeaForm, type IdeaValues } from "./IdeaForm";
-import { Loading, Message, Shell, SignedOut } from "./Shell";
+import { Loading, Message, OpenShell, Shell, SignedOut } from "./Shell";
 import { PhotoRecipeDialog, RecipeDialog, type RecipeValues } from "./Recipe";
 import { IngredientsDialog, ShoppingList } from "./ShoppingList";
 
@@ -49,18 +49,18 @@ export function PartyPage({ tab }: { tab: PartyTab }) {
     const code = state.error instanceof ApiRequestError ? state.error.code : "";
     if (code === "not_logged_in") {
       return (
-        <Shell>
+        <Shell visitor={null}>
           <SignedOut />
         </Shell>
       );
     }
     if (code === "not_found") {
       return (
-        <Shell>
+        <OpenShell>
           <Message title={t("party.notFoundTitle")}>
             <p>{t("party.notFound")}</p>
           </Message>
-        </Shell>
+        </OpenShell>
       );
     }
     return (
@@ -319,7 +319,7 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
   const confirmIngredients = confirmIdea ? dishIngredients(items, confirmIdea.id).items : [];
 
   return (
-    <Shell theme={party.theme} me={me} kitchen={view.kitchen}>
+    <Shell theme={party.theme} visitor={view} area="parties">
       <div className="on-ground">
         <h1 className="hd-title">{party.name}</h1>
         <p className="hd-when">{formatWhen(party.startsAt, now)}</p>

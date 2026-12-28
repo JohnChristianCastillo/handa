@@ -93,16 +93,20 @@ export interface MyParty extends Party {
   myDishes: { id: string; name: string; course: Course }[];
 }
 
-export interface MeResponse {
+/** Who is logged in and which areas of Handa they have besides Parties, for the header of every page. */
+export interface Visitor {
   me: PersonRef;
-  /** Whether I am the host ("This is me" on the People page), for the link to the admin pages. */
-  isHost: boolean;
+  /** Whether I have Kitchen: my own recipes. */
+  kitchen: boolean;
+  /** Whether to show me the way to the admin pages, which check the admin login themselves. */
+  isAdmin: boolean;
+}
+
+export interface MeResponse extends Visitor {
   /** Whether Google login is on here, and the connected address (null: not connected). */
   google: { available: boolean; email: string | null };
   /** Whether I get party emails (only sent when Google is connected). */
   emails: { on: boolean };
-  /** Whether I have Kitchen: my own recipes. */
-  kitchen: boolean;
   upcoming: MyParty[];
   earlier: MyParty[];
   now: number;
@@ -123,12 +127,9 @@ export interface LoginOptionsResponse {
   google: boolean;
 }
 
-export interface ParticipantPartyResponse extends PartyView {
-  me: PersonRef;
+export interface ParticipantPartyResponse extends PartyView, Visitor {
   /** True when I am the host (John), who may change anyone's shopping items. */
   meIsHost: boolean;
-  /** Whether I have Kitchen, for the links in the header. */
-  kitchen: boolean;
 }
 
 /** One write on several items at once (a merged row): POST /api/parties/:partyId/shopping/many. */
@@ -194,13 +195,11 @@ export interface RecipeRoom {
 }
 
 /** GET /api/recipes: mine, those of my kitchen and the shared ones. */
-export interface OwnRecipesResponse extends RecipeRoom {
-  me: PersonRef;
+export interface OwnRecipesResponse extends RecipeRoom, Visitor {
   recipes: OwnRecipeSummary[];
 }
 
-export interface OwnRecipeResponse extends RecipeRoom {
-  me: PersonRef;
+export interface OwnRecipeResponse extends RecipeRoom, Visitor {
   recipe: OwnRecipe;
 }
 

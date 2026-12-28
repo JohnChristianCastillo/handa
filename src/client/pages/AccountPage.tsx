@@ -5,6 +5,7 @@ import { t } from "../i18n";
 import { api, ApiRequestError } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { useApiData } from "../lib/useApiData";
+import { rememberVisitor } from "../lib/visitor";
 import { CheckboxField } from "../components/Field";
 import { GoogleButton } from "../components/GoogleButton";
 import { LoadError } from "../components/LoadError";
@@ -36,11 +37,11 @@ export function AccountPage() {
   }
   if (state.status === "error") {
     const signedOut = state.error instanceof ApiRequestError && state.error.code === "not_logged_in";
-    return <Shell>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
+    return <Shell visitor={signedOut ? null : undefined}>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
   }
 
   const data = state.data;
-  const { me, isHost, google, emails, kitchen } = data;
+  const { me, google, emails } = data;
 
   async function setEmails(on: boolean) {
     setBusy(true);
@@ -59,6 +60,7 @@ export function AccountPage() {
     setBusy(true);
     try {
       await api<void>("/api/logout", { method: "POST" });
+      rememberVisitor(null);
       navigate("/", { replace: true });
     } catch (error) {
       toast(errorMessage(error), "error");
@@ -67,7 +69,7 @@ export function AccountPage() {
   }
 
   return (
-    <Shell me={me} kitchen={kitchen} atAccount>
+    <Shell visitor={data} atAccount>
       <h1 className="hd-title on-ground">{t("account.title")}</h1>
       <section className="hd-account">
         <dl className="hd-account-list">
@@ -113,14 +115,6 @@ export function AccountPage() {
           <p className="hd-account-hint">{google.email ? t("account.logoutGoogle") : t("account.logoutLink")}</p>
         </div>
       </section>
-      {isHost ? (
-        // A full page load, not a router link: only then does Cloudflare Access ask for the admin login.
-        <p className="on-ground">
-          <a href="/admin" className="hd-tab">
-            {t("account.admin")}
-          </a>
-        </p>
-      ) : null}
     </Shell>
   );
 }

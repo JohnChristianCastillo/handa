@@ -19,6 +19,11 @@ const VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false },
   { name: "phone", width: 390, height: 844, deviceScaleFactor: 2, isMobile: true },
 ];
+/** Extra widths for shots with `narrow: true`. */
+const NARROW_VIEWPORTS = [
+  { name: "360", width: 360, height: 740, deviceScaleFactor: 2, isMobile: true },
+  { name: "320", width: 320, height: 640, deviceScaleFactor: 2, isMobile: true },
+];
 
 // ---------- made-up data ----------
 
@@ -111,7 +116,7 @@ const ownRecipes = [
 
 /** The recipe answers; `kitchen` is "empty", "full" or true. */
 function kitchenAnswer(pathname, kitchen) {
-  const recipes = kitchen === "empty" ? [] : ownRecipes;
+  const recipes = kitchen === "empty" ? [] : kitchen === "shared" ? ownRecipes.filter((one) => one.owner !== anna) : ownRecipes;
   const room = { me: anna, count: kitchen === "full" ? 60 : recipes.filter((one) => one.owner === anna).length, limit: 60 };
   if (pathname === "/api/recipes") {
     const list = recipes.map(({ ingredients, ...one }) => ({ ...one, hasPhoto: one.photoId !== null, ingredientNames: ingredients.map((row) => row.name) }));
@@ -230,7 +235,7 @@ function adminEmails(view) {
 }
 
 /** The API answer for a path, as [status, body]. */
-function answer(pathname, { signedOut, host = false, connected = false, kitchen = false }) {
+function answer(pathname, { signedOut, host = false, admin = false, connected = false, kitchen = false }) {
   const photo = /^\/api\/(?:parties|recipes)\/[\w-]+\/photos\/([\w-]+)(\/thumb)?$/.exec(pathname);
   if (photo) {
     const svg = photoSvg(photo[1], Boolean(photo[2]));
@@ -238,22 +243,25 @@ function answer(pathname, { signedOut, host = false, connected = false, kitchen 
   }
   const recipe = /^\/api\/parties\/[\w-]+\/ideas\/([\w-]+)\/recipe$/.exec(pathname);
   if (recipe) return [200, { recipe: RECIPES[recipe[1]] ?? null }];
-  if (kitchen && pathname.startsWith("/api/recipes")) return kitchenAnswer(pathname, kitchen);
+  if (kitchen && pathname.startsWith("/api/recipes")) {
+    const [status, body] = kitchenAnswer(pathname, kitchen);
+    return [status, { ...body, kitchen: true, isAdmin: admin }];
+  }
   if (pathname === "/api/me") {
     if (signedOut) return [401, { error: "not_logged_in" }];
-    return [200, { ...me, isHost: host, kitchen: Boolean(kitchen), ...(connected ? { google: { available: true, email: "anna@example.com" } } : {}) }];
+    return [200, { ...me, isAdmin: admin, kitchen: Boolean(kitchen), ...(connected ? { google: { available: true, email: "anna@example.com" } } : {}) }];
   }
   if (pathname === "/api/me/email-status") return [200, connected ? { status: "waiting", email: "anna@example.com" } : { status: null, email: null }];
   if (pathname === "/api/login-options") return [200, { google: true }];
   const participant = /^\/api\/parties\/([\w-]+)$/.exec(pathname);
   if (participant) {
     const view = parties[participant[1]];
-    return view ? [200, { ...view, me: anna, meIsHost: host, kitchen: Boolean(kitchen), now }] : [404, { error: "not_found" }];
+    return view ? [200, { ...view, me: anna, meIsHost: host, isAdmin: admin, kitchen: Boolean(kitchen), now }] : [404, { error: "not_found" }];
   }
   if (pathname === "/api/admin/people") return [200, adminPeople];
   if (pathname === "/api/admin/parties") return [200, adminParties];
-  const admin = /^\/api\/admin\/parties\/([\w-]+)$/.exec(pathname);
-  if (admin && parties[admin[1]]) return [200, { ...parties[admin[1]], emails: adminEmails(parties[admin[1]]), now }];
+  const adminParty = /^\/api\/admin\/parties\/([\w-]+)$/.exec(pathname);
+  if (adminParty && parties[adminParty[1]]) return [200, { ...parties[adminParty[1]], emails: adminEmails(parties[adminParty[1]]), now }];
   return [404, { error: "not_found" }];
 }
 
@@ -276,7 +284,6 @@ const SHOTS = [
   { name: "google-connected", path: "/connected?next=/p/mixed", connected: true },
   { name: "google-link-replaced", path: "/link-replaced" },
   { name: "account", path: "/account" },
-  { name: "account-host", path: "/account", host: true },
   { name: "account-connected", path: "/account", connected: true },
   { name: "home-connected", path: "/", connected: true },
   { name: "privacy", path: "/privacy", signedOut: true },
@@ -337,7 +344,9 @@ const SHOTS = [
   { name: "kitchen-recipes", path: "/recipes", kitchen: true },
   { name: "kitchen-recipes-all", path: "/recipes", kitchen: true, click: "All", fill: ["Search names and ingredients", "garlic"] },
   { name: "kitchen-recipes-no-match", path: "/recipes", kitchen: true, fill: ["Search names and ingredients", "ginger"], fullPage: false },
-  { name: "kitchen-recipes-empty", path: "/recipes", kitchen: "empty" },
+  { name: "kitchen-welcome", path: "/recipes", kitchen: "empty" },
+  { name: "kitchen-welcome-shared", path: "/recipes", kitchen: "shared", narrow: true },
+  { name: "kitchen-look-shared", path: "/recipes", kitchen: "shared", click: "Look at shared recipes" },
   { name: "kitchen-recipes-full", path: "/recipes", kitchen: "full" },
   { name: "kitchen-recipe", path: "/recipes/adobo", kitchen: true },
   { name: "kitchen-recipe-scaled", path: "/recipes/adobo", kitchen: true, click: "2x" },
@@ -355,6 +364,17 @@ const SHOTS = [
   { name: "kitchen-parties", path: "/parties", kitchen: true },
   { name: "kitchen-account", path: "/account", kitchen: true },
   { name: "kitchen-party", path: "/p/mixed", kitchen: true, fullPage: false },
+  ...["mixed-everyday", "mixed", "mixed-newyear"].flatMap((id) => [
+    { name: `nav-two-${id}`, path: `/p/${id}`, kitchen: true, fullPage: false, narrow: true },
+    { name: `nav-two-still-${id}`, path: `/p/${id}`, kitchen: true, reducedMotion: "reduce", fullPage: false, narrow: true },
+    { name: `nav-three-${id}`, path: `/p/${id}`, kitchen: true, admin: true, fullPage: false, narrow: true },
+  ]),
+  { name: "nav-home", path: "/", kitchen: true, admin: true, fullPage: false, narrow: true },
+  { name: "nav-parties-admin", path: "/", admin: true, fullPage: false },
+  { name: "nav-account", path: "/account", kitchen: true, admin: true, fullPage: false },
+  { name: "nav-privacy", path: "/privacy", kitchen: true, fullPage: false },
+  { name: "nav-admin-people", path: "/admin/people", kitchen: true, admin: true, fullPage: false, narrow: true },
+  { name: "nav-admin-no-login", path: "/admin", signedOut: true, fullPage: false, narrow: true },
   { name: "admin-parties", path: "/admin" },
   { name: "admin-people", path: "/admin/people" },
   { name: "admin-people-rename", path: "/admin/people", click: "Rename", fullPage: false },
@@ -380,9 +400,9 @@ async function main() {
   let count = 0;
 
   try {
-    for (const viewport of VIEWPORTS) {
+    for (const viewport of [...VIEWPORTS, ...NARROW_VIEWPORTS]) {
       const { name: viewportName, width, height, ...device } = viewport;
-      for (const shot of SHOTS.filter((s) => !process.env.SHOTS_ONLY || s.name.startsWith(process.env.SHOTS_ONLY))) {
+      for (const shot of SHOTS.filter((s) => (s.narrow || !NARROW_VIEWPORTS.includes(viewport)) && (!process.env.SHOTS_ONLY || s.name.startsWith(process.env.SHOTS_ONLY)))) {
         const context = await browser.newContext({
           viewport: { width, height },
           hasTouch: device.isMobile,

@@ -12,6 +12,7 @@ import * as people from "../store/people";
 import * as photos from "../store/photos";
 import { participantAuth, type ParticipantVariables } from "./auth";
 import { photoResponse, readPhotoUpload } from "./photoFiles";
+import { visitorOf } from "./visitor";
 
 type RecipeEnv = { Bindings: Env; Variables: ParticipantVariables };
 type RecipeContext = Context<RecipeEnv>;
@@ -39,11 +40,12 @@ async function recipeResponse(c: RecipeContext, recipeId: string, status: 200 | 
   const found = await recipes.getOwnRecipe(c.env.DB, recipeId);
   if (!found || canReadRecipe(viewer(c), found.facts)) return apiError(c, 404, "not_found");
   const me = c.get("me");
-  const [names, room] = await Promise.all([
+  const [names, room, visitor] = await Promise.all([
     people.namesById(c.env.PEOPLE, [found.recipe.ownerId]),
     recipes.recipeCount(c.env.DB, me.id),
+    visitorOf(c.env, me),
   ]);
-  return c.json<OwnRecipeResponse>({ me, recipe: recipes.withOwner(found.recipe, names), ...room }, status);
+  return c.json<OwnRecipeResponse>({ ...visitor, recipe: recipes.withOwner(found.recipe, names), ...room }, status);
 }
 
 /** Recipes of a person, mounted at /api/recipes. */
@@ -55,11 +57,15 @@ export function recipeRoutes() {
 
   api.get("/", async (c) => {
     const me = c.get("me");
-    const [found, room] = await Promise.all([recipes.listRecipes(c.env.DB, me.id), recipes.recipeCount(c.env.DB, me.id)]);
+    const [found, room, visitor] = await Promise.all([
+      recipes.listRecipes(c.env.DB, me.id),
+      recipes.recipeCount(c.env.DB, me.id),
+      visitorOf(c.env, me),
+    ]);
     const readable = found.filter(({ facts }) => canReadRecipe(viewer(c), facts) === null).map(({ summary }) => summary);
     const names = await people.namesById(c.env.PEOPLE, readable.map((recipe) => recipe.ownerId));
     return c.json<OwnRecipesResponse>({
-      me,
+      ...visitor,
       recipes: readable.map((recipe) => recipes.withOwner(recipe, names)),
       ...room,
     });

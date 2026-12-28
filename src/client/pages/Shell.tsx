@@ -1,68 +1,57 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link } from "react-router";
-import type { LoginOptionsResponse, PersonRef } from "../../shared/api";
+import type { LoginOptionsResponse, MeResponse, Visitor } from "../../shared/api";
+import { AreaBar } from "../components/AreaBar";
 import { GoogleButton } from "../components/GoogleButton";
 import { t } from "../i18n";
 import { useApiData } from "../lib/useApiData";
+import { areasOf, rememberedVisitor, rememberVisitor, type Area } from "../lib/visitor";
 import { ThemeRoot } from "../themes/ThemeRoot";
 
 interface ShellProps {
   theme?: string | undefined;
-  /** The logged-in person, for "Hi {name}." and the way back to their parties. */
-  me?: PersonRef | undefined;
-  /** The person has Kitchen: the main navigation, or on a party page the way back to it. */
-  kitchen?: boolean;
-  /** Which part of the main navigation this page is. */
-  section?: Section;
+  /**
+   * The logged-in person and their areas. Null: nobody, or nothing to show for
+   * them. Left out while that is not known: then the last known header stays.
+   */
+  visitor?: Visitor | null | undefined;
+  /** The area this page is in. */
+  area?: Area;
   /** Leave out the link to your parties (on that page itself). */
   atHome?: boolean;
-  /** Leave out the link to the account page (on that page itself). */
+  /** This is the account page. */
   atAccount?: boolean;
   children: ReactNode;
 }
 
-type Section = "recipes" | "parties";
-
-const SECTIONS: readonly { section: Section; to: string }[] = [
-  { section: "recipes", to: "/recipes" },
-  { section: "parties", to: "/parties" },
-];
-
-/** The main navigation of people with Kitchen: plain links, drawn like the party tabs. */
-function MainNav({ current }: { current: Section | undefined }) {
-  return (
-    <nav className="hd-tabs on-ground" aria-label={t("nav.label")}>
-      {SECTIONS.map(({ section, to }) => (
-        <Link key={section} to={to} className="hd-tab" aria-current={section === current ? "page" : undefined}>
-          {t(`nav.${section}`)}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
-/** A participant page: header, content, footer, in the party's theme. Only party pages have a theme. */
-export function Shell({ theme, me, kitchen = false, section, atHome, atAccount, children }: ShellProps) {
-  const onParty = theme !== undefined;
-  // The main navigation already has the way to your parties.
-  const withNav = kitchen && !onParty;
+/**
+ * A participant page: header, content, footer, in the party's theme. People with
+ * more than one area get the area switch; the others their name and two links.
+ */
+export function Shell({ theme, visitor, area, atHome, atAccount, children }: ShellProps) {
+  useEffect(() => {
+    if (visitor !== undefined) rememberVisitor(visitor);
+  }, [visitor]);
+  const known = visitor === undefined ? rememberedVisitor() : visitor;
   return (
     <ThemeRoot theme={theme}>
       <div className="hd-page">
-        <header className="hd-header on-ground">
-          <Link to="/" className="hd-wordmark">
-            {t("app.name")}
-          </Link>
-          {me ? (
-            <span className="hd-header-links">
-              <span>{t("header.hi", { name: me.name })}</span>
-              {kitchen && onParty ? <Link to="/recipes">{t("header.kitchen")}</Link> : null}
-              {atHome || withNav ? null : <Link to={kitchen ? "/parties" : "/"}>{t("header.yourParties")}</Link>}
-              {atAccount || (kitchen && onParty) ? null : <Link to="/account">{t("header.account")}</Link>}
-            </span>
-          ) : null}
-        </header>
-        {me && withNav ? <MainNav current={section} /> : null}
+        {known && areasOf(known).length > 1 ? (
+          <AreaBar visitor={known} current={area} atAccount={atAccount} />
+        ) : (
+          <header className="hd-header on-ground">
+            <Link to="/" className="hd-wordmark">
+              {t("app.name")}
+            </Link>
+            {known ? (
+              <span className="hd-header-links">
+                <span>{t("header.hi", { name: known.me.name })}</span>
+                {atHome ? null : <Link to="/">{t("header.yourParties")}</Link>}
+                {atAccount ? null : <Link to="/account">{t("header.account")}</Link>}
+              </span>
+            ) : null}
+          </header>
+        )}
         <main>{children}</main>
         <footer className="hd-footer on-ground">
           <Link to="/privacy">{t("footer.privacy")}</Link>
@@ -70,6 +59,16 @@ export function Shell({ theme, me, kitchen = false, section, atHome, atAccount, 
       </div>
     </ThemeRoot>
   );
+}
+
+/**
+ * A page that also opens without a login (privacy, messages). It looks up who is
+ * here only for the area switch; everyone else sees just the wordmark.
+ */
+export function OpenShell({ children }: { children: ReactNode }) {
+  const { state } = useApiData<MeResponse>("/api/me");
+  const found = state.status === "ready" && areasOf(state.data).length > 1 ? state.data : null;
+  return <Shell visitor={state.status === "loading" ? undefined : found}>{children}</Shell>;
 }
 
 /** Loading text on the ground. */

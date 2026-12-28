@@ -1,6 +1,7 @@
 // Small fetch wrapper for the site's own API. JSON in, JSON out.
 
 import type { ApiError } from "../../shared/api";
+import { rememberVisitor } from "./visitor";
 
 export class ApiRequestError extends Error {
   readonly status: number;
@@ -55,6 +56,7 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
     } catch {
       // Not JSON; keep the generic code.
     }
+    if (error.error === "not_logged_in") rememberVisitor(null);
     throw new ApiRequestError(res.status, error.error, error.names);
   }
   if (res.status === 204) {

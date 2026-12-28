@@ -1069,18 +1069,6 @@ body {
 
 /* ---------- admin: plain lists, no trays ---------- */
 
-.hd-admin-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--hd-space-2) var(--hd-space-4);
-}
-
-.hd-admin-nav a[aria-current="page"] {
-  color: var(--hd-on-ground);
-  text-decoration: none;
-}
-
 .hd-admin-section {
   margin: var(--hd-course-gap) 0 0;
 }
@@ -1290,6 +1278,126 @@ body {
   }
 }
 
+/* ---------- header with areas ---------- */
+
+.hd-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--hd-space-3);
+}
+
+.hd-bar .hd-wordmark {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hd-touch);
+}
+
+/* Pushes the plate, or "Open as me", to the right edge, with or without the wordmark. */
+.hd-bar .hd-me,
+.hd-bar .hd-btn {
+  margin-left: auto;
+}
+
+.hd-areas {
+  display: inline-flex;
+  flex: none;
+}
+
+.on-ground a.hd-area {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hd-touch);
+  padding: 0 var(--hd-space-4);
+  border: var(--hd-line-width) solid var(--hd-input-line);
+  background: var(--hd-surface);
+  color: var(--hd-ink);
+  font-weight: 700;
+  font-size: var(--hd-size-button);
+  text-decoration: none;
+  text-shadow: none;
+}
+
+.on-ground a.hd-area + a.hd-area {
+  margin-left: calc(-1 * var(--hd-line-width));
+}
+
+.on-ground a.hd-area:first-child {
+  border-top-left-radius: var(--hd-control-radius);
+  border-bottom-left-radius: var(--hd-control-radius);
+}
+
+.on-ground a.hd-area:last-child {
+  border-top-right-radius: var(--hd-control-radius);
+  border-bottom-right-radius: var(--hd-control-radius);
+}
+
+.on-ground a.hd-area[aria-current] {
+  background: var(--hd-primary);
+  border-color: var(--hd-primary);
+  color: var(--hd-primary-ink);
+}
+
+/* Your account: a small enamel plate with your first letter. */
+.on-ground a.hd-me {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--hd-space-2);
+  min-height: var(--hd-touch);
+  color: inherit;
+  text-decoration: none;
+}
+
+.hd-me-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hd-me-plate {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--hd-touch);
+  height: var(--hd-touch);
+  border: var(--hd-plate-rim) solid var(--hd-rim);
+  border-radius: 50%;
+  background: var(--hd-surface);
+  color: var(--hd-ink);
+  font-weight: 700;
+  font-size: var(--hd-size-place);
+  text-shadow: none;
+}
+
+@media (max-width: 600px) {
+  .on-ground a.hd-area {
+    padding: 0 var(--hd-space-3);
+  }
+
+  /* The link's label still says the name. */
+  .hd-me-name {
+    display: none;
+  }
+}
+
+/* Three areas need the room here; "Kitchen" leads home too. */
+@media (max-width: 380px) {
+  .hd-bar--three .hd-wordmark {
+    display: none;
+  }
+}
+
+/* Very narrow phones, or large text: the same for two areas. */
+@media (max-width: 340px) {
+  .hd-bar .hd-wordmark {
+    display: none;
+  }
+
+  .on-ground a.hd-area {
+    padding: 0 var(--hd-space-2);
+  }
+}
+
 /* ---------- header links, footer ---------- */
 
 .hd-header-links {
@@ -1495,7 +1603,8 @@ body {
   margin-top: var(--hd-space-2);
 }
 
-.hd-recipe-count .hd-btn--text {
+.hd-recipe-count .hd-btn--text,
+.hd-kitchen-welcome .hd-btn--text {
   color: var(--hd-link-on-ground);
 }
 

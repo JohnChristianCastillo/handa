@@ -72,6 +72,8 @@
 @media (max-width: 600px) {
   .xmas-moon { top: 52px; right: -12px; width: 60px; }
   [data-theme="christmas"] .hd-title { padding-right: 52px; }
+  /* Below the plate of the header with areas. */
+  :root:has(.hd-bar) .xmas-moon { top: 80px; }
 }
 
 /* Santa: the outer element moves left to right, the inner element follows an arc.
@@ -152,4 +154,5 @@
    gap between the header and the title. */
 @media (prefers-reduced-motion: reduce) and (max-width: 600px) {
   .xmas-santa { right: 8px; top: 64px; width: 110px; }
+  :root:has(.hd-bar) .xmas-santa { top: 76px; }
 }
