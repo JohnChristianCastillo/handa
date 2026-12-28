@@ -13,9 +13,14 @@ export function PrivacyPage() {
         <ul>
           <li>{t("privacy.storedName")}</li>
           <li>{t("privacy.storedParty")}</li>
+          <li>{t("privacy.storedRecipes")}</li>
           <li>{t("privacy.storedLogin")}</li>
           <li>{t("privacy.storedGoogle")}</li>
         </ul>
+
+        <h2 className="hd-subheading">{t("privacy.recipesTitle")}</h2>
+        <p>{t("privacy.recipesWho")}</p>
+        <p>{t("privacy.recipesDownload")}</p>
 
         <h2 className="hd-subheading">{t("privacy.whyTitle")}</h2>
         <p>{t("privacy.why")}</p>

@@ -7,7 +7,7 @@ import { errorMessage } from "../lib/errors";
 import { useApiData } from "../lib/useApiData";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
-import { TextAreaField, TextField } from "../components/Field";
+import { CheckboxField, TextAreaField, TextField } from "../components/Field";
 import { Loading } from "../pages/Shell";
 import { LoadError } from "../components/LoadError";
 import { useToast } from "../components/Toast";
@@ -49,6 +49,8 @@ function PeopleAdmin({ people, emailCheck, setData }: PeopleAdminProps) {
   const [lastRenaming, setLastRenaming] = useState<AdminPerson | null>(null);
   const [removing, setRemoving] = useState<AdminPerson | null>(null);
   const [lastRemoving, setLastRemoving] = useState<AdminPerson | null>(null);
+  const [kitchenOff, setKitchenOff] = useState<AdminPerson | null>(null);
+  const [lastKitchenOff, setLastKitchenOff] = useState<AdminPerson | null>(null);
 
   function replacePerson(person: AdminPerson) {
     setData({ emailCheck, people: people.map((p) => (p.id === person.id ? person : p)) });
@@ -125,6 +127,35 @@ function PeopleAdmin({ people, emailCheck, setData }: PeopleAdminProps) {
     } finally {
       setBusy(false);
       setRemoving(null);
+    }
+  }
+
+  async function switchKitchen(person: AdminPerson, on: boolean) {
+    setBusy(true);
+    try {
+      const path = apiPath`/api/admin/people/${person.id}/kitchen`;
+      replacePerson((await api<AdminPersonResponse>(path, { method: on ? "PUT" : "DELETE" })).person);
+      toast(t(on ? "people.kitchenOn" : "people.kitchenOff", { name: person.name }));
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+      setKitchenOff(null);
+    }
+  }
+
+  /** Null goes back to the default. Returns an error to show, or null when saved. */
+  async function saveLimit(person: AdminPerson, recipeLimit: number | null): Promise<string | null> {
+    setBusy(true);
+    try {
+      const path = apiPath`/api/admin/people/${person.id}/kitchen/limit`;
+      replacePerson((await api<AdminPersonResponse>(path, { method: "PUT", body: { recipeLimit } })).person);
+      toast(t("people.limitSaved", { name: person.name, limit: recipeLimit ?? LIMITS.recipesPerPerson }));
+      return null;
+    } catch (error) {
+      return errorMessage(error);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -233,6 +264,23 @@ function PeopleAdmin({ people, emailCheck, setData }: PeopleAdminProps) {
                   {t("people.remove")}
                 </button>
               </div>
+              <div className="hd-admin-kitchen">
+                <CheckboxField
+                  label={t("people.kitchen")}
+                  aria-label={t("people.kitchenFor", { name: person.name })}
+                  checked={person.kitchen}
+                  disabled={busy}
+                  onChange={(event) => {
+                    if (event.target.checked) return void switchKitchen(person, true);
+                    setKitchenOff(person);
+                    setLastKitchenOff(person);
+                  }}
+                />
+                {person.kitchen ? (
+                  // Starts again from the saved number after saving.
+                  <LimitForm key={person.recipeLimit} person={person} busy={busy} onSubmit={(limit) => saveLimit(person, limit)} />
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>
@@ -272,11 +320,68 @@ function PeopleAdmin({ people, emailCheck, setData }: PeopleAdminProps) {
         <p>{t("people.removeBody", { name: lastRemoving?.name ?? "" })}</p>
       </ConfirmDialog>
 
+      <ConfirmDialog
+        open={kitchenOff !== null}
+        title={t("people.kitchenOffTitle", { name: lastKitchenOff?.name ?? "" })}
+        confirmLabel={t("people.kitchenOffYes")}
+        danger
+        busy={busy}
+        onClose={() => setKitchenOff(null)}
+        onConfirm={() => kitchenOff && void switchKitchen(kitchenOff, false)}
+      >
+        <p>{t("people.kitchenOffBody", { name: lastKitchenOff?.name ?? "" })}</p>
+      </ConfirmDialog>
+
       <Dialog open={manual !== null} onClose={() => setManual(null)} title={t("people.copyTitle", { name: lastManual?.name ?? "" })}>
         <p>{t("people.copyManual")}</p>
         <TextField label={t("people.linkLabel")} value={lastManual?.link ?? ""} readOnly onFocus={(event) => event.target.select()} />
       </Dialog>
     </>
+  );
+}
+
+interface LimitFormProps {
+  person: AdminPerson;
+  busy: boolean;
+  onSubmit: (limit: number | null) => Promise<string | null>;
+}
+
+/** "Recipe limit": a number, or empty for the default. */
+function LimitForm({ person, busy, onSubmit }: LimitFormProps) {
+  const saved = person.recipeLimit === null ? "" : String(person.recipeLimit);
+  const [text, setText] = useState(saved);
+  const [error, setError] = useState<string>();
+  const typed = text.trim();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    const limit = typed === "" ? null : Number(typed);
+    if (limit !== null && (!/^\d+$/.test(typed) || limit < 1 || limit > LIMITS.recipesPerPersonMax)) {
+      return setError(t("people.limitInvalid", { max: LIMITS.recipesPerPersonMax }));
+    }
+    setError((await onSubmit(limit)) ?? undefined);
+  }
+
+  return (
+    <form className="hd-admin-limit" onSubmit={(event) => void submit(event)} noValidate>
+      <TextField
+        label={t("people.recipeLimit")}
+        placeholder={t("people.limitDefault", { limit: LIMITS.recipesPerPerson })}
+        value={text}
+        inputMode="numeric"
+        autoComplete="off"
+        error={error}
+        onChange={(event) => {
+          setText(event.target.value);
+          setError(undefined);
+        }}
+      />
+      {typed !== saved ? (
+        <button type="submit" className="hd-btn hd-btn--quiet" disabled={busy}>
+          {t("common.save")}
+        </button>
+      ) : null}
+    </form>
   );
 }
 

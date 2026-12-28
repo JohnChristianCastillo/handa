@@ -1439,3 +1439,197 @@ body {
 .hd-prose li + li {
   margin-top: var(--hd-space-2);
 }
+
+/* ---------- joined buttons: one of a few is chosen ---------- */
+
+.hd-segments {
+  display: inline-flex;
+  justify-self: start;
+}
+
+.hd-segment {
+  min-width: var(--hd-touch);
+  min-height: var(--hd-touch);
+  padding: 0 var(--hd-space-4);
+  border: var(--hd-line-width) solid var(--hd-input-line);
+  background: var(--hd-surface);
+  color: var(--hd-ink);
+  font: 700 var(--hd-size-button) / var(--hd-line-heading) var(--hd-font);
+  cursor: pointer;
+}
+
+.hd-segment + .hd-segment {
+  margin-left: calc(-1 * var(--hd-line-width));
+}
+
+.hd-segment:first-child {
+  border-top-left-radius: var(--hd-control-radius);
+  border-bottom-left-radius: var(--hd-control-radius);
+}
+
+.hd-segment:last-child {
+  border-top-right-radius: var(--hd-control-radius);
+  border-bottom-right-radius: var(--hd-control-radius);
+}
+
+.hd-segment[aria-pressed="true"] {
+  background: var(--hd-primary);
+  border-color: var(--hd-primary);
+  color: var(--hd-primary-ink);
+}
+
+/* The outline of a focused button lies over its neighbours. */
+.hd-segment:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- recipes ---------- */
+
+.hd-recipe-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--hd-space-5);
+  min-height: var(--hd-touch);
+  margin-top: var(--hd-space-2);
+}
+
+.hd-recipe-count .hd-btn--text {
+  color: var(--hd-link-on-ground);
+}
+
+.hd-recipe-limit {
+  margin: 0;
+}
+
+.hd-recipe-filter {
+  display: grid;
+  grid-template-columns: 2fr 1fr auto;
+  gap: var(--hd-space-3) var(--hd-space-4);
+  align-items: end;
+  margin-top: var(--hd-space-3);
+}
+
+.hd-recipe-list {
+  margin-top: var(--hd-space-5);
+}
+
+.hd-recipe-row + .hd-recipe-row {
+  border-top: var(--hd-line-width) solid var(--hd-line);
+}
+
+/* The whole row opens the recipe. */
+.hd-recipe-row-link {
+  min-height: var(--hd-touch);
+  padding: var(--hd-item-pad) 0;
+  color: var(--hd-ink);
+  text-decoration: none;
+}
+
+.hd-recipe-row-link .hd-dish-name {
+  text-decoration: underline;
+  text-decoration-thickness: var(--hd-line-width);
+  text-underline-offset: var(--hd-underline-offset);
+}
+
+.hd-recipe-row-link .hd-plate {
+  cursor: inherit;
+}
+
+.hd-recipe-photo {
+  display: block;
+  box-sizing: border-box;
+  max-width: 100%;
+  max-height: var(--hd-recipe-photo-height);
+  margin-top: var(--hd-space-5);
+  border: var(--hd-plate-rim) solid var(--hd-rim);
+  border-radius: var(--hd-control-radius);
+  background: var(--hd-surface);
+}
+
+.hd-recipe-actions {
+  margin-top: var(--hd-space-4);
+}
+
+.hd-recipe-part {
+  display: grid;
+  gap: var(--hd-space-3);
+  padding-block: var(--hd-dish-pad);
+}
+
+/* A tray without a heading above it. */
+.hd-course.hd-recipe-part {
+  margin-top: var(--hd-course-gap);
+}
+
+.hd-recipe-part > .hd-recipe-link {
+  justify-self: start;
+  margin-top: 0;
+}
+
+.hd-recipe-part > p {
+  margin: 0;
+}
+
+.hd-recipe-part > .hd-recipe-text {
+  max-width: var(--hd-measure);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hd-recipe-ingredients {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* The amount in its own column, the name beside it. */
+.hd-recipe-ingredients li {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: var(--hd-space-4);
+  padding: var(--hd-space-2) 0;
+  overflow-wrap: anywhere;
+}
+
+.hd-recipe-ingredients--names li {
+  grid-template-columns: 1fr;
+}
+
+.hd-recipe-ingredients li + li {
+  border-top: var(--hd-line-width) solid var(--hd-line);
+}
+
+/* ---------- admin: the Kitchen switch ---------- */
+
+.hd-admin-kitchen {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--hd-space-2) var(--hd-space-5);
+  padding-top: var(--hd-space-2);
+  border-top: var(--hd-line-width) solid var(--hd-line);
+}
+
+.hd-admin-limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--hd-space-2) var(--hd-space-3);
+}
+
+.hd-admin-limit .hd-input {
+  width: var(--hd-limit-width);
+}
+
+@media (max-width: 600px) {
+  .hd-recipe-filter {
+    grid-template-columns: 1fr auto;
+  }
+
+  .hd-recipe-filter > :first-child {
+    grid-column: 1 / -1;
+  }
+}

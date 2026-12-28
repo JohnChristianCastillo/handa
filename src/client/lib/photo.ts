@@ -79,6 +79,18 @@ export async function preparePhoto(file: Blob): Promise<PreparedPhoto | null> {
   }
 }
 
+/** A stored photo drawn again with its longest side at most `side`, for a file that has to stay small. */
+export async function redrawPhoto(photo: Blob, side: number): Promise<Blob> {
+  const bitmap = await createImageBitmap(photo);
+  try {
+    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+    const canvas = draw(bitmap, Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
+    return await toJpeg(canvas, FULL_QUALITIES[1]!);
+  } finally {
+    bitmap.close();
+  }
+}
+
 /** The multipart body of a photo upload. */
 export function photoForm(photo: PreparedPhoto): FormData {
   const form = new FormData();

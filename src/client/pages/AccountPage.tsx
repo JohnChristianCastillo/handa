@@ -40,7 +40,7 @@ export function AccountPage() {
   }
 
   const data = state.data;
-  const { me, google, emails } = data;
+  const { me, google, emails, kitchen } = data;
 
   async function setEmails(on: boolean) {
     setBusy(true);
@@ -67,7 +67,7 @@ export function AccountPage() {
   }
 
   return (
-    <Shell me={me} atAccount>
+    <Shell me={me} kitchen={kitchen} atAccount>
       <h1 className="hd-title on-ground">{t("account.title")}</h1>
       <section className="hd-account">
         <dl className="hd-account-list">

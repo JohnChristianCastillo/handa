@@ -88,6 +88,39 @@ function photoSvg(photoId, thumb) {
   return `<svg xmlns="http://www.w3.org/2000/svg" ${size} viewBox="${viewBox}"><svg width="${photo.width}" height="${photo.height}"><rect width="100%" height="100%" fill="${photo.ground}"/>${photo.shapes.join("")}</svg></svg>`;
 }
 
+// ---------- recipes of people with Kitchen ----------
+
+function ownRecipe(id, name, course, owner, ingredients, more = {}) {
+  const rows = ingredients.map(([amount, ingredient], index) => ({ id: `${id}-${index}`, name: ingredient, amount }));
+  return { id, name, course, owner, shared: owner !== anna, url: null, body: null, serves: null, ingredients: rows, photoId: null, createdAt: now, updatedAt: now, ...more };
+}
+
+const ownRecipes = [
+  ownRecipe("adobo", "Chicken adobo", "main", anna, [["1.5 kg", "Chicken thighs"], ["1/2 cup", "Soy sauce"], ["1/3 cup", "Cane vinegar"], ["2-3 cloves", "Garlic"], ["1 cup + 2 tbsp", "Water"], ["a pinch", "Black pepper"], [null, "Bay leaves"]], {
+    serves: "4",
+    shared: true,
+    photoId: "photo-adobo",
+    url: "https://www.example.com/recipes/chicken-adobo",
+    body: "Marinate the chicken in soy sauce and garlic for an hour.\n\nSimmer everything with the vinegar, uncovered, for 30 minutes, then let the sauce reduce until glossy.",
+  }),
+  ownRecipe("flan", "Leche flan", "dessert", anna, [["10", "Egg yolks"], ["1 can", "Condensed milk"]], { photoId: "photo-flan", serves: "8 to 10 people" }),
+  ownRecipe("sinigang", "Sinigang na baboy sa sampalok with extra vegetables", "main", anna, [["1 kg", "Pork ribs"], ["40 g", "Tamarind"]]),
+  ownRecipe("rice", "Garlic rice", "side", rosa, [["3 cups", "Cooked rice"], ["6 cloves", "Garlic"]], { photoId: "photo-rice", serves: "4", body: "Fry the garlic slowly until golden. Add the rice and salt." }),
+  ownRecipe("tea", "Ginger tea", "drinks", rosa, [[null, "Ginger"], [null, "Honey"]]),
+];
+
+/** The recipe answers; `kitchen` is "empty", "full" or true. */
+function kitchenAnswer(pathname, kitchen) {
+  const recipes = kitchen === "empty" ? [] : ownRecipes;
+  const room = { me: anna, count: kitchen === "full" ? 60 : recipes.filter((one) => one.owner === anna).length, limit: 60 };
+  if (pathname === "/api/recipes") {
+    const list = recipes.map(({ ingredients, ...one }) => ({ ...one, hasPhoto: one.photoId !== null, ingredientNames: ingredients.map((row) => row.name) }));
+    return [200, { ...room, recipes: list.sort((a, b) => a.name.localeCompare(b.name)) }];
+  }
+  const found = recipes.find((one) => pathname === `/api/recipes/${one.id}`);
+  return found ? [200, { ...room, recipe: found }] : [404, { error: "not_found" }];
+}
+
 let itemSeq = 0;
 function item(name, amount, addedBy, { dish = null, gettingBy = null, boughtBy = null } = {}) {
   itemSeq++;
@@ -174,6 +207,7 @@ const adminPeople = {
   ],
   emailCheck: "ok",
 };
+for (const person of adminPeople.people) Object.assign(person, { kitchen: person.id === "anna" || person.id === "rosa", recipeLimit: person.id === "rosa" ? 120 : null });
 
 const adminParties = {
   parties: [parties.mixed, parties.empty, parties.locked].map((view) => ({ ...view.party, guestCount: view.guests.length, ideaCount: view.ideas.length })),
@@ -196,24 +230,25 @@ function adminEmails(view) {
 }
 
 /** The API answer for a path, as [status, body]. */
-function answer(pathname, { signedOut, host = false, connected = false }) {
-  const photo = /^\/api\/parties\/[\w-]+\/photos\/([\w-]+)(\/thumb)?$/.exec(pathname);
+function answer(pathname, { signedOut, host = false, connected = false, kitchen = false }) {
+  const photo = /^\/api\/(?:parties|recipes)\/[\w-]+\/photos\/([\w-]+)(\/thumb)?$/.exec(pathname);
   if (photo) {
     const svg = photoSvg(photo[1], Boolean(photo[2]));
     return svg ? [200, svg] : [404, { error: "not_found" }];
   }
   const recipe = /^\/api\/parties\/[\w-]+\/ideas\/([\w-]+)\/recipe$/.exec(pathname);
   if (recipe) return [200, { recipe: RECIPES[recipe[1]] ?? null }];
+  if (kitchen && pathname.startsWith("/api/recipes")) return kitchenAnswer(pathname, kitchen);
   if (pathname === "/api/me") {
     if (signedOut) return [401, { error: "not_logged_in" }];
-    return [200, connected ? { ...me, google: { available: true, email: "anna@example.com" } } : me];
+    return [200, { ...me, kitchen: Boolean(kitchen), ...(connected ? { google: { available: true, email: "anna@example.com" } } : {}) }];
   }
   if (pathname === "/api/me/email-status") return [200, connected ? { status: "waiting", email: "anna@example.com" } : { status: null, email: null }];
   if (pathname === "/api/login-options") return [200, { google: true }];
   const participant = /^\/api\/parties\/([\w-]+)$/.exec(pathname);
   if (participant) {
     const view = parties[participant[1]];
-    return view ? [200, { ...view, me: anna, meIsHost: host, now }] : [404, { error: "not_found" }];
+    return view ? [200, { ...view, me: anna, meIsHost: host, kitchen: Boolean(kitchen), now }] : [404, { error: "not_found" }];
   }
   if (pathname === "/api/admin/people") return [200, adminPeople];
   if (pathname === "/api/admin/parties") return [200, adminParties];
@@ -298,10 +333,32 @@ const SHOTS = [
   { name: "shopping-empty-christmas", path: "/p/empty-christmas/shopping" },
   { name: "shopping-bought-everyday", path: "/p/locked/shopping" },
   { name: "shopping-bought-christmas", path: "/p/locked-christmas/shopping" },
+  { name: "kitchen-recipes", path: "/recipes", kitchen: true },
+  { name: "kitchen-recipes-all", path: "/recipes", kitchen: true, click: "All", fill: ["Search names and ingredients", "garlic"] },
+  { name: "kitchen-recipes-no-match", path: "/recipes", kitchen: true, fill: ["Search names and ingredients", "ginger"], fullPage: false },
+  { name: "kitchen-recipes-empty", path: "/recipes", kitchen: "empty" },
+  { name: "kitchen-recipes-full", path: "/recipes", kitchen: "full" },
+  { name: "kitchen-recipe", path: "/recipes/adobo", kitchen: true },
+  { name: "kitchen-recipe-scaled", path: "/recipes/adobo", kitchen: true, click: "2x" },
+  { name: "kitchen-recipe-portrait", path: "/recipes/flan", kitchen: true, fullPage: false },
+  { name: "kitchen-recipe-other", path: "/recipes/rice", kitchen: true },
+  { name: "kitchen-recipe-other-full", path: "/recipes/tea", kitchen: "full" },
+  { name: "kitchen-recipe-gone", path: "/recipes/nope", kitchen: true },
+  { name: "kitchen-recipe-delete", path: "/recipes/adobo", kitchen: true, click: "Delete recipe", fullPage: false },
+  { name: "kitchen-add", path: "/recipes", kitchen: true, click: "Add a recipe", fullPage: false },
+  { name: "kitchen-add-pasted", path: "/recipes", kitchen: true, click: ["Add a recipe", "Paste a list"], fill: ["Ingredient list", pastedList], submit: "Read the list", scroll: ".hd-ingredient-rows", fullPage: false },
+  { name: "kitchen-add-check", path: "/recipes", kitchen: true, click: "Add a recipe", fill: ["Link to the recipe (optional)", "soup"], submit: "Add recipe", scroll: ".hd-form > .hd-form-error", fullPage: false },
+  { name: "kitchen-edit", path: "/recipes/adobo", kitchen: true, click: "Edit", fullPage: false },
+  { name: "kitchen-edit-end", path: "/recipes/adobo", kitchen: true, click: "Edit", scroll: ".hd-photo-field", fullPage: false },
+  { name: "kitchen-edit-discard", path: "/recipes/adobo", kitchen: true, click: "Edit", fill: ["Name", "Adobo"], press: "Escape", fullPage: false },
+  { name: "kitchen-parties", path: "/parties", kitchen: true },
+  { name: "kitchen-account", path: "/account", kitchen: true },
+  { name: "kitchen-party", path: "/p/mixed", kitchen: true, fullPage: false },
   { name: "admin-parties", path: "/admin" },
   { name: "admin-people", path: "/admin/people" },
   { name: "admin-people-rename", path: "/admin/people", click: "Rename", fullPage: false },
   { name: "admin-people-remove", path: "/admin/people", click: "Remove", fullPage: false },
+  { name: "admin-people-kitchen-off", path: "/admin/people", person: "Rosa", uncheck: "Kitchen for Rosa", fullPage: false },
   { name: "admin-people-new-link-google", path: "/admin/people", person: "Marco", click: "New link", fullPage: false },
   { name: "admin-party", path: "/admin/parties/mixed" },
   { name: "admin-party-emails", path: "/admin/parties/mixed", scroll: ".hd-admin-emails", fullPage: false },
@@ -346,6 +403,8 @@ async function main() {
         await page.goto(new URL(shot.path, base).href, { waitUntil: "networkidle" });
         await page.evaluate(() => document.fonts.ready);
         if (shot.check) await page.getByRole("checkbox", { name: shot.check }).check();
+        // Asks first, so the tick itself stays.
+        if (shot.uncheck) await page.getByRole("checkbox", { name: shot.uncheck }).click();
         // With `dish`, buttons are looked up by their exact name inside that dish's row; with `section`, inside that course.
         const row = (name) => page.locator("li.hd-dish", { has: page.getByRole("heading", { name, exact: true }) });
         const scope = shot.person

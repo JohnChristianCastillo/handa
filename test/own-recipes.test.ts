@@ -12,6 +12,7 @@ import type {
   OwnRecipeResponse,
   OwnRecipesExportResponse,
   OwnRecipesResponse,
+  ParticipantPartyResponse,
 } from "../src/shared/api";
 import { canChangeRecipe, canReadRecipe, LIMITS } from "../src/shared/rules";
 import { addPeople, adminJson, adminRequest, apiJson, createParty, loginAs, ORIGIN, siteRequest, testApp } from "./helpers";
@@ -551,5 +552,27 @@ describe("recipes: the export", () => {
 
     const { recipes } = await apiJson<OwnRecipesExportResponse>("/recipes/export", { cookie: ana.cookie });
     expect(recipes).toEqual([await read(ana.cookie, secret.id), await read(ana.cookie, open.id)]);
+  });
+});
+
+describe("what the recipe pages need", () => {
+  it("says who I am and how much room I have, on the list and on one recipe", async () => {
+    const [ana, ben] = [await cook("Page Ana"), await cook("Page Ben")];
+    const mine = await add(ana.cookie);
+    await share(ana.cookie, mine.id);
+    const list = await apiJson<OwnRecipesResponse>("/recipes", { cookie: ana.cookie });
+    expect(list).toMatchObject({ me: { id: ana.person.id }, count: 1, limit: LIMITS.recipesPerPerson });
+    // Someone else's recipe comes with my own room, not its owner's.
+    const seen = await apiJson<OwnRecipeResponse>(`/recipes/${mine.id}`, { cookie: ben.cookie });
+    expect(seen).toMatchObject({ me: { id: ben.person.id }, recipe: { owner: { id: ana.person.id } }, count: 0, limit: LIMITS.recipesPerPerson });
+  });
+
+  it("tells a party page whether its guest has Kitchen", async () => {
+    const ana = await cook("Party page Ana");
+    const [ben] = await addPeople("Party page Ben");
+    const view = await createParty({ guests: [ana.person, ben!] });
+    const kitchen = async (cookie: string) => (await apiJson<ParticipantPartyResponse>(`/parties/${view.party.id}`, { cookie })).kitchen;
+    expect(await kitchen(ana.cookie)).toBe(true);
+    expect(await kitchen(await loginAs(ben!))).toBe(false);
   });
 });

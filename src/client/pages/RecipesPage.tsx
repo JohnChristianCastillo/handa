@@ -1,0 +1,168 @@
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
+import type { OwnRecipesResponse, OwnRecipeSummary } from "../../shared/api";
+import type { Course } from "../../shared/rules";
+import { joinList, t } from "../i18n";
+import { ApiRequestError } from "../lib/api";
+import { downloadRecipes } from "../lib/download";
+import { errorMessage } from "../lib/errors";
+import { filterRecipes, recipePhotoUrl, type RecipeFilter } from "../lib/recipes";
+import { useApiData } from "../lib/useApiData";
+import { SelectField, TextField } from "../components/Field";
+import { LoadError } from "../components/LoadError";
+import { Segments } from "../components/Segments";
+import { useToast } from "../components/Toast";
+import { COURSE_OPTIONS } from "./IdeaForm";
+import { NotFoundPage } from "./MessagePages";
+import { RecipeFormDialog } from "./RecipeForm";
+import { Loading, Shell, SignedOut } from "./Shell";
+
+/** `/recipes`: my recipes and the shared ones. Without Kitchen access there is no such page. */
+export function RecipesPage() {
+  const { state } = useApiData<OwnRecipesResponse>("/api/recipes");
+  if (state.status === "ready") return <RecipeList data={state.data} />;
+  if (state.status === "loading") {
+    return (
+      <Shell>
+        <Loading />
+      </Shell>
+    );
+  }
+  const code = state.error instanceof ApiRequestError ? state.error.code : "";
+  if (code === "not_found") return <NotFoundPage />;
+  return <Shell>{code === "not_logged_in" ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
+}
+
+/** Kept while the app is open, so coming back from a recipe shows the same list. */
+let lastFilter: RecipeFilter = { text: "", course: "", mineOnly: true };
+
+const COURSE_FILTER = [{ value: "", label: t("recipes.allCourses") }, ...COURSE_OPTIONS];
+
+function RecipeList({ data }: { data: OwnRecipesResponse }) {
+  const { me, recipes, count, limit } = data;
+  const navigate = useNavigate();
+  const toast = useToast();
+  const [filter, setFilterState] = useState(lastFilter);
+  const [adding, setAdding] = useState(false);
+
+  function setFilter(change: Partial<RecipeFilter>) {
+    lastFilter = { ...filter, ...change };
+    setFilterState(lastFilter);
+  }
+
+  const shown = filterRecipes(recipes, filter, me.id);
+  return (
+    <Shell me={me} kitchen section="recipes">
+      <h1 className="hd-title on-ground">{t("recipes.title")}</h1>
+      {count < limit ? (
+        <button type="button" className="hd-btn hd-btn--quiet" onClick={() => setAdding(true)}>
+          {t("recipes.add")}
+        </button>
+      ) : (
+        <LimitLine count={count} limit={limit} />
+      )}
+      <div className="hd-recipe-count on-ground">
+        {count < limit ? <span className="hd-muted">{t("recipes.count", { count, limit })}</span> : null}
+        {count > 0 ? <DownloadButton owner={me.name} /> : null}
+      </div>
+
+      {recipes.length > 0 ? (
+        <div className="hd-panel hd-recipe-filter" role="search">
+          <TextField
+            label={t("recipes.search")}
+            type="search"
+            value={filter.text}
+            autoComplete="off"
+            onChange={(event) => setFilter({ text: event.target.value })}
+          />
+          <SelectField
+            label={t("idea.course")}
+            value={filter.course}
+            options={COURSE_FILTER}
+            onChange={(event) => setFilter({ course: event.target.value as Course | "" })}
+          />
+          <Segments
+            label={t("recipes.whose")}
+            options={[
+              { value: "mine", label: t("recipes.mine") },
+              { value: "all", label: t("recipes.all") },
+            ]}
+            value={filter.mineOnly ? "mine" : "all"}
+            onChange={(value) => setFilter({ mineOnly: value === "mine" })}
+          />
+        </div>
+      ) : null}
+
+      <ul className="hd-tray hd-recipe-list">
+        {shown.map((recipe) => (
+          <RecipeRow key={recipe.id} recipe={recipe} mine={recipe.owner.id === me.id} />
+        ))}
+        {shown.length === 0 ? <li className="hd-empty">{emptyText(data, filter)}</li> : null}
+      </ul>
+
+      <RecipeFormDialog
+        open={adding}
+        recipe={null}
+        onClose={() => setAdding(false)}
+        onSaved={({ recipe }) => {
+          toast(t("idea.added", { name: recipe.name }));
+          navigate(`/recipes/${recipe.id}`);
+        }}
+      />
+    </Shell>
+  );
+}
+
+function emptyText({ count, recipes, me }: OwnRecipesResponse, filter: RecipeFilter): string {
+  if (recipes.length === 0) return t("recipes.none");
+  if (!filter.mineOnly) return t("recipes.noMatch");
+  if (count === 0) return t("recipes.noneMine");
+  // Only say "look in All" when that helps.
+  return filterRecipes(recipes, { ...filter, mineOnly: false }, me.id).length > 0 ? t("recipes.noMatchMine") : t("recipes.noMatch");
+}
+
+function RecipeRow({ recipe, mine }: { recipe: OwnRecipeSummary; mine: boolean }) {
+  const course = t(`courseOne.${recipe.course}`);
+  return (
+    <li className="hd-recipe-row">
+      <Link to={`/recipes/${recipe.id}`} className="hd-dish-main hd-recipe-row-link">
+        {recipe.photoId ? <img className="hd-plate" src={recipePhotoUrl(recipe.id, recipe.photoId, "thumb")} alt="" loading="lazy" /> : null}
+        <div>
+          <h2 className="hd-dish-name">{recipe.name}</h2>
+          <p className="hd-dish-note">{mine ? course : t("recipes.courseBy", { course, name: recipe.owner.name })}</p>
+        </div>
+      </Link>
+    </li>
+  );
+}
+
+/** In place of "Add a recipe" and "Copy to my recipes" when there is no room. */
+export function LimitLine({ count, limit }: { count: number; limit: number }) {
+  return <p className="on-ground hd-recipe-limit">{t("recipes.full", { count, limit })}</p>;
+}
+
+/** "Download my recipes": says how far it is, because photos load one by one. */
+function DownloadButton({ owner }: { owner: string }) {
+  const toast = useToast();
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function download() {
+    setBusy(true);
+    try {
+      const missing = await downloadRecipes(owner, (done, total) => setProgress({ done, total }));
+      if (missing.length > 0) toast(t("recipeFile.missingToast", { names: joinList(missing) }), "error");
+    } catch (error) {
+      toast(errorMessage(error), "error");
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  }
+
+  return (
+    <button type="button" className="hd-btn hd-btn--text" disabled={busy} aria-busy={busy || undefined} onClick={() => void download()}>
+      {progress ? t("recipeFile.progress", progress) : t("recipeFile.button")}
+    </button>
+  );
+}

@@ -33,9 +33,9 @@ export function WelcomePage() {
     return <Shell>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
   }
 
-  const { me } = state.data;
+  const { me, kitchen } = state.data;
   return (
-    <Shell me={me}>
+    <Shell me={me} kitchen={kitchen}>
       <section className="hd-welcome">
         <h1 className="hd-welcome-title">{t("welcome.title", { name: me.name })}</h1>
         <p>{t("welcome.about")}</p>

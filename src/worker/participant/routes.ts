@@ -63,9 +63,14 @@ async function loadParty(c: ParticipantContext): Promise<Loaded | Response> {
 }
 
 async function partyResponse(c: ParticipantContext, partyId: string, status: 200 | 201 = 200): Promise<Response> {
-  const [view, isHost] = await Promise.all([parties.partyView(c.env, partyId, Date.now()), meIsHost(c)]);
+  const me = c.get("me");
+  const [view, isHost, kitchen] = await Promise.all([
+    parties.partyView(c.env, partyId, Date.now()),
+    meIsHost(c),
+    hasKitchen(c.env.DB, me.id),
+  ]);
   if (!view) return apiError(c, 404, "not_found");
-  return c.json<ParticipantPartyResponse>({ ...view, me: c.get("me"), meIsHost: isHost }, status);
+  return c.json<ParticipantPartyResponse>({ ...view, me, meIsHost: isHost, kitchen }, status);
 }
 
 interface LoadedItem extends Loaded {

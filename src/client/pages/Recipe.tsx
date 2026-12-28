@@ -13,7 +13,7 @@ import { TextAreaField, TextField } from "../components/Field";
 import { PhotoField } from "./IdeaForm";
 
 /** Only links the Worker accepted are ever shown; this check is belt and braces. */
-const WEB = /^https?:\/\//i;
+export const WEB = /^https?:\/\//i;
 
 interface RecipeDialogProps {
   open: boolean;
@@ -202,41 +202,15 @@ function RecipeForm({ saved, currentPhoto, saveRecipe, savePhoto, onDirty, onCan
   return (
     <form className="hd-form" onSubmit={(event) => void submit(event)} noValidate>
       <PhotoField photo={photo} current={currentPhoto} disabled={busy} onPreparing={setPreparing} onChange={setPhoto} />
-      <TextField
-        label={t("recipe.link")}
-        hint={t("recipe.linkHint")}
-        error={urlError}
+      <RecipeLinkField
         value={url}
-        inputMode="url"
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        maxLength={LIMITS.recipeUrl}
-        onChange={(event) => {
-          setUrl(event.target.value);
+        error={urlError}
+        onChange={(next) => {
+          setUrl(next);
           setUrlError(undefined);
         }}
       />
-      <TextAreaField
-        label={t("recipe.text")}
-        hint={t("recipe.textHint")}
-        value={body}
-        rows={10}
-        maxLength={LIMITS.recipeBody}
-        onChange={(event) => setBody(event.target.value)}
-        onPaste={(event) => {
-          // Checkbox signs, bullets and link addresses from recipe sites go; the rest pastes as it is.
-          const text = event.clipboardData.getData("text/plain");
-          const room = LIMITS.recipeBody - body.length;
-          const field = event.currentTarget;
-          const { selectionStart: start, selectionEnd: end } = field;
-          const clean = cleanRecipePaste(text).slice(0, room + (end - start));
-          if (!text || clean === text) return;
-          event.preventDefault();
-          setBody(body.slice(0, start) + clean + body.slice(end));
-          requestAnimationFrame(() => field.setSelectionRange(start + clean.length, start + clean.length));
-        }}
-      />
+      <RecipeTextField label={t("recipe.text")} hint={t("recipe.textHint")} value={body} onChange={setBody} />
       {formError ? (
         <p className="hd-form-error" role="alert">
           {formError}
@@ -251,5 +225,61 @@ function RecipeForm({ saved, currentPhoto, saveRecipe, savePhoto, onDirty, onCan
         </button>
       </div>
     </form>
+  );
+}
+
+interface RecipeLinkFieldProps {
+  value: string;
+  error: string | undefined;
+  onChange: (value: string) => void;
+}
+
+/** "Link to the recipe (optional)". */
+export function RecipeLinkField({ value, error, onChange }: RecipeLinkFieldProps) {
+  return (
+    <TextField
+      label={t("recipe.link")}
+      hint={t("recipe.linkHint")}
+      error={error}
+      value={value}
+      inputMode="url"
+      autoComplete="off"
+      autoCapitalize="none"
+      spellCheck={false}
+      maxLength={LIMITS.recipeUrl}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+interface RecipeTextFieldProps {
+  label: string;
+  hint: string;
+  value: string;
+  onChange: (value: string) => void;
+}
+
+/** The recipe text. Checkbox signs, bullets and link addresses go from pasted text; the rest pastes as it is. */
+export function RecipeTextField({ label, hint, value, onChange }: RecipeTextFieldProps) {
+  return (
+    <TextAreaField
+      label={label}
+      hint={hint}
+      value={value}
+      rows={10}
+      maxLength={LIMITS.recipeBody}
+      onChange={(event) => onChange(event.target.value)}
+      onPaste={(event) => {
+        const text = event.clipboardData.getData("text/plain");
+        const room = LIMITS.recipeBody - value.length;
+        const field = event.currentTarget;
+        const { selectionStart: start, selectionEnd: end } = field;
+        const clean = cleanRecipePaste(text).slice(0, room + (end - start));
+        if (!text || clean === text) return;
+        event.preventDefault();
+        onChange(value.slice(0, start) + clean + value.slice(end));
+        requestAnimationFrame(() => field.setSelectionRange(start + clean.length, start + clean.length));
+      }}
+    />
   );
 }

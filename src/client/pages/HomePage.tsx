@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
 import type { MeResponse, MyParty } from "../../shared/api";
 import { joinList, t } from "../i18n";
 import { ApiRequestError } from "../lib/api";
@@ -9,9 +9,10 @@ import { LoadError } from "../components/LoadError";
 import { ConnectLine } from "./Google";
 import { Loading, Shell, SignedOut } from "./Shell";
 
-/** `/`: your parties, or how to get in when this device has no login. */
+/** `/`, and `/parties` for people with Kitchen: your parties, or how to get in when this device has no login. */
 export function HomePage() {
   const { state } = useApiData<MeResponse>("/api/me");
+  const { pathname } = useLocation();
 
   if (state.status === "loading") {
     return (
@@ -25,9 +26,10 @@ export function HomePage() {
     return <Shell>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
   }
 
-  const { me, google, upcoming, earlier, now } = state.data;
+  const { me, google, kitchen, upcoming, earlier, now } = state.data;
+  if (!kitchen && pathname !== "/") return <Navigate to="/" replace />;
   return (
-    <Shell me={me} atHome>
+    <Shell me={me} kitchen={kitchen} section="parties" atHome>
       <h1 className="hd-title on-ground">{t("home.title")}</h1>
       {google.available && !google.email ? <ConnectLine /> : null}
       {upcoming.length === 0 ? <p className="hd-lead on-ground">{t("home.none")}</p> : null}

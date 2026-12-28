@@ -32,6 +32,10 @@ export function errorMessage(error: unknown): string {
       return t("photo.unreadable");
     case "recipe_url":
       return t("recipe.badLink");
+    case "recipe_limit":
+      return t("recipes.fullError");
+    case "kitchen_off":
+      return t("people.kitchenIsOff");
     case "name_taken":
       return t("people.taken", { names: joinList(error.names) });
     case "party_started":

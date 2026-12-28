@@ -85,6 +85,8 @@ export const SHARED_VARIABLES = [
   "--hd-drop-line", // where a dragged dish will land
   "--hd-icon-size", // Google's "G" on its button
   "--hd-button-border", // the Google button: a secondary button with a border
+  "--hd-limit-width", // the recipe limit field on the People page
+  "--hd-recipe-photo-height", // the photo on a recipe's own page, at most
   "--hd-photo-max-height", // the large photo, so photo and name stay within 90% of the screen
 ] as const;
 

@@ -125,6 +125,8 @@ export interface ParticipantPartyResponse extends PartyView {
   me: PersonRef;
   /** True when I am the host (John), who may change anyone's shopping items. */
   meIsHost: boolean;
+  /** Whether I have Kitchen, for the links in the header. */
+  kitchen: boolean;
 }
 
 /** One write on several items at once (a merged row): POST /api/parties/:partyId/shopping/many. */
@@ -183,15 +185,20 @@ export interface OwnRecipe {
   updatedAt: number;
 }
 
-/** GET /api/recipes: mine, those of my kitchen and the shared ones. */
-export interface OwnRecipesResponse {
-  recipes: OwnRecipeSummary[];
-  /** How many recipes I have, and how many I may have. */
+/** How many recipes I have, and how many I may have. */
+export interface RecipeRoom {
   count: number;
   limit: number;
 }
 
-export interface OwnRecipeResponse {
+/** GET /api/recipes: mine, those of my kitchen and the shared ones. */
+export interface OwnRecipesResponse extends RecipeRoom {
+  me: PersonRef;
+  recipes: OwnRecipeSummary[];
+}
+
+export interface OwnRecipeResponse extends RecipeRoom {
+  me: PersonRef;
   recipe: OwnRecipe;
 }
 

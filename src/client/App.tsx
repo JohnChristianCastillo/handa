@@ -17,11 +17,19 @@ import {
 } from "./pages/MessagePages";
 import { PartyPage, type PartyTab } from "./pages/PartyPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
+import { RecipePage } from "./pages/RecipePage";
+import { RecipesPage } from "./pages/RecipesPage";
 
 /** A fresh page per party, so switching parties never shows the old one. Switching tabs keeps it. */
 function PartyRoute({ tab }: { tab: PartyTab }) {
   const { partyId = "" } = useParams();
   return <PartyPage key={partyId} tab={tab} />;
+}
+
+/** A fresh page per recipe, so the scale starts at 1x again. */
+function RecipeRoute() {
+  const { recipeId = "" } = useParams();
+  return <RecipePage key={recipeId} recipeId={recipeId} />;
 }
 
 function AdminPartyRoute() {
@@ -35,6 +43,9 @@ export function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<HomePage />} />
+          <Route path="/parties" element={<HomePage />} />
+          <Route path="/recipes" element={<RecipesPage />} />
+          <Route path="/recipes/:recipeId" element={<RecipeRoute />} />
           <Route path="/p/:partyId" element={<PartyRoute tab="dishes" />} />
           <Route path="/p/:partyId/shopping" element={<PartyRoute tab="shopping" />} />
           <Route path="/welcome" element={<WelcomePage />} />

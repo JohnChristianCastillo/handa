@@ -30,7 +30,7 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
 import { CheckboxField, SelectField, Suggestions, TextField } from "../components/Field";
 import { useToast } from "../components/Toast";
-import { IngredientFields } from "./IdeaForm";
+import { IngredientFields } from "./IngredientRows";
 import { lengthError, pasteListHandler, PasteBox, ReadSummary, RowNotes } from "./PasteList";
 
 export interface ShoppingProps {

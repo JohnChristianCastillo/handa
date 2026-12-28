@@ -10,6 +10,10 @@ interface ShellProps {
   theme?: string | undefined;
   /** The logged-in person, for "Hi {name}." and the way back to their parties. */
   me?: PersonRef | undefined;
+  /** The person has Kitchen: the main navigation, or on a party page the way back to it. */
+  kitchen?: boolean;
+  /** Which part of the main navigation this page is. */
+  section?: Section;
   /** Leave out the link to your parties (on that page itself). */
   atHome?: boolean;
   /** Leave out the link to the account page (on that page itself). */
@@ -17,8 +21,31 @@ interface ShellProps {
   children: ReactNode;
 }
 
-/** A participant page: header, content, footer, in the party's theme. */
-export function Shell({ theme, me, atHome, atAccount, children }: ShellProps) {
+type Section = "recipes" | "parties";
+
+const SECTIONS: readonly { section: Section; to: string }[] = [
+  { section: "recipes", to: "/recipes" },
+  { section: "parties", to: "/parties" },
+];
+
+/** The main navigation of people with Kitchen: plain links, drawn like the party tabs. */
+function MainNav({ current }: { current: Section | undefined }) {
+  return (
+    <nav className="hd-tabs on-ground" aria-label={t("nav.label")}>
+      {SECTIONS.map(({ section, to }) => (
+        <Link key={section} to={to} className="hd-tab" aria-current={section === current ? "page" : undefined}>
+          {t(`nav.${section}`)}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** A participant page: header, content, footer, in the party's theme. Only party pages have a theme. */
+export function Shell({ theme, me, kitchen = false, section, atHome, atAccount, children }: ShellProps) {
+  const onParty = theme !== undefined;
+  // The main navigation already has the way to your parties.
+  const withNav = kitchen && !onParty;
   return (
     <ThemeRoot theme={theme}>
       <div className="hd-page">
@@ -29,11 +56,13 @@ export function Shell({ theme, me, atHome, atAccount, children }: ShellProps) {
           {me ? (
             <span className="hd-header-links">
               <span>{t("header.hi", { name: me.name })}</span>
-              {atHome ? null : <Link to="/">{t("header.yourParties")}</Link>}
-              {atAccount ? null : <Link to="/account">{t("header.account")}</Link>}
+              {kitchen && onParty ? <Link to="/recipes">{t("header.kitchen")}</Link> : null}
+              {atHome || withNav ? null : <Link to={kitchen ? "/parties" : "/"}>{t("header.yourParties")}</Link>}
+              {atAccount || (kitchen && onParty) ? null : <Link to="/account">{t("header.account")}</Link>}
             </span>
           ) : null}
         </header>
+        {me && withNav ? <MainNav current={section} /> : null}
         <main>{children}</main>
         <footer className="hd-footer on-ground">
           <Link to="/privacy">{t("footer.privacy")}</Link>

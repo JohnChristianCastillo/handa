@@ -319,7 +319,7 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
   const confirmIngredients = confirmIdea ? dishIngredients(items, confirmIdea.id).items : [];
 
   return (
-    <Shell theme={party.theme} me={me}>
+    <Shell theme={party.theme} me={me} kitchen={view.kitchen}>
       <div className="on-ground">
         <h1 className="hd-title">{party.name}</h1>
         <p className="hd-when">{formatWhen(party.startsAt, now)}</p>

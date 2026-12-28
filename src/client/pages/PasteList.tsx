@@ -92,16 +92,28 @@ export function RowNotes({ row, rowName, onPutBack, onAddAnyway }: RowNotesProps
   );
 }
 
-/** What reading left aside: headings, and lines beyond the room on the dish. */
-export function ReadSummary({ headings, notFitting }: { headings: readonly string[]; notFitting: number }) {
+/** What a list of ingredients belongs to. */
+export type ListHolder = "dish" | "recipe";
+
+interface ReadSummaryProps {
+  headings: readonly string[];
+  notFitting: number;
+  holder?: ListHolder;
+}
+
+/** What reading left aside: headings, and lines beyond the room on the dish or recipe. */
+export function ReadSummary({ headings, notFitting, holder = "dish" }: ReadSummaryProps) {
   if (headings.length === 0 && notFitting === 0) return null;
-  const max = LIMITS.ingredientsPerDish;
+  const recipe = holder === "recipe";
+  const max = recipe ? LIMITS.ingredientsPerRecipe : LIMITS.ingredientsPerDish;
   return (
     <div className="hd-read-summary" role="status">
       {headings.length > 0 ? <p className="hd-read-note">{t("paste.headings", { headings: headings.join(", ") })}</p> : null}
       {notFitting > 0 ? (
         <p className="hd-read-note hd-read-note--warn">
-          {notFitting === 1 ? t("paste.notFittingOne", { max }) : t("paste.notFitting", { n: notFitting, max })}
+          {notFitting === 1
+            ? t(recipe ? "paste.notFittingOneRecipe" : "paste.notFittingOne", { max })
+            : t(recipe ? "paste.notFittingRecipe" : "paste.notFitting", { n: notFitting, max })}
         </p>
       ) : null}
     </div>
