@@ -143,6 +143,7 @@ export function participantRoutes() {
     const mine = await parties.myParties(c.env.DB, me.id);
     return c.json<MeResponse>({
       me,
+      isHost: await meIsHost(c),
       google: { available: googleConfig(c.env) !== null, email: await people.googleEmailOf(c.env.PEOPLE, me.id) },
       emails: { on: !(await emails.emailsOff(c.env.DB, [me.id])).has(me.id) },
       kitchen: await hasKitchen(c.env.DB, me.id),

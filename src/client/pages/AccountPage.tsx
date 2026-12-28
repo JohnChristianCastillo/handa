@@ -40,7 +40,7 @@ export function AccountPage() {
   }
 
   const data = state.data;
-  const { me, google, emails, kitchen } = data;
+  const { me, isHost, google, emails, kitchen } = data;
 
   async function setEmails(on: boolean) {
     setBusy(true);
@@ -113,6 +113,14 @@ export function AccountPage() {
           <p className="hd-account-hint">{google.email ? t("account.logoutGoogle") : t("account.logoutLink")}</p>
         </div>
       </section>
+      {isHost ? (
+        // A full page load, not a router link: only then does Cloudflare Access ask for the admin login.
+        <p className="on-ground">
+          <a href="/admin" className="hd-tab">
+            {t("account.admin")}
+          </a>
+        </p>
+      ) : null}
     </Shell>
   );
 }

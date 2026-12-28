@@ -241,7 +241,7 @@ function answer(pathname, { signedOut, host = false, connected = false, kitchen 
   if (kitchen && pathname.startsWith("/api/recipes")) return kitchenAnswer(pathname, kitchen);
   if (pathname === "/api/me") {
     if (signedOut) return [401, { error: "not_logged_in" }];
-    return [200, { ...me, kitchen: Boolean(kitchen), ...(connected ? { google: { available: true, email: "anna@example.com" } } : {}) }];
+    return [200, { ...me, isHost: host, kitchen: Boolean(kitchen), ...(connected ? { google: { available: true, email: "anna@example.com" } } : {}) }];
   }
   if (pathname === "/api/me/email-status") return [200, connected ? { status: "waiting", email: "anna@example.com" } : { status: null, email: null }];
   if (pathname === "/api/login-options") return [200, { google: true }];
@@ -276,6 +276,7 @@ const SHOTS = [
   { name: "google-connected", path: "/connected?next=/p/mixed", connected: true },
   { name: "google-link-replaced", path: "/link-replaced" },
   { name: "account", path: "/account" },
+  { name: "account-host", path: "/account", host: true },
   { name: "account-connected", path: "/account", connected: true },
   { name: "home-connected", path: "/", connected: true },
   { name: "privacy", path: "/privacy", signedOut: true },

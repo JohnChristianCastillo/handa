@@ -63,6 +63,7 @@ export const en = {
   "emails.coming": "Cloudflare will send an email to {email}. Click the link in it to get party emails from Handa.",
   "connected.title": "You log in with Google now",
   "connected.continue": "Continue",
+  "account.admin": "Admin",
   "account.logout": "Log out",
   "account.logoutLink": "To log in again on this device, you need your personal link.",
   "account.logoutGoogle": "To log in again, use “Continue with Google”.",

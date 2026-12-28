@@ -95,6 +95,8 @@ export interface MyParty extends Party {
 
 export interface MeResponse {
   me: PersonRef;
+  /** Whether I am the host ("This is me" on the People page), for the link to the admin pages. */
+  isHost: boolean;
   /** Whether Google login is on here, and the connected address (null: not connected). */
   google: { available: boolean; email: string | null };
   /** Whether I get party emails (only sent when Google is connected). */
