@@ -285,7 +285,7 @@ export interface IdeaInput {
 }
 
 /**
- * Adds a dish and its idea in the party, with its ingredients, all or nothing.
+ * Adds a dish and its idea in the party, with its ingredients and recipe, all or nothing.
  * With `cook`, that person takes it at once.
  */
 export async function addIdea(
@@ -296,6 +296,7 @@ export async function addIdea(
   cook: string | null,
   now: number,
   ingredients: readonly IngredientInput[] = [],
+  recipe: { url: string | null; body: string | null } = { url: null, body: null },
 ): Promise<string> {
   const dishId = newId();
   const ideaId = newId();
@@ -312,6 +313,13 @@ export async function addIdea(
   ];
   if (cook) statements.push(claimStatement(db, ideaId, cook, now));
   statements.push(...ingredientStatements(db, partyId, ideaId, ingredients, suggestedBy, now));
+  if (recipe.url !== null || recipe.body !== null) {
+    statements.push(
+      db
+        .prepare("INSERT INTO recipe (dish_id, url, body, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)")
+        .bind(dishId, recipe.url, recipe.body, suggestedBy, now),
+    );
+  }
   await db.batch(statements);
   return ideaId;
 }

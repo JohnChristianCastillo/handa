@@ -315,10 +315,12 @@ interface IngredientsDialogProps extends ShoppingProps {
   /** The dish; kept while the dialog closes. */
   idea: Idea | null;
   onClose: () => void;
+  /** Buttons below the ingredients; not while pasted rows still wait to be added. */
+  actions?: ReactNode;
 }
 
 /** "Ingredients (2 of 5)": the dish's own part of the shopping list, with quick entry. */
-export function IngredientsDialog({ open, idea, onClose, ...props }: IngredientsDialogProps) {
+export function IngredientsDialog({ open, idea, onClose, actions, ...props }: IngredientsDialogProps) {
   // Read rows not added yet: closing asks first.
   const [dirty, setDirty] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -330,7 +332,7 @@ export function IngredientsDialog({ open, idea, onClose, ...props }: Ingredients
 
   return (
     <>
-      <Dialog open={open} onClose={requestClose} guarded={dirty} title={t("ingredients.title", { name: idea?.name ?? "" })}>
+      <Dialog open={open} onClose={requestClose} guarded={dirty} title={t("ingredients.title", { name: idea?.name ?? "" })} actions={dirty ? undefined : actions}>
         {idea ? <Ingredients idea={idea} onDirty={setDirty} {...props} /> : null}
       </Dialog>
       <ConfirmDialog

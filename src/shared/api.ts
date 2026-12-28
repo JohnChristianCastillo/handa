@@ -133,6 +133,26 @@ export interface ParticipantPartyResponse extends PartyView, Visitor {
   meIsHost: boolean;
 }
 
+/** POST /api/parties/:partyId/ideas/from-recipe: a copy of my own or a shared recipe becomes a dish idea. */
+export interface AddFromRecipeRequest {
+  recipeId: string;
+  scale: Scale;
+  /** "I'm making this". */
+  claim?: boolean;
+}
+
+export interface AddFromRecipeResponse extends ParticipantPartyResponse {
+  /** The recipe has a photo, but copying it failed. The dish is there without it. */
+  photoFailed: boolean;
+}
+
+/** POST /api/parties/:partyId/ideas/:ideaId/save: a copy of a dish becomes a private recipe of mine. */
+export interface SaveDishResponse {
+  recipeId: string;
+  /** The dish has a photo, but copying it failed. The recipe is there without it. */
+  photoFailed: boolean;
+}
+
 /** One write on several items at once (a merged row): POST /api/parties/:partyId/shopping/many. */
 export type ShoppingManyAction = "bought" | "notBought" | "getting" | "drop";
 

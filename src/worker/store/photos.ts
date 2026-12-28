@@ -48,6 +48,22 @@ export async function copyPhoto(bucket: R2Bucket, from: string, photoId: string 
   return storePhoto(bucket, to, new Uint8Array(await full.arrayBuffer()), new Uint8Array(await thumb.arrayBuffer()));
 }
 
+/** Like copyPhoto, for a copy that goes on without its photo when that fails. The failure is logged. */
+export async function tryCopyPhoto(
+  bucket: R2Bucket,
+  from: string,
+  photoId: string | null,
+  to: string,
+): Promise<{ photoId: string | null; failed: boolean }> {
+  try {
+    const copied = await copyPhoto(bucket, from, photoId, to);
+    return { photoId: copied, failed: photoId !== null && copied === null };
+  } catch (error) {
+    console.error("Photo copy failed", error instanceof Error ? error.name : "unknown");
+    return { photoId: null, failed: true };
+  }
+}
+
 /** Deletes both files of a photo. A failure is logged, never thrown: the request it belongs to has succeeded. */
 export async function deletePhotoFiles(bucket: R2Bucket, folder: string, photoId: string | null): Promise<void> {
   if (!photoId) return;

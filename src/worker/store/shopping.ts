@@ -152,15 +152,20 @@ export function ingredientStatements(
   addedBy: string,
   now: number,
 ): D1PreparedStatement[] {
-  return ingredients.map((ingredient, index) =>
+  if (ingredients.length === 0) return [];
+  const rows = ingredients.map(({ name, amount, have }) => ({ id: newId(), name, amount, have }));
+  // One statement for all of them, because D1 limits the queries per request.
+  // One millisecond apart, so they keep the order they were typed in.
+  return [
     db
       .prepare(
         `INSERT INTO shopping_item (id, party_id, party_dish_id, name, amount, added_by, bought_by, bought_at, created_at, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)`,
+         SELECT value ->> 'id', ?1, ?2, value ->> 'name', value ->> 'amount', ?3,
+           CASE WHEN value ->> 'have' THEN ?3 END, CASE WHEN value ->> 'have' THEN ?4 END, ?4 + key, ?4 + key
+         FROM json_each(?5)`,
       )
-      // One millisecond apart, so they keep the order they were typed in.
-      .bind(newId(), partyId, dishId, ingredient.name, ingredient.amount, addedBy, ingredient.have ? addedBy : null, ingredient.have ? now : null, now + index),
-  );
+      .bind(partyId, dishId, addedBy, now, JSON.stringify(rows)),
+  ];
 }
 
 /** Several ingredients of one dish in one batch: all or nothing. */

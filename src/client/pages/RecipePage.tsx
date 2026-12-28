@@ -6,13 +6,14 @@ import { recipeSite } from "../../shared/recipe";
 import { t } from "../i18n";
 import { api, apiPath, ApiRequestError } from "../lib/api";
 import { errorMessage } from "../lib/errors";
-import { recipePhotoUrl, SCALE_OPTIONS } from "../lib/recipes";
+import { canAddToParty, recipePhotoUrl, SCALE_OPTIONS } from "../lib/recipes";
 import { useApiData } from "../lib/useApiData";
 import { CheckboxField } from "../components/Field";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { LoadError } from "../components/LoadError";
 import { Segments } from "../components/Segments";
 import { useToast } from "../components/Toast";
+import { AddToPartyDialog } from "./AddFromRecipe";
 import { KitchenTabs } from "./Kitchen";
 import { WEB } from "./Recipe";
 import { RecipeFormDialog } from "./RecipeForm";
@@ -59,7 +60,7 @@ function RecipeView({ data, reload, setData }: RecipeViewProps) {
   const navigate = useNavigate();
   const toast = useToast();
   const [scale, setScale] = useState<Scale>("1");
-  const [open, setOpen] = useState<"edit" | "delete" | "removePhoto" | null>(null);
+  const [open, setOpen] = useState<"edit" | "delete" | "removePhoto" | "toParty" | null>(null);
   const [busy, setBusy] = useState(false);
   const path = apiPath`/api/recipes/${recipe.id}`;
   const course = t(`courseOne.${recipe.course}`);
@@ -120,6 +121,11 @@ function RecipeView({ data, reload, setData }: RecipeViewProps) {
         ) : (
           <LimitLine count={count} limit={limit} />
         )}
+        {canAddToParty(recipe, me.id) ? (
+          <button type="button" className="hd-btn hd-btn--quiet" disabled={busy} onClick={() => setOpen("toParty")}>
+            {t("toParty.title")}
+          </button>
+        ) : null}
       </div>
 
       {recipe.ingredients.length > 0 ? (
@@ -188,6 +194,13 @@ function RecipeView({ data, reload, setData }: RecipeViewProps) {
           setData(saved);
           setOpen(null);
         }}
+      />
+      <AddToPartyDialog
+        open={open === "toParty"}
+        recipe={recipe}
+        scale={scale}
+        onClose={() => setOpen(null)}
+        onAdded={(partyId) => navigate(`/p/${encodeURIComponent(partyId)}`)}
       />
       <ConfirmDialog
         open={open === "removePhoto"}

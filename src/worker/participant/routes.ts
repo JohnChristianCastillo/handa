@@ -1,9 +1,20 @@
 import { Hono, type Context } from "hono";
-import type { LoginOptionsResponse, MeResponse,
-  MyEmailStatus, Party, ParticipantPartyResponse, RecipeResponse, ShoppingResponse } from "../../shared/api";
+import { scaleAmount } from "../../shared/amounts";
+import type {
+  AddFromRecipeResponse,
+  LoginOptionsResponse,
+  MeResponse,
+  MyEmailStatus,
+  Party,
+  ParticipantPartyResponse,
+  RecipeResponse,
+  SaveDishResponse,
+  ShoppingResponse,
+} from "../../shared/api";
 import { normaliseRecipeUrl } from "../../shared/recipe";
 import {
   canAddIdea,
+  canAddRecipeToParty,
   canChangeIdea,
   canChangeItem,
   canChangeOrder,
@@ -20,11 +31,13 @@ import {
   type ShoppingFacts,
   type Viewer,
 } from "../../shared/rules";
+import { newId } from "../lib/crypto";
 import { apiError, readJson } from "../lib/http";
 import { rateLimit } from "../lib/rateLimit";
-import { emailOffBody, emailsBody, emptyBody, ideaBody, ideaPatchBody, ingredientsBody, orderBody, recipeBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
+import { emailOffBody, emailsBody, emptyBody, ideaBody, ideaFromRecipeBody, ideaPatchBody, ingredientsBody, orderBody, recipeBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
 import { addAddressLater, myEmailStatus } from "../addresses";
 import * as emails from "../store/emails";
+import * as ownRecipes from "../store/ownRecipes";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
 import * as photos from "../store/photos";
@@ -33,7 +46,7 @@ import * as shopping from "../store/shopping";
 import { verifyEmailOffToken } from "../lib/emailToken";
 import { googleConfig } from "../lib/google";
 import { linkSecret } from "../lib/links";
-import { logout, participantAuth, type ParticipantVariables } from "./auth";
+import { kitchenAuth, logout, participantAuth, type ParticipantVariables } from "./auth";
 import { photoResponse, readPhotoUpload } from "./photoFiles";
 import { kitchenRoutes } from "./kitchen";
 import { recipeRoutes } from "./recipes";
@@ -63,7 +76,8 @@ async function loadParty(c: ParticipantContext): Promise<Loaded | Response> {
   return { party, viewer };
 }
 
-async function partyResponse(c: ParticipantContext, partyId: string, status: 200 | 201 = 200): Promise<Response> {
+/** The party as the logged-in person sees it, with `extra` next to it when a write has more to say. */
+async function partyResponse(c: ParticipantContext, partyId: string, status: 200 | 201 = 200, extra: object = {}): Promise<Response> {
   const me = c.get("me");
   const [view, isHost, visitor] = await Promise.all([
     parties.partyView(c.env, partyId, Date.now()),
@@ -71,7 +85,14 @@ async function partyResponse(c: ParticipantContext, partyId: string, status: 200
     visitorOf(c.env, me),
   ]);
   if (!view) return apiError(c, 404, "not_found");
-  return c.json<ParticipantPartyResponse>({ ...view, ...visitor, meIsHost: isHost }, status);
+  return c.json<ParticipantPartyResponse>({ ...view, ...visitor, meIsHost: isHost, ...extra }, status);
+}
+
+/** Why a new dish with this many ingredients does not fit in the party, or null. */
+async function noRoomForIdea(c: ParticipantContext, partyId: string, ingredients: number): Promise<"too_many_ideas" | "too_many_items" | null> {
+  if ((await parties.liveIdeaCount(c.env.DB, partyId)) >= LIMITS.ideasPerParty) return "too_many_ideas";
+  if (ingredients > 0 && (await shopping.liveItemCount(c.env.DB, partyId)) + ingredients > LIMITS.itemsPerParty) return "too_many_items";
+  return null;
 }
 
 interface LoadedItem extends Loaded {
@@ -180,17 +201,74 @@ export function participantRoutes() {
     const now = Date.now();
     const refusal = canAddIdea(loaded.viewer, loaded.party, now) ?? (body.data.claim ? canClaim(loaded.viewer, loaded.party, now) : null);
     if (refusal) return refusalResponse(c, refusal);
-    if ((await parties.liveIdeaCount(c.env.DB, loaded.party.id)) >= LIMITS.ideasPerParty) {
-      return apiError(c, 409, "too_many_ideas");
-    }
     const ingredients = body.data.ingredients ?? [];
-    if (ingredients.length > 0 && (await shopping.liveItemCount(c.env.DB, loaded.party.id)) + ingredients.length > LIMITS.itemsPerParty) {
-      return apiError(c, 409, "too_many_items");
-    }
+    const full = await noRoomForIdea(c, loaded.party.id, ingredients.length);
+    if (full) return apiError(c, 409, full);
     const me = c.get("me").id;
     const { name, course, note = null, claim } = body.data;
     await parties.addIdea(c.env.DB, loaded.party.id, { name, course, note }, me, claim ? me : null, now, ingredients);
     return partyResponse(c, loaded.party.id, 201);
+  });
+
+  // ---------- to and from my own recipes ----------
+  // Only with Kitchen. Always a copy: neither side changes the other afterwards.
+
+  // My own recipe, or one shared with everyone, becomes a dish idea, with its amounts scaled.
+  api.post("/parties/:partyId/ideas/from-recipe", kitchenAuth, async (c) => {
+    const loaded = await loadParty(c);
+    if (loaded instanceof Response) return loaded;
+    const body = await readJson(c, ideaFromRecipeBody);
+    if (!body.ok) return body.response;
+    const { recipeId, scale, claim = false } = body.data;
+    const me = c.get("me").id;
+    const found = await ownRecipes.getOwnRecipe(c.env.DB, recipeId, me);
+    if (!found) return apiError(c, 404, "not_found");
+    const notMine = canAddRecipeToParty({ personId: me, hasKitchen: true, sameKitchen: found.sameKitchen }, found.facts);
+    if (notMine) return refusalResponse(c, notMine);
+    const now = Date.now();
+    const refusal = canAddIdea(loaded.viewer, loaded.party, now) ?? (claim ? canClaim(loaded.viewer, loaded.party, now) : null);
+    if (refusal) return refusalResponse(c, refusal);
+    const { recipe } = found;
+    const partyId = loaded.party.id;
+    const full = await noRoomForIdea(c, partyId, recipe.ingredients.length);
+    if (full) return apiError(c, 409, full);
+    const ingredients = recipe.ingredients.map(({ name, amount }) => ({ name, amount: amount && scaleAmount(amount, scale), have: false }));
+    // Only an amount that was scaled before can get this long. Never cut it.
+    if (ingredients.some(({ amount }) => amount && amount.length > LIMITS.scaledAmount)) return apiError(c, 409, "amount_too_long");
+    const { name, course, url, body: text } = recipe;
+    const ideaId = await parties.addIdea(c.env.DB, partyId, { name, course, note: null }, me, claim ? me : null, now, ingredients, { url, body: text });
+    // The dish is saved. What goes wrong with its photo only gets a message.
+    const photo = await photos.tryCopyPhoto(c.env.PHOTOS, photos.recipeFolder(recipe.id), recipe.photoId, partyId);
+    if (photo.photoId) {
+      const replaced = await photos.setIdeaPhoto(c.env.DB, partyId, ideaId, photo.photoId, now);
+      await photos.deletePhotoFiles(c.env.PHOTOS, partyId, replaced ? replaced.previous : photo.photoId);
+    }
+    return partyResponse(c, partyId, 201, { photoFailed: photo.failed } satisfies Pick<AddFromRecipeResponse, "photoFailed">);
+  });
+
+  // Any dish of a party I am a guest of becomes a private recipe of mine, also after the party.
+  api.post("/parties/:partyId/ideas/:ideaId/save", kitchenAuth, async (c) => {
+    const loaded = await loadParty(c);
+    if (loaded instanceof Response) return loaded;
+    const body = await readJson(c, emptyBody);
+    if (!body.ok) return body.response;
+    const partyId = loaded.party.id;
+    const dish = await recipes.dishToCopy(c.env.DB, partyId, c.req.param("ideaId"));
+    if (!dish) return apiError(c, 404, "not_found");
+    const me = c.get("me").id;
+    // Only to save copying the photo for nothing: the insert decides.
+    const room = await ownRecipes.recipeCount(c.env.DB, me);
+    if (room.count >= room.limit) return apiError(c, 409, "recipe_limit");
+    const id = newId();
+    const folder = photos.recipeFolder(id);
+    const photo = await photos.tryCopyPhoto(c.env.PHOTOS, partyId, dish.photoId, folder);
+    let added = false;
+    try {
+      added = await ownRecipes.addRecipe(c.env.DB, me, { ...dish, id, serves: null, photoId: photo.photoId }, Date.now());
+    } finally {
+      if (!added) await photos.deletePhotoFiles(c.env.PHOTOS, folder, photo.photoId);
+    }
+    return added ? c.json<SaveDishResponse>({ recipeId: id, photoFailed: photo.failed }, 201) : apiError(c, 409, "recipe_limit");
   });
 
   api.patch("/parties/:partyId/ideas/:ideaId", async (c) => {

@@ -120,9 +120,13 @@ export function ReadSummary({ headings, notFitting, holder = "dish" }: ReadSumma
   );
 }
 
-/** The error of a row whose name or amount is too long to save; nothing is cut. */
-export function lengthError(row: { name: string; amount: string }): string | null {
+/**
+ * The error of a row whose name or amount is too long to save; nothing is cut.
+ * A saved ingredient (with an id) may hold a longer amount that was scaled.
+ */
+export function lengthError(row: { id?: string; name: string; amount: string }): string | null {
+  const max = row.id ? LIMITS.scaledAmount : LIMITS.amount;
   if (row.name.trim().length > LIMITS.name) return t("paste.nameLong", { max: LIMITS.name });
-  if (row.amount.trim().length > LIMITS.amount) return t("paste.amountLong", { max: LIMITS.amount });
+  if (row.amount.trim().length > max) return t("paste.amountLong", { max });
   return null;
 }

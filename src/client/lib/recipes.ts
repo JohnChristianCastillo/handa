@@ -3,7 +3,7 @@
 import { SCALES } from "../../shared/amounts";
 import type { OwnRecipeSummary } from "../../shared/api";
 import { matchKey } from "../../shared/names";
-import type { Course } from "../../shared/rules";
+import { canAddRecipeToParty, type Course } from "../../shared/rules";
 
 /** The scales to choose from, as buttons. */
 export const SCALE_OPTIONS = SCALES.map((value) => ({ value, label: value === "0.5" ? "½x" : `${value}x` }));
@@ -30,6 +30,12 @@ export function filterRecipes(recipes: readonly OwnRecipeSummary[], filter: Reci
     const searched = plain([recipe.name, ...recipe.ingredientNames].join("\n"));
     return words.every((word) => searched.includes(word));
   });
+}
+
+/** Whether I may add a recipe to a party. The API only sends recipes I can read, so that part is a given. */
+export function canAddToParty(recipe: { owner: { id: string }; shared: boolean }, meId: string): boolean {
+  const viewer = { personId: meId, hasKitchen: true, sameKitchen: true };
+  return canAddRecipeToParty(viewer, { ownerId: recipe.owner.id, ownerHasKitchen: true, shared: recipe.shared }) === null;
 }
 
 /** Every ingredient name in my own recipes once, by name, to suggest while typing. */

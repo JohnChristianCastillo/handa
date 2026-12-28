@@ -1793,7 +1793,49 @@ body {
 }
 
 .hd-recipe-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-3);
   margin-top: var(--hd-space-4);
+}
+
+/* Choosing a recipe for a party: the whole row is the button. */
+.hd-choose {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hd-choose li + li {
+  border-top: var(--hd-line-width) solid var(--hd-line);
+}
+
+.hd-choose-row {
+  width: 100%;
+  min-height: var(--hd-touch);
+  padding: var(--hd-item-pad) 0;
+  border: 0;
+  background: none;
+  color: var(--hd-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hd-choose-row > span {
+  display: grid;
+  min-width: 0;
+}
+
+.hd-choose-row .hd-dish-name {
+  text-decoration: underline;
+  text-decoration-thickness: var(--hd-line-width);
+  text-underline-offset: var(--hd-underline-offset);
+}
+
+.hd-choose-row .hd-plate {
+  cursor: inherit;
 }
 
 .hd-recipe-part {

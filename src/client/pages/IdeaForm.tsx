@@ -36,12 +36,14 @@ interface IdeaFormProps {
   names?: readonly string[];
   /** The dish's photo today (thumbnail address), when editing one that has it. */
   currentPhoto?: string | null;
+  /** Opens "Choose from my recipes". Only for people with Kitchen. */
+  onChooseRecipe?: (() => void) | undefined;
 }
 
 export const COURSE_OPTIONS = COURSES.map((course) => ({ value: course, label: t(`courseOne.${course}`) }));
 
 /** The add and edit form for an idea, inside a dialog. */
-export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, onCancel, names = [], currentPhoto = null }: IdeaFormProps) {
+export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, onCancel, names = [], currentPhoto = null, onChooseRecipe }: IdeaFormProps) {
   const [values, setValues] = useState(initial);
   const [nameError, setNameError] = useState<string>();
   const [formError, setFormError] = useState<string | null>(null);
@@ -89,6 +91,11 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
 
   return (
     <form className="hd-form" onSubmit={submit} noValidate>
+      {onChooseRecipe ? (
+        <button type="button" className="hd-btn hd-btn--quiet hd-open-part" onClick={onChooseRecipe}>
+          {t("fromRecipes.button")}
+        </button>
+      ) : null}
       <TextField
         label={t("idea.name")}
         value={values.name}

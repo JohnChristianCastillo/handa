@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { Idea, Recipe, RecipeResponse } from "../../shared/api";
 import { normaliseRecipeBody, normaliseRecipeUrl, recipeSite } from "../../shared/recipe";
 import { LIMITS } from "../../shared/rules";
@@ -21,12 +21,14 @@ interface RecipeDialogProps {
   /** GET address of the recipe. */
   path: string;
   onClose: () => void;
+  /** Buttons below the recipe. */
+  actions?: ReactNode;
 }
 
 /** "Recipe": the dish name, the link as a button and the typed text. It loads when opened. */
-export function RecipeDialog({ open, idea, path, onClose }: RecipeDialogProps) {
+export function RecipeDialog({ open, idea, path, onClose, actions }: RecipeDialogProps) {
   return (
-    <Dialog open={open} onClose={onClose} title={idea?.name ?? ""}>
+    <Dialog open={open} onClose={onClose} title={idea?.name ?? ""} actions={actions}>
       <RecipeBody path={path} />
     </Dialog>
   );

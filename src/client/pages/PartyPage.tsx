@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import type { Idea, ParticipantPartyResponse } from "../../shared/api";
+import type { Idea, ParticipantPartyResponse, SaveDishResponse } from "../../shared/api";
 import {
   canAddIdea,
   canChangeIdea,
@@ -26,6 +26,7 @@ import { HandleIcon, useDragOrder } from "../components/DragOrder";
 import { LoadError } from "../components/LoadError";
 import { PhotoButton, PhotoView } from "../components/Photo";
 import { useToast } from "../components/Toast";
+import { ChooseRecipeDialog } from "./AddFromRecipe";
 import { IdeaForm, type IdeaValues } from "./IdeaForm";
 import { Loading, Message, OpenShell, Shell, SignedOut } from "./Shell";
 import { PhotoRecipeDialog, RecipeDialog, type RecipeValues } from "./Recipe";
@@ -97,6 +98,8 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
   const [pending, setPending] = useState<Pending | null>(null);
   // The last dialog stays rendered while it closes, so its title does not jump.
   const [shown, setShown] = useState<Pending | null>(null);
+  // "Choose from my recipes", over the add form, which keeps what was typed.
+  const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
   // Shopping marks shown before the server answers; kept here so the tab number follows them too.
   const [marks, setMarks] = useState<PendingMarks>({});
@@ -200,6 +203,24 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
     if (error) {
       setPending(null);
       toast(error, "error");
+    }
+  }
+
+  /** Copies a dish to my own recipes. Nothing changes in the party. */
+  async function saveToRecipes({ id, name }: Idea) {
+    setBusy(true);
+    try {
+      const { photoFailed } = await api<SaveDishResponse>(`${ideaPath(id)}/save`, { method: "POST" });
+      if (photoFailed) toast(t("recipes.savedWithoutPhoto", { name }), "error");
+      else toast(t("recipes.copied", { name }));
+    } catch (error) {
+      const changed = changedMessage(error);
+      toast(changed ?? errorMessage(error), "error");
+      if (changed) await reload();
+    } finally {
+      setBusy(false);
+      // Not a form that was opened while it was saving.
+      setPending((now) => (now?.kind === "recipe" || now?.kind === "ingredients" ? null : now));
     }
   }
 
@@ -316,6 +337,13 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
   const confirmIdea = shown && shown.kind !== "add" ? shown.idea : null;
   // The dialog's dish as it is now, so a rename or a new photo shows at once.
   const shownIdea = confirmIdea ? (ideas.find((idea) => idea.id === confirmIdea.id) ?? confirmIdea) : null;
+  // Below the recipe and the ingredients of a dish that has one of them.
+  const saveButton =
+    view.kitchen && shownIdea && (shownIdea.hasRecipe || dishIngredients(items, shownIdea.id).items.length > 0) ? (
+      <button type="button" className="hd-btn hd-btn--quiet" disabled={busy} onClick={() => void saveToRecipes(shownIdea)}>
+        {t("recipes.saveDish")}
+      </button>
+    ) : undefined;
   const confirmIngredients = confirmIdea ? dishIngredients(items, confirmIdea.id).items : [];
 
   return (
@@ -543,9 +571,22 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
             onCancel={close}
             names={ingredientNames(view.shopping)}
             currentPhoto={shown.kind === "edit" && shown.idea.photoId ? photoUrl(party.id, shown.idea.photoId, "thumb") : null}
+            onChooseRecipe={shown.kind === "add" && view.kitchen ? () => setChoosing(true) : undefined}
           />
         ) : null}
       </Dialog>
+
+      <ChooseRecipeDialog
+        open={choosing}
+        party={party}
+        now={now}
+        onClose={() => setChoosing(false)}
+        onAdded={(next) => {
+          setView(next);
+          setChoosing(false);
+          setPending(null);
+        }}
+      />
 
       <ConfirmDialog
         open={pending?.kind === "late"}
@@ -636,6 +677,7 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
         idea={shown?.kind === "recipe" ? shownIdea : null}
         path={shownIdea ? recipePath(shownIdea.id) : ""}
         onClose={close}
+        actions={saveButton}
       />
 
       <PhotoRecipeDialog
@@ -653,6 +695,7 @@ function PartyBoard({ tab, view, reload, setView }: BoardProps) {
         open={pending?.kind === "ingredients"}
         idea={shown?.kind === "ingredients" ? (ideas.find((idea) => idea.id === shown.idea.id) ?? shown.idea) : null}
         onClose={close}
+        actions={saveButton}
       />
     </Shell>
   );

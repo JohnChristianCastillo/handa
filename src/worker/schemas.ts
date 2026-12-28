@@ -29,6 +29,13 @@ const amount = z
   .max(LIMITS.amount)
   .nullable()
   .transform((value) => (value ? value : null));
+/** Changing something that may hold a scaled amount, which has to stay as it is. */
+const savedAmount = z
+  .string()
+  .trim()
+  .max(LIMITS.scaledAmount)
+  .nullable()
+  .transform((value) => (value ? value : null));
 const dishId = z.string().min(1).max(100).nullable();
 
 /** The ingredients typed with a new idea. One invalid row refuses the whole idea. */
@@ -48,6 +55,10 @@ export const ideaBody = z
   .object({ name, course, note: note.optional(), claim: z.boolean().optional(), ingredients: ingredients.optional() })
   .strict();
 
+export const ideaFromRecipeBody = z
+  .object({ recipeId: z.string().min(1).max(100), scale: z.enum(SCALES), claim: z.boolean().optional() })
+  .strict();
+
 export const ideaPatchBody = z
   .object({ name: name.optional(), course: course.optional(), note: note.optional() })
   .strict()
@@ -63,7 +74,7 @@ export const adminIdeaBody = ideaBody.extend({ suggestedBy: z.string().min(1) })
 export const shoppingBody = z.object({ name, amount: amount.optional(), dishId: dishId.optional() }).strict();
 
 export const shoppingPatchBody = z
-  .object({ name: name.optional(), amount: amount.optional(), dishId: dishId.optional() })
+  .object({ name: name.optional(), amount: savedAmount.optional(), dishId: dishId.optional() })
   .strict()
   .refine((body) => Object.values(body).some((value) => value !== undefined));
 
@@ -149,7 +160,7 @@ export const ownRecipePatchBody = z
     body: recipeText.optional(),
     serves: serves.optional(),
     ingredients: z
-      .array(z.object({ id: z.string().min(1).max(100).optional(), name, amount: amount.optional() }).strict())
+      .array(z.object({ id: z.string().min(1).max(100).optional(), name, amount: savedAmount.optional() }).strict())
       .max(LIMITS.ingredientsPerRecipe)
       .refine((rows) => {
         const ids = rows.flatMap((row) => row.id ?? []);
@@ -214,7 +225,7 @@ export const recipeLimitBody = z
  */
 export function refusalResponse(c: Context, refusal: Refusal | RecipeRefusal, names?: string[]): Response {
   if (refusal === "not_guest" || refusal === "not_readable") return apiError(c, 404, "not_found");
-  if (refusal === "not_author") return apiError(c, 403, refusal);
+  if (refusal === "not_author" || refusal === "not_shared") return apiError(c, 403, refusal);
   if (names) return c.json<ApiError>({ error: refusal, names }, 409);
   return apiError(c, 409, refusal);
 }

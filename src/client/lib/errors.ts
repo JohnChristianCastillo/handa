@@ -44,6 +44,10 @@ export function errorMessage(error: unknown): string {
       return t("recipe.badLink");
     case "recipe_limit":
       return t("recipes.fullError");
+    case "not_shared":
+      return t("toParty.notShared");
+    case "amount_too_long":
+      return t("toParty.amountTooLong");
     case "kitchen_off":
       return t("people.kitchenIsOff");
     case "name_taken":

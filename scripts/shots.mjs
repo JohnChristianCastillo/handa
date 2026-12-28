@@ -112,6 +112,8 @@ const ownRecipes = [
   ownRecipe("sinigang", "Sinigang na baboy sa sampalok with extra vegetables", "main", anna, [["1 kg", "Pork ribs"], ["40 g", "Tamarind"]]),
   ownRecipe("rice", "Garlic rice", "side", rosa, [["3 cups", "Cooked rice"], ["6 cloves", "Garlic"]], { photoId: "photo-rice", serves: "4", body: "Fry the garlic slowly until golden. Add the rice and salt." }),
   ownRecipe("tea", "Ginger tea", "drinks", rosa, [[null, "Ginger"], [null, "Honey"]]),
+  // Private, readable because Rosa uses the same kitchen.
+  ownRecipe("karekare", "Kare-kare", "main", rosa, [["1 kg", "Oxtail"], ["200 g", "Peanut butter"]], { shared: false }),
 ];
 
 /** The recipe answers; `kitchen` is "empty", "full" or true. */
@@ -391,6 +393,20 @@ const SHOTS = [
   { name: "kitchen-recipe-other-full", path: "/recipes/tea", kitchen: "full" },
   { name: "kitchen-recipe-gone", path: "/recipes/nope", kitchen: true },
   { name: "kitchen-recipe-delete", path: "/recipes/adobo", kitchen: true, click: "Delete recipe", fullPage: false },
+  { name: "toparty-recipe", path: "/recipes/adobo", kitchen: true, click: "Add to a party", fullPage: false, narrow: true },
+  { name: "toparty-recipe-scaled", path: "/recipes/adobo", kitchen: true, click: ["2x", "Add to a party"], fullPage: false },
+  { name: "toparty-form", path: "/p/mixed", kitchen: true, section: "Mains", click: "Add an idea", fullPage: false },
+  { name: "toparty-form-guest", path: "/p/mixed", section: "Mains", click: "Add an idea", fullPage: false },
+  { name: "toparty-choose", path: "/p/mixed", kitchen: true, click: ["Add an idea", "Choose from my recipes"], fullPage: false, narrow: true },
+  { name: "toparty-choose-all", path: "/p/mixed-everyday", kitchen: true, click: ["Add an idea", "Choose from my recipes", "All"], fullPage: false },
+  { name: "toparty-choose-none", path: "/p/mixed-everyday", kitchen: "empty", click: ["Add an idea", "Choose from my recipes"], fullPage: false },
+  { name: "toparty-step", path: "/p/mixed", kitchen: true, click: ["Add an idea", "Choose from my recipes", "Sinigang"], fullPage: false },
+  { name: "toparty-mate", path: "/recipes/karekare", kitchen: true, fullPage: false },
+  { name: "toparty-save-recipe", path: "/p/mixed-everyday", kitchen: true, dish: "Chicken adobo", click: "Recipe", fullPage: false, narrow: true },
+  { name: "toparty-save-ingredients", path: "/p/mixed", kitchen: true, dish: "Stuffed turkey", click: "Ingredients (0 of 2)", fullPage: false },
+  { name: "toparty-save-neither", path: "/p/mixed-everyday", kitchen: true, dish: "Calamansi juice", click: "Add ingredients", fullPage: false },
+  { name: "toparty-save-guest", path: "/p/mixed-everyday", dish: "Chicken adobo", click: "Recipe", fullPage: false },
+  { name: "toparty-party", path: "/p/mixed-everyday", kitchen: true, narrow: true },
   { name: "kitchen-add", path: "/recipes", kitchen: true, click: "Add a recipe", fullPage: false },
   { name: "kitchen-add-pasted", path: "/recipes", kitchen: true, click: ["Add a recipe", "Paste a list"], fill: ["Ingredient list", pastedList], submit: "Read the list", scroll: ".hd-ingredient-rows", fullPage: false },
   { name: "kitchen-add-check", path: "/recipes", kitchen: true, click: "Add a recipe", fill: ["Link to the recipe (optional)", "soup"], submit: "Add recipe", scroll: ".hd-form > .hd-form-error", fullPage: false },

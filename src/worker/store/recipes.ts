@@ -1,6 +1,7 @@
 // Recipes: one per permanent dish, reached through a party's idea of it.
 
 import type { Recipe } from "../../shared/api";
+import { LIMITS, type Course } from "../../shared/rules";
 
 interface RecipeRow {
   url: string | null;
@@ -18,6 +19,36 @@ export async function getRecipe(db: D1Database, ideaId: string): Promise<Recipe 
     .bind(ideaId)
     .first<RecipeRow>();
   return row ? { url: row.url, body: row.body, updatedAt: row.updated_at } : null;
+}
+
+export interface DishCopy {
+  name: string;
+  course: Course;
+  photoId: string | null;
+  url: string | null;
+  body: string | null;
+  ingredients: { name: string; amount: string | null }[];
+}
+
+/** Everything of a live idea that goes along when it is saved as a person's own recipe, or null. */
+export async function dishToCopy(db: D1Database, partyId: string, ideaId: string): Promise<DishCopy | null> {
+  const [dish, ingredients] = await db.batch([
+    db
+      .prepare(
+        `SELECT d.name, d.course, d.photo_id AS photoId, r.url, r.body
+         FROM party_dish d LEFT JOIN recipe r ON r.dish_id = d.dish_id
+         WHERE d.id = ? AND d.party_id = ? AND d.deleted_at IS NULL`,
+      )
+      .bind(ideaId, partyId),
+    db
+      .prepare(
+        `SELECT name, amount FROM shopping_item WHERE party_dish_id = ? AND party_id = ? AND deleted_at IS NULL
+         ORDER BY created_at, id LIMIT ?`,
+      )
+      .bind(ideaId, partyId, LIMITS.ingredientsPerRecipe),
+  ]);
+  const row = dish!.results[0] as Omit<DishCopy, "ingredients"> | undefined;
+  return row ? { ...row, ingredients: ingredients!.results as DishCopy["ingredients"] } : null;
 }
 
 /**

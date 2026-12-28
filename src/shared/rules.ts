@@ -18,6 +18,8 @@ export const LIMITS = {
   peoplePerRequest: 50,
   /** Amount of a shopping item, free text such as "500 g". */
   amount: 40,
+  /** An amount that was scaled may be longer, such as "2x (1 cup + 2 tbsp)": cutting it would make it wrong. */
+  scaledAmount: 50,
   /** Shopping items in one party that are not deleted. */
   itemsPerParty: 500,
   /** Ingredients of one dish: the live shopping items linked to it. */
@@ -237,13 +239,24 @@ export interface RecipeFacts {
   shared: boolean;
 }
 
-/** not_readable: answered exactly like a recipe that does not exist. */
-export type RecipeRefusal = "not_readable" | "not_author";
+/**
+ * not_readable: answered exactly like a recipe that does not exist.
+ * not_shared: readable, but not shared with everyone, so only its owner may pass it on to a party.
+ */
+export type RecipeRefusal = "not_readable" | "not_author" | "not_shared";
 
 /** Private: the owner and the people in the same kitchen. Shared: everyone with Kitchen access. */
 export function canReadRecipe(viewer: RecipeViewer, recipe: RecipeFacts): RecipeRefusal | null {
   if (!viewer.hasKitchen || !recipe.ownerHasKitchen) return "not_readable";
   return recipe.ownerId === viewer.personId || viewer.sameKitchen || recipe.shared ? null : "not_readable";
+}
+
+/**
+ * Adding a copy to a party, where all its guests see it: the owner, or anyone
+ * with Kitchen once it is shared with everyone. Using the same kitchen is not enough.
+ */
+export function canAddRecipeToParty(viewer: RecipeViewer, recipe: RecipeFacts): RecipeRefusal | null {
+  return canReadRecipe(viewer, recipe) ?? (recipe.ownerId === viewer.personId || recipe.shared ? null : "not_shared");
 }
 
 /** Changing, sharing or deleting a recipe, its photo included: only its owner. */
