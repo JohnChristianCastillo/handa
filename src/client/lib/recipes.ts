@@ -1,7 +1,7 @@
 // Finding a recipe in the list. No DOM types, so the tests can use it.
 
 import { SCALES } from "../../shared/amounts";
-import type { OwnRecipeSummary } from "../../shared/api";
+import type { OwnRecipeResponse, OwnRecipesResponse, OwnRecipeSummary } from "../../shared/api";
 import { matchKey } from "../../shared/names";
 import { canAddRecipeToParty, type Course, type RecipeLevel } from "../../shared/rules";
 
@@ -30,6 +30,21 @@ export function filterRecipes(recipes: readonly OwnRecipeSummary[], filter: Reci
     const searched = plain([recipe.name, ...recipe.ingredientNames].join("\n"));
     return words.every((word) => searched.includes(word));
   });
+}
+
+/** The list with a recipe as it was just saved, new or changed. */
+export function withSaved(list: OwnRecipesResponse, { recipe, count, limit }: OwnRecipeResponse): OwnRecipesResponse {
+  const { id, name, course, owner, sharedWith, photoId, updatedAt } = recipe;
+  const ingredientNames = recipe.ingredients.map((ingredient) => ingredient.name);
+  const saved: OwnRecipeSummary = { id, name, course, owner, sharedWith, ingredientNames, hasPhoto: photoId !== null, photoId, updatedAt };
+  const recipes = [...list.recipes.filter((one) => one.id !== id), saved].sort((a, b) => a.name.localeCompare(b.name));
+  return { ...list, recipes, count, limit };
+}
+
+/** The list without a recipe of mine that was just deleted. */
+export function withoutRecipe(list: OwnRecipesResponse, recipeId: string): OwnRecipesResponse {
+  const recipes = list.recipes.filter((one) => one.id !== recipeId);
+  return { ...list, recipes, count: list.count - (list.recipes.length - recipes.length) };
 }
 
 /** Whether I may add a recipe to a party. The API only sends recipes I can read, so that part is a given. */

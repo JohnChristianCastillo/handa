@@ -17,6 +17,7 @@ import { errorMessage } from "../lib/errors";
 import { ideasByCourse } from "../lib/party";
 import { deleteIngredientsText, dishIngredients, ingredientNames, itemLine, splitItems } from "../lib/shopping";
 import { useApiData } from "../lib/useApiData";
+import { useFormKey } from "../lib/useFormKey";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "../components/Field";
 import { LoadError } from "../components/LoadError";
@@ -109,7 +110,12 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
     }
   }
 
-  const savePartyDetails = (values: PartyValues) => write(base, "PATCH", values, t("partyForm.saved"));
+  const detailsForm = useFormKey(`${party.startsAt}-${party.lockAt}-${party.name}-${party.theme}`);
+  const savePartyDetails = async (values: PartyValues) => {
+    const error = await write(base, "PATCH", values, t("partyForm.saved"));
+    if (error === null) detailsForm.onSaved();
+    return error;
+  };
   const ideaPath = (ideaId: string) => `${base}/ideas/${encodeURIComponent(ideaId)}`;
   const cookPath = (ideaId: string, personId: string) => `${ideaPath(ideaId)}/cooks/${encodeURIComponent(personId)}`;
   const itemPath = (itemId: string, part = "") => `${base}/shopping/${encodeURIComponent(itemId)}${part}`;
@@ -121,9 +127,9 @@ function PartyAdmin({ view, people, setView, reload }: PartyAdminProps) {
     <>
       <h1 className="hd-title on-ground">{party.name}</h1>
 
-      <section className="hd-admin-section">
+      <section className="hd-admin-section" onInput={detailsForm.onInput}>
         <h2 className="hd-heading on-ground">{t("adminParty.detailsTitle")}</h2>
-        <PartyForm key={`${party.startsAt}-${party.lockAt}-${party.name}-${party.theme}`} party={party} submitLabel={t("common.save")} onSubmit={savePartyDetails} />
+        <PartyForm key={detailsForm.key} party={party} submitLabel={t("common.save")} onSubmit={savePartyDetails} />
       </section>
 
       <section className="hd-admin-section">

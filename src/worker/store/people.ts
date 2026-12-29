@@ -27,9 +27,7 @@ function toAdminPerson(row: PersonRow): AdminPerson {
     linkVersion: row.link_version,
     googleEmail: row.google_email,
     emailsUnconfirmed: false,
-    emailStatus: null,
-    emailProblem: null,
-    // Filled in by withKitchen: this database knows nothing about it.
+    // Filled in by the admin routes: this database knows nothing about it.
     kitchen: false,
     recipeLimit: null,
     createdAt: row.created_at,
@@ -74,10 +72,20 @@ export async function namesById(db: D1Database, ids: Iterable<string>): Promise<
   return names;
 }
 
+/**
+ * Everyone's name, removed people included. For a view that would otherwise have
+ * to wait for its ids first: this can be asked at the same time. It is a
+ * family, so the whole table is small.
+ */
+export async function allNames(db: D1Database): Promise<Map<string, string>> {
+  const { results } = await db.prepare("SELECT id, name FROM person").all<PersonRef>();
+  return new Map(results.map((row) => [row.id, row.name]));
+}
+
 /** Stand-in name for a person id that is missing from PEOPLE. */
 const UNKNOWN_NAME = "?";
 
-/** A person with their name from a namesById map. */
+/** A person with their name from a namesById or allNames map. */
 export function personRef(names: Map<string, string>, id: string): PersonRef {
   return { id, name: names.get(id) ?? UNKNOWN_NAME };
 }

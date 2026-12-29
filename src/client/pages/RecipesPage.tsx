@@ -15,6 +15,7 @@ import { Segments } from "../components/Segments";
 import { useToast } from "../components/Toast";
 import { Cooking } from "./Cooking";
 import { COURSE_OPTIONS } from "./IdeaForm";
+import { keepSaved } from "../lib/keepSaved";
 import { kitchenError, KitchenTabs, useKitchen } from "./Kitchen";
 import { Tick } from "./KitchenShopping";
 import { NotFoundPage } from "./MessagePages";
@@ -63,7 +64,9 @@ function RecipeList({ data }: { data: OwnRecipesResponse }) {
       open={adding}
       recipe={null}
       onClose={() => setAdding(false)}
-      onSaved={({ recipe }) => {
+      onSaved={(saved) => {
+        const { recipe } = saved;
+        keepSaved(saved);
         toast(t("idea.added", { name: recipe.name }));
         navigate(`/recipes/${recipe.id}`);
       }}

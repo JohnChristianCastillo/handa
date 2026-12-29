@@ -285,7 +285,7 @@ describe("meals", () => {
 
   it("holds 100 open meals; past ones do not count", async () => {
     const ana = await cook("Ana");
-    const kitchen = await kitchenOf(env.DB, ana.person.id, 1);
+    const kitchen = (await kitchenOf(env.DB, ana.person.id, 1))!;
     const [first, second] = [await addRecipe(ana), await addRecipe(ana)];
     await fillMeals(kitchen, 5, day(-3));
     await fillMeals(kitchen, LIMITS.mealsPerKitchen - 1, day(1));
@@ -323,7 +323,7 @@ describe("hand-added items", () => {
 
   it("holds 300", async () => {
     const ana = await cook("Ana");
-    const kitchen = await kitchenOf(env.DB, ana.person.id, 1);
+    const kitchen = (await kitchenOf(env.DB, ana.person.id, 1))!;
     await env.DB.prepare(
       `WITH RECURSIVE n (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?2)
        INSERT INTO kitchen_item (id, kitchen_id, name, added_by, created_at, updated_at) SELECT ?1 || i, ?1, 'Milk', 'x', 1, 1 FROM n`,
@@ -465,7 +465,7 @@ describe("queries", () => {
     const recipes = [await addRecipe(ana), await addRecipe(ana), await addRecipe(ana)];
     await tick(ana, recipes[0]!);
     const one = await countQueries(ana);
-    await fillMeals(await kitchenOf(env.DB, ana.person.id, 1), 29, day(1), recipes.map((recipe) => recipe.id));
+    await fillMeals((await kitchenOf(env.DB, ana.person.id, 1))!, 29, day(1), recipes.map((recipe) => recipe.id));
     const { meals } = await view(ana);
     expect(meals).toHaveLength(30);
     expect(meals.every((meal) => meal.ingredients.length === 2)).toBe(true);

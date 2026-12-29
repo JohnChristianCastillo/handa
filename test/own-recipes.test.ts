@@ -308,7 +308,7 @@ describe("Kitchen access", () => {
     // Exactly these fields, so nothing such as a recipe count slips in later.
     const { people } = await adminJson<AdminPeopleResponse>("/people");
     expect(Object.keys(people.find((person) => person.id === ana.person.id)!).sort()).toEqual([
-      "createdAt", "emailProblem", "emailStatus", "emailsUnconfirmed", "googleEmail", "hasLink", "id", "isHost", "kitchen", "linkVersion", "name", "recipeLimit",
+      "createdAt", "emailsUnconfirmed", "googleEmail", "hasLink", "id", "isHost", "kitchen", "linkVersion", "name", "recipeLimit",
     ]);
   });
 });

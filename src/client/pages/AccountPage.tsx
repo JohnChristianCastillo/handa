@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { MeResponse, MyEmailStatus } from "../../shared/api";
 import { t } from "../i18n";
+import { forgetAnswers } from "../lib/answers";
 import { api, ApiRequestError } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { useApiData } from "../lib/useApiData";
@@ -62,6 +63,7 @@ export function AccountPage() {
       await api<void>("/api/logout", { method: "POST" });
       rememberVisitor(null);
       navigate("/", { replace: true });
+      forgetAnswers();
     } catch (error) {
       toast(errorMessage(error), "error");
       setBusy(false);

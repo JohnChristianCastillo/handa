@@ -1,43 +1,37 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { api } from "./api";
+import { Loader } from "./loader";
 
-export type LoadState<T> = { status: "loading" } | { status: "ready"; data: T } | { status: "error"; error: unknown };
+export type { LoadState } from "./loader";
 
 /**
  * Loads a GET resource, and loads it again whenever the tab becomes visible.
+ * Opened before: the last answer shows at once, and is asked again all the same.
+ * `fresh` waits for the new answer instead, for a form that starts from it.
  * `setData` takes the fresh state an action returned; `reload` fetches it.
- * A failed reload keeps the data already shown.
+ * A failed reload keeps the data already shown, unless it is no longer ours to see.
  */
-export function useApiData<T>(path: string) {
-  const [state, setState] = useState<LoadState<T>>({ status: "loading" });
-  const request = useRef(0);
-
-  const reload = useCallback(async () => {
-    const id = ++request.current;
-    try {
-      const data = await api<T>(path);
-      if (id === request.current) setState({ status: "ready", data });
-    } catch (error) {
-      if (id === request.current) setState((current) => (current.status === "ready" ? current : { status: "error", error }));
-    }
-  }, [path]);
-
-  const setData = useCallback((data: T) => {
-    // Any reload still on its way is older than this.
-    request.current++;
-    setState({ status: "ready", data });
-  }, []);
-
+export function useApiData<T>(path: string, { fresh = false }: { fresh?: boolean } = {}) {
+  const loader = useMemo(() => new Loader<T>(path, (address) => api<T>(address), fresh), [path, fresh]);
+  const state = useSyncExternalStore(loader.subscribe, loader.getState);
   useEffect(() => {
-    void reload();
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void reload();
+    const stop = loader.start();
+    const stopWatching = whenVisible(() => void loader.reload());
+    return () => {
+      stopWatching();
+      stop();
     };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [reload]);
+  }, [loader]);
+  return { state, reload: loader.reload, setData: loader.set };
+}
 
-  return { state, reload, setData };
+/** Calls back whenever the tab becomes visible again. */
+export function whenVisible(callback: () => void): () => void {
+  const onChange = () => {
+    if (document.visibilityState === "visible") callback();
+  };
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
 }
 
 const TICK_MS = 30_000;

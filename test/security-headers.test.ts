@@ -3,9 +3,13 @@ import { describe, expect, it } from "vitest";
 import staticHeaders from "../public/_headers?raw";
 import { SECURITY_HEADERS } from "../src/worker/security";
 
-function parseHeadersFile(text: string): Record<string, string> {
+/** The headers `public/_headers` sets for one of its paths. */
+function parseHeadersFile(text: string, path: string): Record<string, string> {
   const headers: Record<string, string> = {};
+  let current = "";
   for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith("/")) current = line.trim();
+    if (current !== path) continue;
     const match = /^\s+([A-Za-z-]+):\s*(.+)$/.exec(line);
     if (match?.[1] && match[2]) {
       headers[match[1]] = match[2].trim();
@@ -30,7 +34,13 @@ describe("security headers", () => {
   });
 
   it("match the static asset headers in public/_headers", () => {
-    expect(parseHeadersFile(staticHeaders)).toEqual(SECURITY_HEADERS);
+    expect(parseHeadersFile(staticHeaders, "/*")).toEqual(SECURITY_HEADERS);
+  });
+
+  it("let browsers keep only the files whose names change, and the fonts", () => {
+    expect(parseHeadersFile(staticHeaders, "/assets/*")).toEqual({ "Cache-Control": "public, max-age=31536000, immutable" });
+    expect(parseHeadersFile(staticHeaders, "/fonts/*")).toEqual({ "Cache-Control": "public, max-age=2592000" });
+    expect(staticHeaders.match(/Cache-Control/g)).toHaveLength(2);
   });
 
   it("forbid inline scripts and framing", () => {

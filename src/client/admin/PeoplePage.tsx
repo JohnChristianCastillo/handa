@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
-import type { AdminLinkResponse, AdminPeopleResponse, AdminPerson, AdminPersonResponse } from "../../shared/api";
+import type { AdminEmailsResponse, AdminEmailStatus, AdminLinkResponse, AdminPeopleResponse, AdminPerson, AdminPersonResponse } from "../../shared/api";
 import { LIMITS } from "../../shared/rules";
 import { t } from "../i18n";
 import { api, apiPath } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { useApiData } from "../lib/useApiData";
+import { useFormKey } from "../lib/useFormKey";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
 import { CheckboxField, TextAreaField, TextField } from "../components/Field";
@@ -21,22 +22,32 @@ export function PeoplePage() {
       <h1 className="hd-title on-ground">{t("admin.people")}</h1>
       {state.status === "loading" ? <Loading /> : null}
       {state.status === "error" ? <LoadError message={errorMessage(state.error)} /> : null}
-      {state.status === "ready" ? <PeopleAdmin people={state.data.people} emailCheck={state.data.emailCheck} setData={setData} /> : null}
+      {state.status === "ready" ? <PeopleAdmin {...state.data} setData={setData} /> : null}
     </AdminShell>
   );
 }
 
 /** Why adding a person's address failed. */
-function emailProblemText({ reason, code }: NonNullable<AdminPerson["emailProblem"]>): string {
+function emailProblemText({ reason, code }: NonNullable<AdminEmailStatus["problem"]>): string {
   if (reason === "refused" && code !== null) return t("people.emailProblem.refusedCode", { code });
   return t(`people.emailProblem.${reason}`);
+}
+
+/** Under a connected person's name: whether emails reach them. Null while that is not known. */
+function emailLine(person: AdminPerson, status: AdminEmailStatus | undefined): string | null {
+  if (status?.problem) return emailProblemText(status.problem);
+  if (status) return t(`people.emailStatus.${status.status}`);
+  return person.emailsUnconfirmed ? t("people.emailsUnconfirmed") : null;
 }
 
 interface PeopleAdminProps extends AdminPeopleResponse {
   setData: (data: AdminPeopleResponse) => void;
 }
 
-function PeopleAdmin({ people, emailCheck, setData }: PeopleAdminProps) {
+function PeopleAdmin({ people, checksEmails, setData }: PeopleAdminProps) {
+  // Apart, because it may have to wait for Cloudflare.
+  const { state: emails } = useApiData<AdminEmailsResponse>("/api/admin/people/emails");
+  const { statuses = {}, emailCheck = null } = emails.status === "ready" ? emails.data : {};
   const toast = useToast();
   const [names, setNames] = useState("");
   const [addError, setAddError] = useState<string>();
@@ -53,7 +64,7 @@ function PeopleAdmin({ people, emailCheck, setData }: PeopleAdminProps) {
   const [lastKitchenOff, setLastKitchenOff] = useState<AdminPerson | null>(null);
 
   function replacePerson(person: AdminPerson) {
-    setData({ emailCheck, people: people.map((p) => (p.id === person.id ? person : p)) });
+    setData({ checksEmails, people: people.map((p) => (p.id === person.id ? person : p)) });
   }
 
   async function add(event: FormEvent) {
@@ -120,7 +131,7 @@ function PeopleAdmin({ people, emailCheck, setData }: PeopleAdminProps) {
     setBusy(true);
     try {
       await api<void>(apiPath`/api/admin/people/${person.id}`, { method: "DELETE" });
-      setData({ emailCheck, people: people.filter((p) => p.id !== person.id) });
+      setData({ checksEmails, people: people.filter((p) => p.id !== person.id) });
       toast(t("people.removed", { name: person.name }));
     } catch (error) {
       toast(errorMessage(error), "error");
@@ -208,13 +219,7 @@ function PeopleAdmin({ people, emailCheck, setData }: PeopleAdminProps) {
                   {person.isHost ? `${t("people.isMe")}. ` : ""}
                   {person.googleEmail ? null : person.hasLink ? t("people.hasLink") : t("people.noLink")}
                 </p>
-                {person.emailProblem ? (
-                  <p className="hd-dish-note">{emailProblemText(person.emailProblem)}</p>
-                ) : person.emailStatus ? (
-                  <p className="hd-dish-note">{t(`people.emailStatus.${person.emailStatus}`)}</p>
-                ) : person.emailsUnconfirmed ? (
-                  <p className="hd-dish-note">{t("people.emailsUnconfirmed")}</p>
-                ) : null}
+                <EmailLine text={emailLine(person, person.googleEmail ? statuses[person.id] : undefined)} coming={checksEmails && person.googleEmail !== null} />
               </div>
               <div className="hd-dish-actions">
                 {person.googleEmail ? (
@@ -277,8 +282,7 @@ function PeopleAdmin({ people, emailCheck, setData }: PeopleAdminProps) {
                   }}
                 />
                 {person.kitchen ? (
-                  // Starts again from the saved number after saving.
-                  <LimitForm key={person.recipeLimit} person={person} busy={busy} onSubmit={(limit) => saveLimit(person, limit)} />
+                  <LimitField person={person} busy={busy} onSubmit={(limit) => saveLimit(person, limit)} />
                 ) : null}
               </div>
             </li>
@@ -340,10 +344,33 @@ function PeopleAdmin({ people, emailCheck, setData }: PeopleAdminProps) {
   );
 }
 
+/** Keeps its place while the answer is on its way, so the rows do not jump. */
+function EmailLine({ text, coming }: { text: string | null; coming: boolean }) {
+  return text || coming ? <p className="hd-dish-note">{text ?? "\u00a0"}</p> : null;
+}
+
 interface LimitFormProps {
   person: AdminPerson;
   busy: boolean;
   onSubmit: (limit: number | null) => Promise<string | null>;
+}
+
+/** Starts again from the saved number after saving. */
+function LimitField({ onSubmit, ...rest }: LimitFormProps) {
+  const { key, onInput, onSaved } = useFormKey(String(rest.person.recipeLimit));
+  return (
+    <div onInput={onInput}>
+      <LimitForm
+        key={key}
+        {...rest}
+        onSubmit={async (limit) => {
+          const error = await onSubmit(limit);
+          if (error === null) onSaved();
+          return error;
+        }}
+      />
+    </div>
+  );
 }
 
 /** "Recipe limit": a number, or empty for the default. */

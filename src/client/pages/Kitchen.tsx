@@ -1,31 +1,26 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import type { KitchenResponse, PersonRef } from "../../shared/api";
 import { t } from "../i18n";
 import { api, apiPath, ApiRequestError } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { isShoppingDays, kitchenSections, type ShoppingDays } from "../lib/kitchen";
-import { useApiData, type LoadState } from "../lib/useApiData";
+import { KitchenStore } from "../lib/kitchenStore";
+import { whenVisible, type LoadState } from "../lib/useApiData";
 import { LoadError } from "../components/LoadError";
 import { useToast } from "../components/Toast";
 import { NotFoundPage } from "./MessagePages";
 import { Loading, Shell, SignedOut } from "./Shell";
 
-type Apply = (view: KitchenResponse) => KitchenResponse;
-
-export interface Kitchen {
+export interface Kitchen extends Pick<KitchenStore, "change" | "refresh"> {
   /** The kitchen as it will be once everything being saved is saved. */
   state: LoadState<KitchenResponse>;
-  /**
-   * Saves a change, after the ones before it, so an older answer never replaces a
-   * newer one. `apply` shows it at once. Throws when it could not be saved.
-   */
-  change: <T extends KitchenResponse>(path: string, method: "POST" | "PATCH" | "PUT" | "DELETE", body?: unknown, apply?: Apply) => Promise<T>;
-  /** Asks for the kitchen again, unless something is being saved: that answer is newer. */
-  refresh: () => void;
   days: ShoppingDays;
   setDays: (days: ShoppingDays) => void;
 }
+
+/** One for the whole app: it keeps saving when someone goes to another area. */
+const store = new KitchenStore(api);
 
 const DAYS_KEY = "handa.shoppingDays";
 
@@ -39,39 +34,16 @@ function readDays(): ShoppingDays {
 }
 
 function useKitchenState(): Kitchen {
-  const { state, reload, setData } = useApiData<KitchenResponse>("/api/kitchen");
-  const [pending, setPending] = useState<readonly { id: number; apply: Apply }[]>([]);
+  const state = useSyncExternalStore(store.subscribe, store.getState);
   const [days, setDaysState] = useState(readDays);
-  const lastId = useRef(0);
-  const saving = useRef(0);
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
-
-  const change = useCallback<Kitchen["change"]>(
-    async <T extends KitchenResponse>(path: string, method: "POST" | "PATCH" | "PUT" | "DELETE", body?: unknown, apply?: Apply) => {
-      const id = ++lastId.current;
-      saving.current++;
-      if (apply) setPending((current) => [...current, { id, apply }]);
-      const answer = queue.current.then(() => api<T>(`/api/kitchen${path}`, { method, body }));
-      queue.current = answer.catch(() => undefined);
-      try {
-        const view = await answer;
-        setData(view);
-        return view;
-      } catch (error) {
-        // Refused, so the kitchen is not what this page shows.
-        if (error instanceof ApiRequestError && (error.status === 404 || error.status === 409)) void reload();
-        throw error;
-      } finally {
-        saving.current--;
-        setPending((current) => current.filter((one) => one.id !== id));
-      }
-    },
-    [reload, setData],
-  );
-
-  const refresh = useCallback(() => {
-    if (saving.current === 0) void reload();
-  }, [reload]);
+  useEffect(() => {
+    const stop = store.start();
+    const stopWatching = whenVisible(store.refresh);
+    return () => {
+      stopWatching();
+      stop();
+    };
+  }, []);
 
   const setDays = useCallback((next: ShoppingDays) => {
     setDaysState(next);
@@ -82,18 +54,10 @@ function useKitchenState(): Kitchen {
     }
   }, []);
 
-  const shown = useMemo<LoadState<KitchenResponse>>(
-    () => (state.status === "ready" ? { status: "ready", data: pending.reduce((view, { apply }) => apply(view), state.data) } : state),
-    [state, pending],
-  );
-
-  return { state: shown, change, refresh, days, setDays };
+  return { state, change: store.change, refresh: store.refresh, days, setDays };
 }
 
-/**
- * Around the pages of the kitchen: they share one shopping list, so going from
- * Recipes to Shopping never loses a tick that is still being saved.
- */
+/** Around the pages of the kitchen, which share one shopping list. Only here is the kitchen asked for: people without Kitchen never do. */
 export function KitchenArea() {
   const kitchen = useKitchenState();
   const { refresh } = kitchen;

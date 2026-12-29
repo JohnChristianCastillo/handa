@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import type {
+  AdminEmailsResponse,
   AdminInviteResponse,
   AdminLinkResponse,
   AdminMeResponse,
@@ -26,8 +27,9 @@ import {
   LIMITS,
   type Viewer,
 } from "../../shared/rules";
-import { withEmailStatus } from "../addresses";
+import { emailStatuses } from "../addresses";
 import { invitePlan, sendInvitations } from "../emails";
+import { addressConfig } from "../lib/cloudflareAddresses";
 import { apiError, readJson } from "../lib/http";
 import { linkSecret } from "../lib/links";
 import { landingPath, startLogin } from "../participant/auth";
@@ -46,7 +48,8 @@ import {
   renameBody,
   shoppingBody,
 } from "../schemas";
-import { deleteKitchenAccess, setRecipeLimit, switchKitchenOff, switchKitchenOn, withKitchen } from "../store/kitchen";
+import { unconfirmedPeople } from "../store/emails";
+import { deleteKitchenAccess, kitchenSettings, setRecipeLimit, switchKitchenOff, switchKitchenOn } from "../store/kitchen";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
 import * as photos from "../store/photos";
@@ -79,13 +82,20 @@ async function partyResponse(c: AdminContext, partyId: string, status: 200 | 201
   return c.json<AdminPartyResponse>(view, status);
 }
 
+/** Adds what this app's own database knows about people from the shared one. */
+async function withSettings<T>(env: Env, found: Promise<T>): Promise<[T, (person: AdminPerson) => AdminPerson]> {
+  const [result, kitchens, unconfirmed] = await Promise.all([found, kitchenSettings(env.DB), unconfirmedPeople(env.DB)]);
+  return [result, (person) => ({ ...person, ...kitchens.get(person.id), emailsUnconfirmed: unconfirmed.has(person.id) })];
+}
+
 async function peopleResponse(env: Env): Promise<AdminPeopleResponse> {
-  return withEmailStatus(env, await withKitchen(env.DB, await people.listPeople(env.PEOPLE)));
+  const [list, complete] = await withSettings(env, people.listPeople(env.PEOPLE));
+  return { people: list.map(complete), checksEmails: addressConfig(env) !== null };
 }
 
 async function onePerson(env: Env, personId: string): Promise<AdminPerson | null> {
-  const person = await people.getPerson(env.PEOPLE, personId);
-  return person ? ((await withEmailStatus(env, await withKitchen(env.DB, [person]))).people[0] ?? null) : null;
+  const [person, complete] = await withSettings(env, people.getPerson(env.PEOPLE, personId));
+  return person && complete(person);
 }
 
 function nameTaken(c: AdminContext, names: string[]): Response {
@@ -114,6 +124,8 @@ export function adminRoutes(accessKeys: AccessKeys) {
   // ---------- people ----------
 
   admin.get("/people", async (c) => c.json<AdminPeopleResponse>(await peopleResponse(c.env)));
+
+  admin.get("/people/emails", async (c) => c.json<AdminEmailsResponse>(await emailStatuses(c.env)));
 
   // Adds one or several people at once.
   admin.post("/people", async (c) => {

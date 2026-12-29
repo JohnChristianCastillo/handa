@@ -26,11 +26,19 @@ import { Loading, Shell } from "./Shell";
 export function DayPage() {
   const { day = "" } = useParams();
   if (!isDay(day)) return <NotFoundPage />;
-  return <KitchenPage>{(view) => <Day key={day} day={day} view={view} />}</KitchenPage>;
+  return <DayLoader key={day} day={day} />;
 }
 
-function Day({ day, view }: { day: string; view: KitchenResponse }) {
-  const { state, reload, setData } = useApiData<KitchenDayResponse>(apiPath`/api/kitchen/days/${day}`);
+type Planned = ReturnType<typeof useApiData<KitchenDayResponse>>;
+
+/** Asks for the day here, so it does not wait for the kitchen. */
+function DayLoader({ day }: { day: string }) {
+  const planned = useApiData<KitchenDayResponse>(apiPath`/api/kitchen/days/${day}`);
+  return <KitchenPage>{(view) => <Day day={day} view={view} planned={planned} />}</KitchenPage>;
+}
+
+function Day({ day, view, planned }: { day: string; view: KitchenResponse; planned: Planned }) {
+  const { state, reload, setData } = planned;
   const { change } = useKitchen();
   const run = useCalendarChange(reload);
 

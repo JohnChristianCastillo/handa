@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { LoginOptionsResponse, MeResponse, Visitor } from "../../shared/api";
 import { AreaBar } from "../components/AreaBar";
 import { GoogleButton } from "../components/GoogleButton";
+import { LoadingText } from "../components/LoadingText";
 import { t } from "../i18n";
 import { useApiData } from "../lib/useApiData";
 import { areasOf, rememberedVisitor, rememberVisitor, type Area } from "../lib/visitor";
@@ -73,7 +74,7 @@ export function OpenShell({ children }: { children: ReactNode }) {
 
 /** Loading text on the ground. */
 export function Loading() {
-  return <p className="hd-loading on-ground">{t("common.loading")}</p>;
+  return <LoadingText className="hd-loading on-ground" />;
 }
 
 /** Title and a few lines on the ground: signed out, not found, link problems. */

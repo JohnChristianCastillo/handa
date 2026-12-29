@@ -10,15 +10,20 @@ import * as meals from "../store/meals";
 import { partiesOnDays } from "../store/parties";
 import { namesById, personRef } from "../store/people";
 import * as sharing from "../store/sharing";
-import { kitchenAuth, participantAuth, type ParticipantVariables } from "./auth";
+import { participantAuth, type ParticipantVariables } from "./auth";
 import { visitorOf } from "./visitor";
 
 type KitchenEnv = { Bindings: Env; Variables: ParticipantVariables & { kitchenId: string } };
 type KitchenContext = Context<KitchenEnv>;
 
-/** Sets the kitchen the logged-in person uses. No route takes a kitchen id from the request. */
+/**
+ * After participantAuth: sets the kitchen the logged-in person uses. No route takes
+ * a kitchen id from the request. Without Kitchen access these routes do not exist.
+ */
 const findKitchen: MiddlewareHandler<KitchenEnv> = async (c, next) => {
-  c.set("kitchenId", await meals.kitchenOf(c.env.DB, c.get("me").id, Date.now()));
+  const kitchenId = await meals.kitchenOf(c.env.DB, c.get("me").id, Date.now());
+  if (!kitchenId) return apiError(c, 404, "not_found");
+  c.set("kitchenId", kitchenId);
   return next();
 };
 
@@ -40,7 +45,9 @@ async function kitchenResponse(c: KitchenContext, status: 200 | 201 = 200): Prom
 
 /** After joining or leaving: the kitchen I use now. */
 async function newKitchenResponse(c: KitchenContext): Promise<Response> {
-  c.set("kitchenId", await meals.kitchenOf(c.env.DB, c.get("me").id, Date.now()));
+  const kitchenId = await meals.kitchenOf(c.env.DB, c.get("me").id, Date.now());
+  if (!kitchenId) return apiError(c, 404, "not_found");
+  c.set("kitchenId", kitchenId);
   return kitchenResponse(c);
 }
 
@@ -48,7 +55,7 @@ async function newKitchenResponse(c: KitchenContext): Promise<Response> {
 export function kitchenRoutes() {
   const api = new Hono<KitchenEnv>();
 
-  api.use("*", participantAuth, kitchenAuth, findKitchen);
+  api.use("*", participantAuth, findKitchen);
   api.on(["POST", "PATCH", "PUT", "DELETE"], "*", rateLimit("WRITE_LIMIT"));
 
   api.get("/", (c) => kitchenResponse(c));

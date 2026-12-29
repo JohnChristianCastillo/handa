@@ -8,6 +8,7 @@ import { errorMessage } from "../lib/errors";
 import { filterRecipes, SCALE_OPTIONS } from "../lib/recipes";
 import { useApiData } from "../lib/useApiData";
 import { TextField } from "../components/Field";
+import { LoadingText } from "../components/LoadingText";
 import { Segments } from "../components/Segments";
 import { RecipeChoices } from "./AddFromRecipe";
 import { TitleField } from "./TitleField";
@@ -95,7 +96,7 @@ export function AddMeal({ day, titles, onAdd }: AddMealProps) {
           ))
         )}
       </div>
-      {state.status === "loading" ? <p role="status">{t("common.loading")}</p> : null}
+      {state.status === "loading" ? <LoadingText role="status" /> : null}
       {state.status === "error" ? <p role="alert">{errorMessage(state.error)}</p> : null}
       {state.status === "ready" ? (
         <RecipeChoices recipes={found} meId={state.data.me.id} onPick={({ id, name }) => setPicked({ name, recipeId: id })} />

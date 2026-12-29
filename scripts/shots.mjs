@@ -276,13 +276,22 @@ const me = {
 const adminPeople = {
   people: [
     { id: "anna", name: "Anna", isHost: true, hasLink: true, linkVersion: 1, googleEmail: null, emailsUnconfirmed: false, createdAt: now },
-    { id: "marco", name: "Marco", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "marco.castillo@example.com", emailsUnconfirmed: false, emailStatus: "waiting", emailProblem: null, createdAt: now },
+    { id: "marco", name: "Marco", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "marco.castillo@example.com", emailsUnconfirmed: false, createdAt: now },
     { id: "rosa", name: "Rosa", isHost: false, hasLink: false, linkVersion: 0, googleEmail: null, emailsUnconfirmed: false, createdAt: now },
     { id: "lola", name: "Lola Maria Concepcion", isHost: false, hasLink: false, linkVersion: 0, googleEmail: null, emailsUnconfirmed: false, createdAt: now },
-    { id: "ines", name: "Ines", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "ines@example.com", emailStatus: "on", emailProblem: null, createdAt: now },
-    { id: "paolo", name: "Paolo", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "paolo@example.com", emailStatus: "off", emailProblem: null, createdAt: now },
-    { id: "tess", name: "Tess", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "tess@example.com", emailStatus: "waiting", emailProblem: { reason: "limit", code: 2009 }, createdAt: now },
+    { id: "ines", name: "Ines", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "ines@example.com", createdAt: now },
+    { id: "paolo", name: "Paolo", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "paolo@example.com", createdAt: now },
+    { id: "tess", name: "Tess", isHost: false, hasLink: false, linkVersion: 2, googleEmail: "tess@example.com", createdAt: now },
   ],
+  checksEmails: true,
+};
+const adminEmailStatuses = {
+  statuses: {
+    marco: { status: "waiting", problem: null },
+    ines: { status: "on", problem: null },
+    paolo: { status: "off", problem: null },
+    tess: { status: "waiting", problem: { reason: "limit", code: 2009 } },
+  },
   emailCheck: "ok",
 };
 for (const person of adminPeople.people) Object.assign(person, { kitchen: person.id === "anna" || person.id === "rosa", recipeLimit: person.id === "rosa" ? 120 : null });
@@ -339,6 +348,7 @@ function answer({ pathname, searchParams }, { signedOut, host = false, admin = f
     return view ? [200, { ...view, me: anna, meIsHost: host, isAdmin: admin, kitchen: Boolean(kitchen), now }] : [404, { error: "not_found" }];
   }
   if (pathname === "/api/admin/people") return [200, adminPeople];
+  if (pathname === "/api/admin/people/emails") return [200, adminEmailStatuses];
   if (pathname === "/api/admin/parties") return [200, adminParties];
   const adminParty = /^\/api\/admin\/parties\/([\w-]+)$/.exec(pathname);
   if (adminParty && parties[adminParty[1]]) return [200, { ...parties[adminParty[1]], emails: adminEmails(parties[adminParty[1]]), now }];

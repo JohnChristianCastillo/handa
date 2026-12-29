@@ -31,11 +31,6 @@ export function shoppingStatement(db: D1Database, partyId: string): D1PreparedSt
     .bind(partyId);
 }
 
-/** Every person id in these rows, for the name lookup. */
-export function shoppingPersonIds(rows: readonly ShoppingRow[]): string[] {
-  return rows.flatMap((row) => [row.added_by, row.getting_by, row.bought_by].filter((id): id is string => id !== null));
-}
-
 export function toShoppingItems(rows: readonly ShoppingRow[], names: Map<string, string>): ShoppingItem[] {
   return rows.map((row) => ({
     id: row.id,

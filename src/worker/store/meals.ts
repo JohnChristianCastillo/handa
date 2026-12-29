@@ -7,20 +7,24 @@ import type { Scale } from "../../shared/amounts";
 import { LIMITS } from "../../shared/rules";
 import { newId } from "../lib/crypto";
 import { kitchenOn } from "./kitchen";
-import { namesById, personRef } from "./people";
+import { allNames, personRef } from "./people";
 import { peopleOf, readableBy, usedKitchen } from "./sharing";
 
-/** The kitchen this person uses: the one they joined, or their own, made the first time. The only place that decides which one that is. */
-export async function kitchenOf(db: D1Database, personId: string, now: number): Promise<string> {
-  const find = () => db.prepare(`SELECT ${usedKitchen("?1")} AS id`).bind(personId).first<string>("id");
+/**
+ * The kitchen this person uses: the one they joined, or their own, made the first
+ * time. Null without Kitchen access, which is part of the same query. The only
+ * place that decides which kitchen that is.
+ */
+export async function kitchenOf(db: D1Database, personId: string, now: number): Promise<string | null> {
+  const find = () => db.prepare(`SELECT ${usedKitchen("?1")} AS id WHERE ${kitchenOn("?1")}`).bind(personId).first<{ id: string | null }>();
   const existing = await find();
-  if (existing) return existing;
+  if (!existing || existing.id) return existing?.id ?? null;
   // Two requests at once: the first insert wins, and both read that one.
   await db
     .prepare("INSERT INTO kitchen (id, owner_id, created_at) VALUES (?, ?, ?) ON CONFLICT (owner_id) DO NOTHING")
     .bind(newId(), personId, now)
     .run();
-  return (await find())!;
+  return (await find())?.id ?? null;
 }
 
 /**
@@ -87,7 +91,7 @@ export async function kitchenView(
   today: string,
 ): Promise<Omit<KitchenResponse, keyof Visitor>> {
   const db = env.DB;
-  const [mealResult, ingredientResult, itemResult, pantryResult, ownerResult, peopleResult, inviteResult] = await db.batch([
+  const rows = db.batch([
     db
       .prepare(
         `SELECT m.id, m.name, r.id AS recipe_id, m.scale, m.day, m.title, m.added_by, m.created_at, m.updated_at
@@ -120,6 +124,7 @@ export async function kitchenView(
       )
       .bind(personId),
   ]);
+  const [[mealResult, ingredientResult, itemResult, pantryResult, ownerResult, peopleResult, inviteResult], names] = await Promise.all([rows, allNames(env.PEOPLE)]);
   const meals = mealResult!.results as MealRow[];
   const ingredients = ingredientResult!.results as MealIngredientRow[];
   const items = itemResult!.results as ItemRow[];
@@ -127,13 +132,6 @@ export async function kitchenView(
   const people = ids(peopleResult);
   const invitedBy = ids(inviteResult);
 
-  const names = await namesById(env.PEOPLE, [
-    ...people,
-    ...invitedBy,
-    ...meals.map((row) => row.added_by),
-    ...items.map((row) => row.added_by),
-    ...[...ingredients, ...items].flatMap((row) => row.got_by ?? []),
-  ]);
   const got = (row: { got_by: string | null; got_at: number | null }) => ({
     gotBy: row.got_by ? personRef(names, row.got_by) : null,
     gotAt: row.got_at,

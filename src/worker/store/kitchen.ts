@@ -52,15 +52,10 @@ export async function deleteKitchenAccess(db: D1Database, personId: string): Pro
   await db.batch([db.prepare("DELETE FROM kitchen_access WHERE person_id = ?").bind(personId), ...endSharing(db, personId)]);
 }
 
-/** People with their Kitchen switch and recipe limit, for the admin. Nothing about their recipes. */
-export async function withKitchen(db: D1Database, list: AdminPerson[]): Promise<AdminPerson[]> {
+/** Everyone's Kitchen switch and recipe limit, by person id, for the admin. Nothing about their recipes. */
+export async function kitchenSettings(db: D1Database): Promise<Map<string, Pick<AdminPerson, "kitchen" | "recipeLimit">>> {
   const { results } = await db
-    .prepare("SELECT person_id, off_at, recipe_limit FROM kitchen_access WHERE person_id IN (SELECT value FROM json_each(?))")
-    .bind(JSON.stringify(list.map((person) => person.id)))
+    .prepare("SELECT person_id, off_at, recipe_limit FROM kitchen_access")
     .all<{ person_id: string; off_at: number | null; recipe_limit: number | null }>();
-  const access = new Map(results.map((row) => [row.person_id, row]));
-  return list.map((person) => {
-    const row = access.get(person.id);
-    return row ? { ...person, kitchen: row.off_at === null, recipeLimit: row.recipe_limit } : person;
-  });
+  return new Map(results.map((row) => [row.person_id, { kitchen: row.off_at === null, recipeLimit: row.recipe_limit }]));
 }

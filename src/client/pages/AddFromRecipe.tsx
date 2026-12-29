@@ -4,6 +4,7 @@ import type { Scale } from "../../shared/amounts";
 import type { AddFromRecipeRequest, AddFromRecipeResponse, MeResponse, OwnRecipesResponse, OwnRecipeSummary, Party } from "../../shared/api";
 import { canAddIdea, partyPhase, type Course } from "../../shared/rules";
 import { t } from "../i18n";
+import { keepAnswer } from "../lib/answers";
 import { api, apiPath } from "../lib/api";
 import { formatWhen } from "../lib/dates";
 import { errorMessage } from "../lib/errors";
@@ -12,6 +13,7 @@ import { useApiData, useNow } from "../lib/useApiData";
 import { Dialog } from "../components/Dialog";
 import { CheckboxField, SelectField, TextField } from "../components/Field";
 import { Segments } from "../components/Segments";
+import { LoadingText } from "../components/LoadingText";
 import { useToast } from "../components/Toast";
 
 interface RecipeToAdd {
@@ -52,6 +54,7 @@ function AddStep({ recipe, parties, fixed, now, initialScale, onAdded, onBack, b
     try {
       const body: AddFromRecipeRequest = { recipeId: recipe.id, scale, claim };
       const view = await api<AddFromRecipeResponse>(apiPath`/api/parties/${chosen.id}/ideas/from-recipe`, { method: "POST", body });
+      keepAnswer(apiPath`/api/parties/${chosen.id}`, view);
       if (view.photoFailed) toast(t("toParty.withoutPhoto", { name: recipe.name }), "error");
       else toast(t("toParty.added", { name: recipe.name, party: chosen.name }));
       onAdded(view);
@@ -106,7 +109,7 @@ function AddStep({ recipe, parties, fixed, now, initialScale, onAdded, onBack, b
 }
 
 function Status({ error }: { error?: unknown }) {
-  return error === undefined ? <p role="status">{t("common.loading")}</p> : <p role="alert">{errorMessage(error)}</p>;
+  return error === undefined ? <LoadingText role="status" /> : <p role="alert">{errorMessage(error)}</p>;
 }
 
 interface AddToPartyDialogProps {

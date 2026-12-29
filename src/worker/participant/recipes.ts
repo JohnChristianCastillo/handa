@@ -30,14 +30,15 @@ async function loadRecipe(c: RecipeContext, rule: typeof canReadRecipe): Promise
 }
 
 async function recipeResponse(c: RecipeContext, recipeId: string, status: 200 | 201 = 200): Promise<Response> {
-  const found = await recipes.getOwnRecipe(c.env.DB, recipeId, c.get("me").id);
-  if (!found || canReadRecipe(viewer(c, found), found.facts)) return apiError(c, 404, "not_found");
   const me = c.get("me");
-  const [names, room, visitor] = await Promise.all([
-    people.namesById(c.env.PEOPLE, [found.recipe.ownerId]),
+  const [found, names, room, visitor] = await Promise.all([
+    recipes.getOwnRecipe(c.env.DB, recipeId, me.id),
+    people.allNames(c.env.PEOPLE),
     recipes.recipeCount(c.env.DB, me.id),
     visitorOf(c.env, me),
   ]);
+  // The Kitchen check again: the GET route comes before the guard.
+  if (!visitor.kitchen || !found || canReadRecipe(viewer(c, found), found.facts)) return apiError(c, 404, "not_found");
   return c.json<OwnRecipeResponse>({ ...visitor, recipe: recipes.withOwner(found.recipe, names), ...room }, status);
 }
 
@@ -45,24 +46,40 @@ async function recipeResponse(c: RecipeContext, recipeId: string, status: 200 | 
 export function recipeRoutes() {
   const api = new Hono<RecipeEnv>();
 
-  api.use("*", participantAuth, kitchenAuth);
-  api.on(["POST", "PATCH", "PUT", "DELETE"], "*", rateLimit("WRITE_LIMIT"));
+  api.use("*", participantAuth);
 
+  // The list and one recipe check Kitchen access themselves, at the same time as
+  // they read. For someone without it, what was read is thrown away.
   api.get("/", async (c) => {
     const me = c.get("me");
-    const [found, room, visitor] = await Promise.all([
+    const [found, names, room, visitor] = await Promise.all([
       recipes.listRecipes(c.env.DB, me.id),
+      people.allNames(c.env.PEOPLE),
       recipes.recipeCount(c.env.DB, me.id),
       visitorOf(c.env, me),
     ]);
+    if (!visitor.kitchen) return apiError(c, 404, "not_found");
     const readable = found.filter((one) => canReadRecipe(viewer(c, one), one.facts) === null).map(({ summary }) => summary);
-    const names = await people.namesById(c.env.PEOPLE, readable.map((recipe) => recipe.ownerId));
     return c.json<OwnRecipesResponse>({
       ...visitor,
       recipes: readable.map((recipe) => recipes.withOwner(recipe, names)),
       ...room,
     });
   });
+
+  // Before /:recipeId, or "export" would be read as an id.
+  api.get("/export", kitchenAuth, async (c) => {
+    const me = c.get("me");
+    const mine = await recipes.exportRecipes(c.env.DB, me.id);
+    const names = new Map([[me.id, me.name]]);
+    return c.json<OwnRecipesExportResponse>({ recipes: mine.map((recipe) => recipes.withOwner(recipe, names)) });
+  });
+
+  api.get("/:recipeId", (c) => recipeResponse(c, c.req.param("recipeId")));
+
+  // Everything below exists only with Kitchen access.
+  api.use("*", kitchenAuth);
+  api.on(["POST", "PATCH", "PUT", "DELETE"], "*", rateLimit("WRITE_LIMIT"));
 
   api.post("/", async (c) => {
     const body = await readJson(c, ownRecipeBody);
@@ -79,16 +96,6 @@ export function recipeRoutes() {
     );
     return added ? recipeResponse(c, id, 201) : apiError(c, 409, "recipe_limit");
   });
-
-  // Before /:recipeId, or "export" would be read as an id.
-  api.get("/export", async (c) => {
-    const me = c.get("me");
-    const mine = await recipes.exportRecipes(c.env.DB, me.id);
-    const names = new Map([[me.id, me.name]]);
-    return c.json<OwnRecipesExportResponse>({ recipes: mine.map((recipe) => recipes.withOwner(recipe, names)) });
-  });
-
-  api.get("/:recipeId", (c) => recipeResponse(c, c.req.param("recipeId")));
 
   api.patch("/:recipeId", async (c) => {
     const recipe = await loadRecipe(c, canChangeRecipe);

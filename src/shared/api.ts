@@ -360,10 +360,6 @@ export interface AdminPerson {
   googleEmail: string | null;
   /** The last email to this person failed because Cloudflare has not confirmed the address yet. */
   emailsUnconfirmed: boolean;
-  /** For a connected person: can emails reach them? Null when not known (then emailsUnconfirmed says what is known). */
-  emailStatus: "on" | "waiting" | "off" | null;
-  /** Why adding the address to Cloudflare's list failed, with Cloudflare's error number. */
-  emailProblem: { reason: "limit" | "no_access" | "refused" | "unavailable"; code: number | null } | null;
   /** Whether this person has Kitchen. Their recipes are never part of an admin response. */
   kitchen: boolean;
   /** The recipe limit set for this person; null means the default. Kept while Kitchen is off. */
@@ -373,6 +369,21 @@ export interface AdminPerson {
 
 export interface AdminPeopleResponse {
   people: AdminPerson[];
+  /** Whether Handa adds addresses to Cloudflare's list itself. Then `GET /api/admin/people/emails` says more about every connected person. */
+  checksEmails: boolean;
+}
+
+export interface AdminEmailStatus {
+  /** Can emails reach this person? */
+  status: "on" | "waiting" | "off";
+  /** Why adding the address to Cloudflare's list failed, with Cloudflare's error number. */
+  problem: { reason: "limit" | "no_access" | "refused" | "unavailable"; code: number | null } | null;
+}
+
+/** Apart from the people, because it may have to wait for Cloudflare. */
+export interface AdminEmailsResponse {
+  /** By person id: connected people whose status is known. For the others `emailsUnconfirmed` says what is known. */
+  statuses: Record<string, AdminEmailStatus>;
   /** How reading Cloudflare's list went. Null when Handa does not add addresses itself, or nobody is connected. */
   emailCheck: "ok" | "no_access" | "unavailable" | null;
 }

@@ -10,6 +10,7 @@ import { useApiData } from "../lib/useApiData";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
 import { TextAreaField, TextField } from "../components/Field";
+import { LoadingText } from "../components/LoadingText";
 import { PhotoField } from "./IdeaForm";
 
 /** Only links the Worker accepted are ever shown; this check is belt and braces. */
@@ -36,7 +37,7 @@ export function RecipeDialog({ open, idea, path, onClose, actions }: RecipeDialo
 
 function RecipeBody({ path }: { path: string }) {
   const { state } = useApiData<RecipeResponse>(path);
-  if (state.status === "loading") return <p>{t("common.loading")}</p>;
+  if (state.status === "loading") return <LoadingText />;
   if (state.status === "error") {
     return (
       <p className="hd-form-error" role="alert">
@@ -146,8 +147,8 @@ function RecipeEditor(props: RecipeEditorProps) {
 }
 
 function LoadedRecipeForm(props: RecipeEditorProps) {
-  const { state } = useApiData<RecipeResponse>(props.path);
-  if (state.status === "loading") return <p>{t("common.loading")}</p>;
+  const { state } = useApiData<RecipeResponse>(props.path, { fresh: true });
+  if (state.status === "loading") return <LoadingText />;
   if (state.status === "error") {
     return (
       <p className="hd-form-error" role="alert">

@@ -1,13 +1,15 @@
 import { useId, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { scaleAmount, type Scale } from "../../shared/amounts";
-import type { OwnRecipeResponse } from "../../shared/api";
+import type { OwnRecipeResponse, OwnRecipesResponse } from "../../shared/api";
 import { recipeSite } from "../../shared/recipe";
 import { RECIPE_LEVELS, type RecipeLevel } from "../../shared/rules";
 import { t } from "../i18n";
 import { api, apiPath, ApiRequestError } from "../lib/api";
+import { changeAnswer, dropAnswer } from "../lib/answers";
 import { errorMessage } from "../lib/errors";
-import { canAddToParty, recipePhotoUrl, SCALE_OPTIONS } from "../lib/recipes";
+import { keepSaved } from "../lib/keepSaved";
+import { canAddToParty, recipePhotoUrl, SCALE_OPTIONS, withoutRecipe } from "../lib/recipes";
 import { useApiData } from "../lib/useApiData";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { IngredientList } from "../components/IngredientList";
@@ -56,6 +58,10 @@ interface RecipeViewProps {
 }
 
 function RecipeView({ data, reload, setData }: RecipeViewProps) {
+  const show = (saved: OwnRecipeResponse) => {
+    setData(saved);
+    keepSaved(saved);
+  };
   const { me, recipe, count, limit } = data;
   const mine = recipe.owner.id === me.id;
   const navigate = useNavigate();
@@ -84,13 +90,14 @@ function RecipeView({ data, reload, setData }: RecipeViewProps) {
   }
 
   const share = (level: RecipeLevel) =>
-    run(async () => setData(await api<OwnRecipeResponse>(`${path}/shared`, { method: "PUT", body: { with: level } })));
+    run(async () => show(await api<OwnRecipeResponse>(`${path}/shared`, { method: "PUT", body: { with: level } })));
 
-  const removePhoto = () => run(async () => setData(await api<OwnRecipeResponse>(`${path}/photo`, { method: "DELETE" })));
+  const removePhoto = () => run(async () => show(await api<OwnRecipeResponse>(`${path}/photo`, { method: "DELETE" })));
 
   const copy = () =>
     run(async () => {
       const copied = await api<OwnRecipeResponse>(`${path}/copy`, { method: "POST" });
+      keepSaved(copied);
       toast(t("recipes.copied", { name: recipe.name }));
       navigate(`/recipes/${copied.recipe.id}`);
     });
@@ -98,6 +105,8 @@ function RecipeView({ data, reload, setData }: RecipeViewProps) {
   const remove = () =>
     run(async () => {
       await api<void>(path, { method: "DELETE" });
+      dropAnswer(path);
+      changeAnswer<OwnRecipesResponse>("/api/recipes", (list) => withoutRecipe(list, recipe.id));
       toast(t("recipes.deleted", { name: recipe.name }));
       navigate("/recipes", { replace: true });
     });
@@ -186,7 +195,7 @@ function RecipeView({ data, reload, setData }: RecipeViewProps) {
         recipe={recipe}
         onClose={() => setOpen(null)}
         onSaved={(saved) => {
-          setData(saved);
+          show(saved);
           setOpen(null);
         }}
       />

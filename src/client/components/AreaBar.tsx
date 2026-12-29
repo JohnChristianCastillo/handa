@@ -27,15 +27,14 @@ interface AreaBarProps {
 
 /**
  * The header of people with more than one area: wordmark, area switch, and the
- * plate that opens the account page. Going to or from Admin is always a full page
- * load: only then does Cloudflare Access ask for the admin login.
+ * plate that opens the account page. Going to Admin is always a full page load:
+ * only then does Cloudflare Access ask for the admin login.
  */
 export function AreaBar({ visitor, current, atAccount }: AreaBarProps) {
   const areas = areasOf(visitor);
-  const fromAdmin = current === "admin";
   return (
     <header className={`hd-bar on-ground${areas.length > 2 ? " hd-bar--three" : ""}`}>
-      <Go to={areaPath(areas[0]!, visitor)} reload={fromAdmin} className="hd-wordmark">
+      <Go to={areaPath(areas[0]!, visitor)} reload={false} className="hd-wordmark">
         {t("app.name")}
       </Go>
       <nav className="hd-areas" aria-label={t("nav.label")}>
@@ -43,7 +42,7 @@ export function AreaBar({ visitor, current, atAccount }: AreaBarProps) {
           <Go
             key={area}
             to={areaPath(area, visitor)}
-            reload={fromAdmin || area === "admin"}
+            reload={area === "admin"}
             className="hd-area"
             aria-current={area === current ? "true" : undefined}
           >
@@ -53,7 +52,7 @@ export function AreaBar({ visitor, current, atAccount }: AreaBarProps) {
       </nav>
       <Go
         to="/account"
-        reload={fromAdmin}
+        reload={false}
         className="hd-me"
         aria-label={t("nav.account", { name: visitor.me.name })}
         aria-current={atAccount ? "page" : undefined}

@@ -5,10 +5,9 @@ import type { AdminPartySummary, CalendarParty, Idea, MyParty, Party, PartyView,
 import { brusselsParts } from "../../shared/dates";
 import { THEMES, type Course, type IdeaFacts, type Theme } from "../../shared/rules";
 import { newId } from "../lib/crypto";
-import { namesById, personRef as ref } from "./people";
+import { allNames, personRef as ref } from "./people";
 import {
   ingredientStatements,
-  shoppingPersonIds,
   shoppingStatement,
   toShoppingItems,
   type IngredientInput,
@@ -35,17 +34,28 @@ function toParty(row: PartyRow): Party {
   };
 }
 
+function partyStatement(db: D1Database, partyId: string): D1PreparedStatement {
+  return db.prepare(`SELECT ${PARTY_COLUMNS} FROM party p WHERE p.id = ?`).bind(partyId);
+}
+
 export async function getParty(db: D1Database, partyId: string): Promise<Party | null> {
-  const row = await db.prepare(`SELECT ${PARTY_COLUMNS} FROM party p WHERE p.id = ?`).bind(partyId).first<PartyRow>();
+  const row = await partyStatement(db, partyId).first<PartyRow>();
   return row ? toParty(row) : null;
 }
 
+function guestStatement(db: D1Database, partyId: string, personId: string): D1PreparedStatement {
+  return db.prepare("SELECT 1 AS yes FROM party_guest WHERE party_id = ? AND person_id = ? AND removed_at IS NULL").bind(partyId, personId);
+}
+
 export async function isGuest(db: D1Database, partyId: string, personId: string): Promise<boolean> {
-  const row = await db
-    .prepare("SELECT 1 AS yes FROM party_guest WHERE party_id = ? AND person_id = ? AND removed_at IS NULL")
-    .bind(partyId, personId)
-    .first();
-  return row !== null;
+  return (await guestStatement(db, partyId, personId).first()) !== null;
+}
+
+/** The party, when this person is a guest of it. */
+export async function getPartyOf(db: D1Database, partyId: string, personId: string): Promise<Party | null> {
+  const [party, guest] = await db.batch([partyStatement(db, partyId), guestStatement(db, partyId, personId)]);
+  const row = party!.results[0] as PartyRow | undefined;
+  return row && guest!.results.length > 0 ? toParty(row) : null;
 }
 
 interface IdeaRow {
@@ -64,9 +74,8 @@ const DISH_ORDER = "COALESCE(sort_order, created_at), id";
 
 /** Everything in a party that its guests may see. */
 export async function partyView(env: Env, partyId: string, now: number): Promise<PartyView | null> {
-  const party = await getParty(env.DB, partyId);
-  if (!party) return null;
-  const [guests, ideas, claims, shopping] = await env.DB.batch([
+  const rows = env.DB.batch([
+    partyStatement(env.DB, partyId),
     env.DB.prepare("SELECT person_id FROM party_guest WHERE party_id = ? AND removed_at IS NULL ORDER BY created_at").bind(
       partyId,
     ),
@@ -81,17 +90,14 @@ export async function partyView(env: Env, partyId: string, now: number): Promise
     ).bind(partyId),
     shoppingStatement(env.DB, partyId),
   ]);
+  const [[partyRows, guests, ideas, claims, shopping], names] = await Promise.all([rows, allNames(env.PEOPLE)]);
+  const partyRow = partyRows!.results[0] as PartyRow | undefined;
+  if (!partyRow) return null;
   const guestIds = (guests!.results as { person_id: string }[]).map((row) => row.person_id);
   const ideaRows = ideas!.results as IdeaRow[];
   const claimRows = claims!.results as { party_dish_id: string; person_id: string }[];
   const shoppingRows = shopping!.results as ShoppingRow[];
 
-  const names = await namesById(env.PEOPLE, [
-    ...guestIds,
-    ...ideaRows.map((row) => row.suggested_by),
-    ...claimRows.map((row) => row.person_id),
-    ...shoppingPersonIds(shoppingRows),
-  ]);
   const cooks = new Map<string, PersonRef[]>();
   for (const row of claimRows) {
     const list = cooks.get(row.party_dish_id) ?? [];
@@ -99,7 +105,7 @@ export async function partyView(env: Env, partyId: string, now: number): Promise
     cooks.set(row.party_dish_id, list);
   }
   return {
-    party,
+    party: toParty(partyRow),
     guests: guestIds.map((id) => ref(names, id)).sort((a, b) => a.name.localeCompare(b.name)),
     ideas: ideaRows.map(
       (row): Idea => ({

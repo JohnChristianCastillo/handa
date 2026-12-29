@@ -50,7 +50,7 @@ import { kitchenAuth, logout, participantAuth, type ParticipantVariables } from 
 import { photoResponse, readPhotoUpload } from "./photoFiles";
 import { kitchenRoutes } from "./kitchen";
 import { recipeRoutes } from "./recipes";
-import { visitorOf } from "./visitor";
+import { visitorAndEmail, visitorOf } from "./visitor";
 
 type ParticipantEnv = { Bindings: Env; Variables: ParticipantVariables };
 type ParticipantContext = Context<ParticipantEnv>;
@@ -67,10 +67,9 @@ async function meIsHost(c: ParticipantContext): Promise<boolean> {
 
 /** The party from the URL, and who the logged-in person is in it. Not invited means 404. */
 async function loadParty(c: ParticipantContext): Promise<Loaded | Response> {
-  const party = await parties.getParty(c.env.DB, c.req.param("partyId") ?? "");
   const me = c.get("me");
-  const viewer: Viewer =
-    party && (await parties.isGuest(c.env.DB, party.id, me.id)) ? { kind: "guest", personId: me.id } : { kind: "outsider" };
+  const party = await parties.getPartyOf(c.env.DB, c.req.param("partyId") ?? "", me.id);
+  const viewer: Viewer = party ? { kind: "guest", personId: me.id } : { kind: "outsider" };
   const refusal = canViewParty(viewer);
   if (!party || refusal) return apiError(c, 404, "not_found");
   return { party, viewer };
@@ -151,7 +150,7 @@ export function participantRoutes() {
     return c.body(null, 204);
   });
 
-  api.use("/me", participantAuth);
+  // Also matches /me itself. Naming that one too would check the login twice.
   api.use("/me/*", participantAuth);
   api.use("/parties/*", participantAuth);
   api.on(["POST", "PATCH", "PUT", "DELETE"], "/parties/*", rateLimit("WRITE_LIMIT"));
@@ -163,11 +162,15 @@ export function participantRoutes() {
   api.get("/me", async (c) => {
     const me = c.get("me");
     const now = Date.now();
-    const mine = await parties.myParties(c.env.DB, me.id);
+    const [mine, { visitor, email }, off] = await Promise.all([
+      parties.myParties(c.env.DB, me.id),
+      visitorAndEmail(c.env, me),
+      emails.emailsOff(c.env.DB, [me.id]),
+    ]);
     return c.json<MeResponse>({
-      ...(await visitorOf(c.env, me)),
-      google: { available: googleConfig(c.env) !== null, email: await people.googleEmailOf(c.env.PEOPLE, me.id) },
-      emails: { on: !(await emails.emailsOff(c.env.DB, [me.id])).has(me.id) },
+      ...visitor,
+      google: { available: googleConfig(c.env) !== null, email },
+      emails: { on: !off.has(me.id) },
       upcoming: mine.filter((party) => isUpcoming(party, now)),
       earlier: mine.filter((party) => !isUpcoming(party, now)).reverse(),
       now,
@@ -186,10 +189,11 @@ export function participantRoutes() {
     return c.json<{ on: boolean }>({ on: body.data.on });
   });
 
+  // Checked and read at the same time. For someone who is not a guest, what was
+  // read is thrown away.
   api.get("/parties/:partyId", async (c) => {
-    const loaded = await loadParty(c);
-    if (loaded instanceof Response) return loaded;
-    return partyResponse(c, loaded.party.id);
+    const [loaded, answer] = await Promise.all([loadParty(c), partyResponse(c, c.req.param("partyId"))]);
+    return loaded instanceof Response ? loaded : answer;
   });
 
   // Adds an idea; with `claim: true` I take it at the same time.

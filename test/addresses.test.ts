@@ -1,6 +1,6 @@
 import { createExecutionContext, createScheduledController, env, waitOnExecutionContext } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AdminPartyResponse, AdminPeopleResponse, AdminPerson, MyEmailStatus } from "../src/shared/api";
+import type { AdminEmailsResponse, AdminPartyResponse, AdminPeopleResponse, AdminPerson, MyEmailStatus } from "../src/shared/api";
 import clientSource from "../src/worker/lib/cloudflareAddresses.ts?raw";
 import { addMissingAddresses, forgetAddresses } from "../src/worker/addresses";
 import worker from "../src/worker/index";
@@ -106,8 +106,7 @@ const switchEmails = (cookie: string, on: boolean) =>
     body: JSON.stringify({ on }),
   });
 
-const adminPeople = () => adminJson<AdminPeopleResponse>("/people");
-const adminPerson = async (id: string) => (await adminPeople()).people.find((p) => p.id === id)!;
+const adminEmails = () => adminJson<AdminEmailsResponse>("/people/emails");
 
 describe("adding addresses", () => {
   it("adds the address when someone connects, and says which email to expect", async () => {
@@ -225,9 +224,9 @@ describe("adding addresses", () => {
       await addMissingAddresses({ ...env, ...off }, Date.now());
     }
     env.EMAIL_ADDRESSES_TOKEN = "";
-    const shown = await adminPeople();
+    const shown = await adminEmails();
     expect(shown.emailCheck).toBeNull();
-    expect(shown.people.find((p) => p.id === person.id)!.emailStatus).toBeNull();
+    expect(shown.statuses[person.id]).toBeUndefined();
     const [ana] = await addPeople("Ana");
     const email = newEmail();
     const res = await googleFlow("connect", `sub-${email}`, email, await loginAs(ana!));
@@ -269,17 +268,19 @@ describe("what the pages show", () => {
     listed.set(on.email, "2026-12-01T00:00:00Z");
     listed.set(waiting.email, null);
     await env.DB.prepare("INSERT INTO email_setting (person_id, off_at) VALUES (?, 1)").bind(off.person.id).run();
-    forgetAddresses(); // adding the people above already read the list
-    const shown = await adminPeople();
-    const statusOf = (id: string) => shown.people.find((p) => p.id === id)!.emailStatus;
+    const shown = await adminEmails();
+    const statusOf = (id: string) => shown.statuses[id]?.status;
     expect(shown.emailCheck).toBe("ok");
     expect([on, waiting, off].map(({ person }) => statusOf(person.id))).toEqual(["on", "waiting", "off"]);
     const before = calls.length;
-    await adminPeople();
+    await adminEmails();
+    // The list of people never waits for Cloudflare.
+    forgetAddresses();
+    expect((await adminJson<AdminPeopleResponse>("/people")).checksEmails).toBe(true);
     expect(calls).toHaveLength(before);
     const later = Date.now() + 5 * 60_000 + 1;
     vi.spyOn(Date, "now").mockReturnValue(later);
-    await adminPeople();
+    await adminEmails();
     expect(calls.length).toBeGreaterThan(before);
   });
 
@@ -287,12 +288,12 @@ describe("what the pages show", () => {
     const refused = await connectedPerson();
     answerPost = () => refusal(422, 2007);
     await addMissingAddresses(env, Date.now());
-    expect((await adminPerson(refused.person.id)).emailProblem).toEqual({ reason: "refused", code: 2007 });
+    expect((await adminEmails()).statuses[refused.person.id]!.problem).toEqual({ reason: "refused", code: 2007 });
 
     const noAccess = await connectedPerson();
     answerPost = () => refusal(403, 10000);
     await addMissingAddresses(env, Date.now());
-    expect((await adminPerson(noAccess.person.id)).emailProblem).toEqual({ reason: "no_access", code: 10000 });
+    expect((await adminEmails()).statuses[noAccess.person.id]!.problem).toEqual({ reason: "no_access", code: 10000 });
 
     for (let i = 0; i < 200; i++) listed.set(`other${i}@example.com`, "2026-12-01T00:00:00Z");
     const [ana] = await addPeople("Ana");
@@ -300,16 +301,16 @@ describe("what the pages show", () => {
     const email = newEmail();
     answerPost = () => refusal(400, 2009);
     await googleFlow("connect", `sub-${email}`, email, cookie);
-    expect((await adminPerson(ana!.id)).emailProblem).toEqual({ reason: "limit", code: 2009 });
+    expect((await adminEmails()).statuses[ana!.id]!.problem).toEqual({ reason: "limit", code: 2009 });
     expect((await apiJson<MyEmailStatus>("/me/email-status", { cookie })).status).toBeNull();
   });
 
   it("says when Cloudflare cannot be asked, and falls back to what sending showed", async () => {
     const { person } = await connectedPerson();
     answerGet = () => refusal(403, 10000);
-    const shown = await adminPeople();
+    const shown = await adminEmails();
     expect(shown.emailCheck).toBe("no_access");
-    expect(shown.people.find((p) => p.id === person.id)!.emailStatus).toBeNull();
+    expect(shown.statuses[person.id]).toBeUndefined();
     const party = await createParty({ guests: [person] });
     const view = await adminJson<AdminPartyResponse>(`/parties/${party.party.id}`);
     expect(view.emails.toInvite.map((p) => p.id)).toEqual([person.id]);

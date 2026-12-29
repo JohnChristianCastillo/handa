@@ -7,6 +7,7 @@ import { verifyEmailOffToken } from "./lib/emailToken";
 import { apiError, noStore, requireSameOriginJson } from "./lib/http";
 import { linkSecret } from "./lib/links";
 import { isRateLimited } from "./lib/rateLimit";
+import { serverTiming } from "./lib/timing";
 import { setEmailsOn } from "./store/emails";
 import { joinWithToken } from "./participant/auth";
 import { googleRoutes } from "./participant/google";
@@ -24,12 +25,23 @@ export function createApp({ accessKeys = remoteAccessKeys, google = remoteGoogle
   const app = new Hono<{ Bindings: Env }>();
 
   app.use("*", securityHeaders);
+  app.use("/api/*", serverTiming);
   app.use("/api/*", noStore);
   app.use("/api/*", requireSameOriginJson);
 
   app.get("/api/health", (c) => c.json<HealthResponse>({ ok: true }));
   app.route("/api/admin", adminRoutes(accessKeys));
   app.route("/api", participantRoutes());
+
+  // The built files. One that does not exist (a page from before a deploy asks for
+  // it) would get index.html, with the year of caching meant for the file. Then
+  // the app stays broken in that browser, so it has to be a plain 404.
+  app.get("/assets/*", async (c) => {
+    const file = await c.env.ASSETS.fetch(c.req.raw);
+    if (!file.headers.get("Content-Type")?.startsWith("text/html")) return new Response(file.body, file);
+    c.header("Cache-Control", "no-store");
+    return c.text("Not found", 404);
+  });
 
   // Personal links. The token never appears in the redirect.
   app.get("/j/:token", (c) => joinWithToken(c, c.req.param("token")));

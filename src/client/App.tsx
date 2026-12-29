@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes, useParams } from "react-router";
 import { PartiesPage } from "./admin/PartiesPage";
 import { PartyAdminPage } from "./admin/PartyAdminPage";
 import { PeoplePage } from "./admin/PeoplePage";
+import { ScrollToTop } from "./components/ScrollToTop";
 import { ToastProvider } from "./components/Toast";
 import { AccountPage } from "./pages/AccountPage";
 import { ConnectedPage, WelcomePage } from "./pages/Google";
@@ -46,6 +47,7 @@ export function App() {
   return (
     <ToastProvider>
       <BrowserRouter>
+        <ScrollToTop />
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/parties" element={<HomePage />} />

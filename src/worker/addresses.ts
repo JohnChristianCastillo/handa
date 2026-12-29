@@ -2,10 +2,10 @@
 // destinations. Handa adds the address, Cloudflare emails the person a link, and
 // after a click party emails can reach them. Off without EMAIL_ADDRESSES_TOKEN.
 
-import type { AdminPeopleResponse, AdminPerson, MyEmailStatus } from "../shared/api";
+import type { AdminEmailsResponse, MyEmailStatus } from "../shared/api";
 import { ADDRESS_LIMIT, addAddress, addressConfig, fetchAddresses, type ListResult } from "./lib/cloudflareAddresses";
 import * as addresses from "./store/addresses";
-import { emailsOff, unconfirmedPeople } from "./store/emails";
+import { emailsOff } from "./store/emails";
 import * as people from "./store/people";
 
 const MINUTE = 60 * 1000;
@@ -113,33 +113,28 @@ export async function myEmailStatus(env: Env, personId: string): Promise<MyEmail
   return { status: "coming", email };
 }
 
-/** People with how their emails stand, for the admin's People page. */
-export async function withEmailStatus(env: Env, list: AdminPerson[]): Promise<AdminPeopleResponse> {
-  const connected = list.flatMap((person) => person.googleEmail ?? []);
-  const [unconfirmed, listed] = await Promise.all([
-    unconfirmedPeople(env.DB),
-    connected.length > 0 ? addressList(env) : null,
+/** How the emails of every connected person stand, for the admin's People page. */
+export async function emailStatuses(env: Env): Promise<AdminEmailsResponse> {
+  if (!addressConfig(env)) return { statuses: {}, emailCheck: null };
+  const connected = [...(await people.allGoogleEmails(env.PEOPLE))];
+  if (connected.length === 0) return { statuses: {}, emailCheck: null };
+  const [listed, off, tries] = await Promise.all([
+    addressList(env),
+    emailsOff(env.DB, connected.map(([id]) => id)),
+    addresses.addressTries(env.DB, connected.map(([, email]) => email)),
   ]);
-  const withNotes = list.map((person) => ({ ...person, emailsUnconfirmed: unconfirmed.has(person.id) }));
-  if (!listed) return { people: withNotes, emailCheck: null };
+  if (!listed) return { statuses: {}, emailCheck: null };
 
-  const [off, tries] = await Promise.all([
-    emailsOff(env.DB, list.map((person) => person.id)),
-    addresses.addressTries(env.DB, connected),
-  ]);
-  return {
-    people: withNotes.map((person): AdminPerson => {
-      const email = person.googleEmail;
-      if (!email) return person;
-      if (off.has(person.id)) return { ...person, emailStatus: "off" };
-      if (!listed.ok) return person;
+  const statuses: AdminEmailsResponse["statuses"] = {};
+  for (const [id, email] of connected) {
+    if (off.has(id)) {
+      statuses[id] = { status: "off", problem: null };
+    } else if (listed.ok) {
       const confirmed = listed.addresses.get(email.toLowerCase());
-      if (confirmed) return { ...person, emailStatus: "on" };
       const last = confirmed === undefined ? tries.get(email) : undefined;
-      const emailProblem =
-        last && last.outcome !== "added" && last.outcome !== "trying" ? { reason: last.outcome, code: last.code } : null;
-      return { ...person, emailStatus: "waiting", emailProblem };
-    }),
-    emailCheck: listed.ok ? "ok" : listed.reason,
-  };
+      const problem = last && last.outcome !== "added" && last.outcome !== "trying" ? { reason: last.outcome, code: last.code } : null;
+      statuses[id] = { status: confirmed ? "on" : "waiting", problem };
+    }
+  }
+  return { statuses, emailCheck: listed.ok ? "ok" : listed.reason };
 }

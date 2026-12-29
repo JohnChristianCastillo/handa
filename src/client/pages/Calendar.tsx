@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import type { AddMealRequest, CalendarMeal, KitchenCalendarResponse, KitchenResponse } from "../../shared/api";
-import { addDays, isDay } from "../../shared/dates";
+import { addDays, brusselsParts, isDay } from "../../shared/dates";
 import { t } from "../i18n";
 import { apiPath } from "../lib/api";
 import { dayParts, formatDay, formatMonth, formatWeek, groupByTitle, monthOf, nextMonth, previousMonth, weekOf } from "../lib/calendar";
@@ -39,21 +39,42 @@ function readView(): CalendarView {
  * remembered on this device.
  */
 export function CalendarPage() {
-  return <KitchenPage>{(view) => <Calendar view={view} />}</KitchenPage>;
+  const { state: kitchen } = useKitchen();
+  const [params] = useSearchParams();
+  const [shows, setShows] = useState(readView);
+  // The server's day once it is known; until then the one this browser works out.
+  const [guess] = useState(() => brusselsParts(Date.now()).date);
+  const today = kitchen.status === "ready" ? kitchen.data.today : guess;
+  const asked = params.get("day");
+  const day = asked && isDay(asked) ? asked : today;
+  const month = monthOf(day);
+  const week = weekOf(day);
+  const monthly = shows === "month";
+  const days = monthly ? month.days : week;
+  // Asked here, so it does not wait for the kitchen.
+  const planned = useApiData<KitchenCalendarResponse>(`/api/kitchen/calendar?from=${days[0]!}&to=${days.at(-1)!}`);
+  return <KitchenPage>{(view) => <Calendar {...{ view, day, month, week, shows, setShows, planned }} />}</KitchenPage>;
 }
 
 const dayPath = (day: string) => `/calendar?day=${day}`;
 
-function Calendar({ view }: { view: KitchenResponse }) {
-  const { today } = view;
-  const [params] = useSearchParams();
-  const navigate = useNavigate();
-  const [shows, setShows] = useState(readView);
-  const asked = params.get("day");
-  const day = asked && isDay(asked) ? asked : today;
+type Planned = ReturnType<typeof useApiData<KitchenCalendarResponse>>;
 
-  const month = monthOf(day);
-  const week = weekOf(day);
+interface CalendarProps {
+  view: KitchenResponse;
+  day: string;
+  /** The month and the week that day is in. */
+  month: ReturnType<typeof monthOf>;
+  week: string[];
+  shows: CalendarView;
+  setShows: (shows: CalendarView) => void;
+  /** The meals of that month or week. */
+  planned: Planned;
+}
+
+function Calendar({ view, day, month, week, shows, setShows, planned }: CalendarProps) {
+  const { today } = view;
+  const navigate = useNavigate();
   const monthly = shows === "month";
   const first = monthly ? month.first : week[0]!;
   const [previous, next] = monthly ? [previousMonth(first), nextMonth(first)] : [addDays(first, -7), addDays(first, 7)];
@@ -121,7 +142,7 @@ function Calendar({ view }: { view: KitchenResponse }) {
         </nav>
       </div>
       {/* A fresh one per week or month, so the meals of another one are never shown under these dates. */}
-      <Planner key={`${shows} ${first}`} days={monthly ? month.days : week} view={view} month={monthly ? { first, chosen: day, focusOn, choose } : null} />
+      <Planner key={`${shows} ${first}`} days={monthly ? month.days : week} view={view} planned={planned} month={monthly ? { first, chosen: day, focusOn, choose } : null} />
     </Shell>
   );
 }
@@ -132,13 +153,13 @@ interface PlannerProps {
   /** Every day on the page, from a Monday to a Sunday. */
   days: readonly string[];
   view: KitchenResponse;
+  planned: Planned;
   /** The month to show as a grid, with only the chosen day in full; null shows every day in full. */
   month: { first: string; chosen: string; focusOn: string | null; choose: (day: string) => void } | null;
 }
 
-function Planner({ days, view, month }: PlannerProps) {
+function Planner({ days, view, planned: { state, reload }, month }: PlannerProps) {
   const { today } = view;
-  const { state, reload } = useApiData<KitchenCalendarResponse>(`/api/kitchen/calendar?from=${days[0]!}&to=${days.at(-1)!}`);
   const { change } = useKitchen();
   const run = useCalendarChange(reload);
   const [pending, setPending] = useState<Pending | null>(null);
