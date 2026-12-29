@@ -6,6 +6,8 @@ import { ToastProvider } from "./components/Toast";
 import { AccountPage } from "./pages/AccountPage";
 import { ConnectedPage, WelcomePage } from "./pages/Google";
 import { HomePage } from "./pages/HomePage";
+import { CalendarPage } from "./pages/Calendar";
+import { DayPage } from "./pages/CalendarDay";
 import { KitchenArea } from "./pages/Kitchen";
 import { KitchenSharingPage } from "./pages/KitchenSharing";
 import { KitchenShoppingPage } from "./pages/KitchenShopping";
@@ -48,6 +50,8 @@ export function App() {
           <Route path="/" element={<HomePage />} />
           <Route path="/parties" element={<HomePage />} />
           <Route element={<KitchenArea />}>
+            <Route path="/calendar" element={<CalendarPage />} />
+            <Route path="/calendar/:day" element={<DayPage />} />
             <Route path="/shopping" element={<KitchenShoppingPage />} />
             <Route path="/kitchen/sharing" element={<KitchenSharingPage />} />
             <Route path="/recipes" element={<RecipesPage />} />

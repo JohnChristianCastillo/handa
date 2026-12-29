@@ -1,7 +1,8 @@
 // The DB database: parties, guests, dish ideas and claims. Person ids are plain
 // text; names come from the PEOPLE database in one extra query.
 
-import type { AdminPartySummary, Idea, MyParty, Party, PartyView, PersonRef } from "../../shared/api";
+import type { AdminPartySummary, CalendarParty, Idea, MyParty, Party, PartyView, PersonRef } from "../../shared/api";
+import { brusselsParts } from "../../shared/dates";
 import { THEMES, type Course, type IdeaFacts, type Theme } from "../../shared/rules";
 import { newId } from "../lib/crypto";
 import { namesById, personRef as ref } from "./people";
@@ -456,4 +457,24 @@ export async function myParties(db: D1Database, personId: string): Promise<MyPar
     byParty.set(row.party_id, list);
   }
   return (parties!.results as PartyRow[]).map((row) => ({ ...toParty(row), myDishes: byParty.get(row.id) ?? [] }));
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The parties this person is a guest of that start on one of these days in Brussels. */
+export async function partiesOnDays(db: D1Database, personId: string, from: string, to: string): Promise<CalendarParty[]> {
+  // A day wider on both sides than in UTC; the exact day is compared below.
+  const { results } = await db
+    .prepare(
+      `SELECT ${PARTY_COLUMNS} FROM party p JOIN party_guest g ON g.party_id = p.id
+       WHERE g.person_id = ? AND g.removed_at IS NULL AND p.starts_at BETWEEN ? AND ? ORDER BY p.starts_at, p.id`,
+    )
+    .bind(personId, Date.parse(`${from}T00:00:00Z`) - DAY_MS, Date.parse(`${to}T00:00:00Z`) + 2 * DAY_MS)
+    .all<PartyRow>();
+  return results
+    .map((row) => {
+      const { id, name, theme, startsAt } = toParty(row);
+      return { id, name, theme, startsAt, day: brusselsParts(startsAt).date };
+    })
+    .filter(({ day }) => day >= from && day <= to);
 }

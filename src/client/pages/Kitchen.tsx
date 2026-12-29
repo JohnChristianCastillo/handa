@@ -4,7 +4,7 @@ import type { KitchenResponse, PersonRef } from "../../shared/api";
 import { t } from "../i18n";
 import { api, apiPath, ApiRequestError } from "../lib/api";
 import { errorMessage } from "../lib/errors";
-import { CHOOSE_DAYS, isShoppingDays, kitchenSections, type ShoppingDays } from "../lib/kitchen";
+import { isShoppingDays, kitchenSections, type ShoppingDays } from "../lib/kitchen";
 import { useApiData, type LoadState } from "../lib/useApiData";
 import { LoadError } from "../components/LoadError";
 import { useToast } from "../components/Toast";
@@ -30,7 +30,6 @@ export interface Kitchen {
 const DAYS_KEY = "handa.shoppingDays";
 
 function readDays(): ShoppingDays {
-  if (!CHOOSE_DAYS) return "7";
   try {
     const saved = window.localStorage.getItem(DAYS_KEY);
     return isShoppingDays(saved) ? saved : "7";
@@ -135,14 +134,17 @@ export function kitchenError(error: unknown): string {
   return error instanceof ApiRequestError && error.code === "not_found" ? t("kitchen.gone") : errorMessage(error);
 }
 
-/** Shopping, with the number of rows still to buy, and Recipes. Below them, on every kitchen page, who wants to share. */
-export function KitchenTabs({ current, atPage = true }: { current: "shopping" | "recipes"; /** False on a page below the tab's own. */ atPage?: boolean }) {
+/** Calendar, Shopping with the number of rows still to buy, and Recipes. Below them, on every kitchen page, who wants to share. */
+export function KitchenTabs({ current, atPage = true }: { current: "calendar" | "shopping" | "recipes"; /** False on a page below the tab's own. */ atPage?: boolean }) {
   const { state, days } = useKitchen();
   const count = state.status === "ready" ? kitchenSections(state.data, days).toBuy.length : 0;
   const mark = (tab: typeof current) => (tab === current ? (atPage ? "page" : "true") : undefined);
   return (
     <>
       <nav className="hd-tabs hd-tabs--kitchen on-ground" aria-label={t("kitchen.tabs")}>
+        <Link to="/calendar" className="hd-tab" aria-current={mark("calendar")}>
+          {t("calendar.title")}
+        </Link>
         <Link to="/shopping" className="hd-tab" aria-current={mark("shopping")}>
           {count > 0 ? t("tabs.shoppingCount", { count }) : t("tabs.shopping")}
         </Link>

@@ -27,7 +27,7 @@ export function HomePage() {
   }
 
   const { google, kitchen, upcoming, earlier, now } = state.data;
-  if (kitchen !== (pathname !== "/")) return <Navigate to={kitchen ? "/recipes" : "/"} replace />;
+  if (kitchen !== (pathname !== "/")) return <Navigate to={kitchen ? "/calendar" : "/"} replace />;
   return (
     <Shell visitor={state.data} area="parties" atHome>
       <h1 className="hd-title on-ground">{t("home.title")}</h1>

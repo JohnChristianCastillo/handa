@@ -161,6 +161,43 @@ function shoppingAnswer(kitchen) {
   };
 }
 
+/** GET /api/kitchen/calendar: the week of 28 December, with everything a week can hold. "empty" is an empty one. */
+function calendarAnswer(kitchen, from) {
+  if (kitchen === "empty" || from !== "2026-12-28") return { meals: [], parties: [], titles: [] };
+  const meal = (id, day, name, title = null, done = false) => ({ id, name, day, title, done });
+  return {
+    meals: [
+      meal("c1", "2026-12-28", "Pancit canton", null, true),
+      meal("c2", "2026-12-28", "Leche flan", "Dessert"),
+      meal("c3", "2026-12-28", "Chicken adobo"),
+      meal("c4", "2026-12-29", "Sinigang na baboy sa sampalok with extra vegetables", "Dinner"),
+      meal("c5", "2026-12-29", "Toast", "Breakfast"),
+      meal("c6", "2026-12-29", "Fruit salad", "After football"),
+      meal("c7", "2027-01-01", "Leftovers"),
+    ],
+    parties: [
+      { id: "mixed-newyear", name: "New Year’s Eve", theme: "newyear", day: "2026-12-31", startsAt: Date.parse("2026-12-31T18:00:00Z") },
+      { id: "mixed", name: "Second Christmas with everyone", theme: "christmas", day: "2027-01-02", startsAt: Date.parse("2027-01-02T11:30:00Z") },
+    ],
+    titles: ["After football", "Birthday", "Brunch", "Dessert", "Dinner", "For the freezer", "Lunch at work", "Merienda", "Potluck"],
+  };
+}
+
+/** GET /api/kitchen/days/:day */
+function dayAnswer(day) {
+  const { meals, parties } = calendarAnswer(true, "2026-12-28");
+  const recipes = { "Chicken adobo": ownRecipes[0], "Leche flan": ownRecipes[1] };
+  return {
+    meals: meals.filter((meal) => meal.day === day).map((meal) => {
+      const recipe = recipes[meal.name];
+      if (!recipe) return { ...meal, scale: "1", ingredients: [], recipe: null };
+      const { id, url, body, photoId } = recipe;
+      return { ...meal, scale: meal.title ? "1" : "2", ingredients: recipe.ingredients, recipe: { id, url, body, photoId } };
+    }),
+    parties: parties.filter((party) => party.day === day),
+  };
+}
+
 let itemSeq = 0;
 function item(name, amount, addedBy, { dish = null, gettingBy = null, boughtBy = null } = {}) {
   itemSeq++;
@@ -270,7 +307,7 @@ function adminEmails(view) {
 }
 
 /** The API answer for a path, as [status, body]. */
-function answer(pathname, { signedOut, host = false, admin = false, connected = false, kitchen = false }) {
+function answer({ pathname, searchParams }, { signedOut, host = false, admin = false, connected = false, kitchen = false }) {
   const photo = /^\/api\/(?:parties|recipes)\/[\w-]+\/photos\/([\w-]+)(\/thumb)?$/.exec(pathname);
   if (photo) {
     const svg = photoSvg(photo[1], Boolean(photo[2]));
@@ -286,6 +323,8 @@ function answer(pathname, { signedOut, host = false, admin = false, connected = 
     const others = kitchen === "sharing-none" ? [] : [marco, { id: "long", name: "Maria Concepcion de los Santos-Villanueva" }];
     return [200, { waiting: kitchen === "sharing-none" ? [] : [{ id: "tita", name: "Tita Baby" }], others }];
   }
+  if (kitchen && pathname === "/api/kitchen/calendar") return [200, calendarAnswer(kitchen, searchParams.get("from"))];
+  if (kitchen && pathname.startsWith("/api/kitchen/days/")) return [200, dayAnswer(pathname.split("/").at(-1))];
   if (kitchen && pathname === "/api/kitchen") return [200, { ...shoppingAnswer(kitchen), kitchen: true, isAdmin: admin }];
   if (pathname === "/api/me") {
     if (signedOut) return [401, { error: "not_logged_in" }];
@@ -422,6 +461,17 @@ const SHOTS = [
   { name: "shopping-kitchen-scrolled", path: "/shopping", kitchen: "list", scroll: ".hd-item:nth-child(5)", fullPage: false },
   { name: "shopping-kitchen-edit", path: "/shopping", kitchen: "list", click: ["More for Coffee", "Edit"], fullPage: false },
   { name: "shopping-kitchen-empty", path: "/shopping", kitchen: true, fullPage: false },
+  { name: "calendar-week", path: "/calendar", kitchen: "list", narrow: true },
+  { name: "calendar-week-fold", path: "/", kitchen: "list", fullPage: false },
+  { name: "calendar-week-more", path: "/calendar", kitchen: "list", click: ["More for Pancit canton", "More for Chicken adobo", "More for Sinigang"], narrow: true },
+  { name: "calendar-week-empty", path: "/calendar?day=2027-01-06", kitchen: "empty" },
+  { name: "calendar-add", path: "/calendar", kitchen: "list", click: "Add to Tuesday", fullPage: false, narrow: true },
+  { name: "calendar-add-typed", path: "/calendar", kitchen: "list", click: "Add to Tuesday", fill: ["Search a recipe or type a name", "garlic"], fullPage: false },
+  { name: "calendar-add-recipe", path: "/calendar", kitchen: "list", click: ["Add to Tuesday", /^Leche flan/, "Dessert"], fullPage: false, narrow: true },
+  { name: "calendar-title", path: "/calendar", kitchen: "list", click: ["More for Fruit salad", /^Title$/], fullPage: false, narrow: true },
+  { name: "calendar-choose-day", path: "/calendar", kitchen: "list", click: "Choose a day for Garlic rice", fullPage: false, narrow: true },
+  { name: "calendar-day", path: "/calendar/2026-12-28", kitchen: "list", narrow: true },
+  { name: "calendar-day-party", path: "/calendar/2026-12-31", kitchen: "list", fullPage: false },
   { name: "sharing-owner", path: "/kitchen/sharing", kitchen: "list", narrow: true },
   { name: "sharing-alone", path: "/kitchen/sharing", kitchen: "sharing-none" },
   { name: "sharing-member", path: "/kitchen/sharing", kitchen: "member" },
@@ -490,7 +540,7 @@ async function main() {
         if (process.env.SHOTS_DEBUG) page.on("console", (message) => message.type() === "error" && console.error(shot.name, message.text()));
         if (process.env.SHOTS_DEBUG) page.on("pageerror", (error) => console.error(shot.name, error.message));
         await page.route(new URL("/api/**", base).href, async (route) => {
-          const [status, body] = answer(new URL(route.request().url()).pathname, shot);
+          const [status, body] = answer(new URL(route.request().url()), shot);
           if (typeof body === "string") await route.fulfill({ status, body, contentType: "image/svg+xml" });
           else await route.fulfill({ status, json: body });
         });

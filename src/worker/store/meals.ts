@@ -2,7 +2,7 @@
 // about who has Kitchen.) Every function takes the id from `kitchenOf` and
 // looks only inside that kitchen, so ids from another one find nothing.
 
-import type { KitchenItem, KitchenMark, KitchenMeal, KitchenResponse, Visitor } from "../../shared/api";
+import type { CalendarMeal, DayMeal, KitchenItem, KitchenMark, KitchenMeal, KitchenResponse, Visitor } from "../../shared/api";
 import type { Scale } from "../../shared/amounts";
 import { LIMITS } from "../../shared/rules";
 import { newId } from "../lib/crypto";
@@ -175,7 +175,110 @@ export async function kitchenView(
   };
 }
 
+// ---------- the calendar ----------
+
+interface CalendarRow {
+  id: string;
+  name: string;
+  day: string;
+  title: string | null;
+  done_at: number | null;
+}
+
+function toCalendarMeal({ id, name, day, title, done_at }: CalendarRow): CalendarMeal {
+  return { id, name, day, title, done: done_at !== null };
+}
+
+/** The meals on these days, done ones included, and every title used in this kitchen. */
+export async function calendarMeals(db: D1Database, kitchenId: string, from: string, to: string): Promise<{ meals: CalendarMeal[]; titles: string[] }> {
+  const [meals, titles] = await db.batch([
+    db
+      .prepare(
+        `SELECT id, name, day, title, done_at FROM meal
+         WHERE kitchen_id = ? AND deleted_at IS NULL AND day BETWEEN ? AND ? ORDER BY day, created_at, id`,
+      )
+      .bind(kitchenId, from, to),
+    db
+      .prepare(
+        `SELECT DISTINCT title FROM meal WHERE kitchen_id = ? AND deleted_at IS NULL AND title IS NOT NULL
+         ORDER BY title COLLATE NOCASE, title LIMIT 50`,
+      )
+      .bind(kitchenId),
+  ]);
+  return {
+    meals: (meals!.results as CalendarRow[]).map(toCalendarMeal),
+    titles: (titles!.results as { title: string }[]).map((row) => row.title),
+  };
+}
+
+/** The meals of one day to cook from, done ones included. Ingredients and the rest of a recipe follow the same two rules as in `kitchenView`. */
+export async function dayMeals(db: D1Database, kitchenId: string, personId: string, day: string): Promise<DayMeal[]> {
+  const onDay = "m.kitchen_id = ?1 AND m.deleted_at IS NULL AND m.day = ?2";
+  const [mealResult, ingredientResult] = await db.batch([
+    db
+      .prepare(
+        `SELECT m.id, m.name, m.day, m.title, m.done_at, m.scale, r.id AS recipe_id, r.url, r.body, r.photo_id
+         FROM meal m LEFT JOIN own_recipe r ON r.id = m.recipe_id AND ${readableBy("?3")}
+         WHERE ${onDay} ORDER BY m.created_at, m.id`,
+      )
+      .bind(kitchenId, day, personId),
+    db
+      .prepare(
+        `SELECT m.id AS meal_id, i.id, i.name, i.amount
+         FROM meal m JOIN own_recipe r ON r.id = m.recipe_id AND ${onListOf("?1")}
+         JOIN own_recipe_ingredient i ON i.recipe_id = r.id
+         WHERE ${onDay} ORDER BY m.id, i.position`,
+      )
+      .bind(kitchenId, day),
+  ]);
+  type Row = CalendarRow & { scale: Scale; recipe_id: string | null; url: string | null; body: string | null; photo_id: string | null };
+  const byMeal = new Map<string, DayMeal["ingredients"]>();
+  for (const { meal_id, id, name, amount } of ingredientResult!.results as MealIngredientRow[]) {
+    const list = byMeal.get(meal_id) ?? [];
+    list.push({ id, name, amount });
+    byMeal.set(meal_id, list);
+  }
+  return (mealResult!.results as Row[]).map((row) => ({
+    ...toCalendarMeal(row),
+    scale: row.scale,
+    ingredients: byMeal.get(row.id) ?? [],
+    recipe: row.recipe_id ? { id: row.recipe_id, url: row.url, body: row.body, photoId: row.photo_id } : null,
+  }));
+}
+
 // ---------- meals ----------
+
+export type NewMeal = ({ recipeId: string } | { name: string }) & { day: string; scale: Scale; title: string | null };
+
+/**
+ * Plans a meal on a day: a recipe this person can read, or only a name. A day in
+ * the past does not count towards the kitchen's limit, but no day holds more
+ * than that either. Null when it was added.
+ */
+export async function addMeal(
+  db: D1Database,
+  kitchenId: string,
+  meal: NewMeal,
+  personId: string,
+  today: string,
+  now: number,
+): Promise<"not_found" | "too_many_meals" | null> {
+  const recipeId = "recipeId" in meal ? meal.recipeId : null;
+  const room = `(?3 < ?2 OR ${mealCount("?1", "?2")} < ${LIMITS.mealsPerKitchen})
+    AND (SELECT COUNT(*) FROM meal d WHERE d.kitchen_id = ?1 AND d.day = ?3 AND d.deleted_at IS NULL) < ${LIMITS.mealsPerKitchen}`;
+  const from = recipeId ? `r.id, r.name, ?4, ?3, ?5, ?6, ?7, ?7 FROM own_recipe r WHERE r.id = ?9 AND ${readableBy("?6")} AND` : "NULL, ?9, ?4, ?3, ?5, ?6, ?7, ?7 WHERE";
+  const { meta } = await db
+    .prepare(
+      `INSERT INTO meal (id, kitchen_id, recipe_id, name, scale, day, title, added_by, created_at, updated_at)
+       SELECT ?8, ?1, ${from} ${room}`,
+    )
+    .bind(kitchenId, today, meal.day, meal.scale, meal.title, personId, now, newId(), "recipeId" in meal ? meal.recipeId : meal.name)
+    .run();
+  if (meta.changes > 0) return null;
+  if (!recipeId) return "too_many_meals";
+  const readable = await db.prepare(`SELECT 1 AS yes FROM own_recipe r WHERE r.id = ?1 AND ${readableBy("?2")}`).bind(recipeId, personId).first();
+  return readable ? "too_many_meals" : "not_found";
+}
 
 /**
  * Puts a recipe this person can read on the list as a meal without a day. Already there stays as it

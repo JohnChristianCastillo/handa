@@ -1717,6 +1717,10 @@ body {
 }
 
 @media (max-width: 340px) {
+  .hd-tabs--kitchen {
+    column-gap: var(--hd-space-3);
+  }
+
   .hd-shop-days .hd-segment {
     padding: 0 var(--hd-space-2);
   }
@@ -1891,6 +1895,222 @@ body {
 
 .hd-recipe-ingredients li + li {
   border-top: var(--hd-line-width) solid var(--hd-line);
+}
+
+/* ---------- the meal calendar ---------- */
+
+.hd-week-title {
+  margin-top: var(--hd-space-4);
+}
+
+.hd-week-nav {
+  display: flex;
+  gap: var(--hd-space-3);
+  margin: var(--hd-space-3) 0 var(--hd-space-4);
+}
+
+/* Links that look like buttons. */
+.hd-week-nav .hd-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.hd-day {
+  display: grid;
+  grid-template-columns: var(--hd-day-width) 1fr;
+  gap: var(--hd-space-3);
+  padding: var(--hd-space-2) 0;
+}
+
+.hd-day + .hd-day {
+  border-top: var(--hd-line-width) solid var(--hd-line);
+}
+
+/* The bar lies in the tray's padding, clear of the rounded corners. */
+.hd-day--today {
+  position: relative;
+}
+
+.hd-day--today::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--hd-space-2);
+  left: calc(-1 * var(--hd-tray-pad) + var(--hd-space-1));
+  width: var(--hd-tray-rim);
+  background: var(--hd-rim);
+}
+
+.hd-day-date {
+  margin: 0;
+  font-weight: 400;
+  font-size: var(--hd-size-small);
+  line-height: var(--hd-line-heading);
+}
+
+.hd-day-date a {
+  display: grid;
+  align-content: center;
+  min-height: var(--hd-touch);
+  color: var(--hd-ink);
+  text-decoration: none;
+}
+
+.hd-day-date a:hover .hd-day-weekday {
+  text-decoration: underline;
+  text-underline-offset: var(--hd-underline-offset);
+}
+
+.hd-day-weekday {
+  font-weight: 700;
+  font-size: var(--hd-size-body);
+}
+
+.hd-day-meals {
+  min-width: 0;
+}
+
+.hd-day-meals ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hd-day-group + .hd-day-group {
+  margin-top: var(--hd-title-gap);
+}
+
+.hd-day-title {
+  margin: 0;
+  color: var(--hd-ink-muted);
+  font-weight: 700;
+  font-size: var(--hd-size-small);
+  line-height: var(--hd-line-heading);
+}
+
+.hd-day-meal {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 var(--hd-space-3);
+  align-items: center;
+}
+
+.hd-day-meal > .hd-item-actions {
+  grid-column: 1 / -1;
+}
+
+.hd-day-meal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hd-touch);
+  padding-block: var(--hd-space-1);
+  color: inherit;
+  text-decoration: none;
+}
+
+.hd-day-meal a:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--hd-underline-offset);
+}
+
+.hd-day-more,
+.hd-day-add {
+  min-width: var(--hd-touch);
+  text-align: start;
+}
+
+.hd-day-meal--done .hd-dish-name,
+.hd-cook-meal--done .hd-tray,
+.hd-day-done {
+  color: var(--hd-ink-muted);
+}
+
+.hd-day-done {
+  font-weight: 400;
+  font-size: var(--hd-size-small);
+}
+
+.hd-day-party {
+  display: flex;
+  align-items: center;
+  gap: var(--hd-space-2);
+  min-height: var(--hd-touch);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.hd-day-party a {
+  color: var(--hd-ink);
+  font-weight: 700;
+  text-underline-offset: var(--hd-underline-offset);
+}
+
+.hd-day-party-mark {
+  flex: none;
+  width: var(--hd-space-3);
+  height: var(--hd-space-3);
+  background: var(--hd-rim);
+}
+
+.hd-day-parties {
+  margin-top: var(--hd-space-4);
+}
+
+/* The button stays beside the name on phones. */
+.hd-dish.hd-undated {
+  grid-template-columns: 1fr auto;
+  padding-block: var(--hd-space-2);
+}
+
+.hd-quick-meals {
+  margin-top: 0;
+}
+
+/* Titles: buttons that stay chosen, filled like the joined ones. */
+.hd-title-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-2);
+}
+
+.hd-title-choices .hd-btn {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.hd-title-choices .hd-btn[aria-pressed="true"] {
+  background: var(--hd-primary);
+  border-color: var(--hd-primary);
+  color: var(--hd-primary-ink);
+}
+
+.hd-day-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--hd-space-2);
+}
+
+/* The day page is read from an arm's length. */
+.hd-screen-on {
+  margin-top: var(--hd-space-3);
+}
+
+.hd-cook-meal {
+  margin-top: var(--hd-space-5);
+}
+
+.hd-cook-name {
+  overflow-wrap: anywhere;
+}
+
+.hd-cook-meal .hd-recipe-photo {
+  margin-top: 0;
+}
+
+.hd-cook-meal .hd-recipe-ingredients,
+.hd-cook-meal .hd-recipe-text {
+  font-size: var(--hd-size-dish);
+  line-height: var(--hd-line-cook);
 }
 
 /* ---------- admin: the Kitchen switch ---------- */

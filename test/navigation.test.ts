@@ -85,6 +85,7 @@ describe("areas", () => {
     expect(areasOf({ kitchen: false, isAdmin: false })).toEqual(["parties"]);
     expect(areasOf({ kitchen: true, isAdmin: false })).toEqual(["kitchen", "parties"]);
     expect(areasOf({ kitchen: true, isAdmin: true })).toEqual(["kitchen", "parties", "admin"]);
+    expect(areaPath("kitchen", { kitchen: true })).toBe("/calendar");
     expect(areaPath("parties", { kitchen: true })).toBe("/parties");
     expect(areaPath("parties", { kitchen: false })).toBe("/");
   });

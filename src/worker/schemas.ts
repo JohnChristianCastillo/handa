@@ -177,19 +177,28 @@ export const ownRecipePatchBody = z
 
 const id = z.string().min(1).max(100);
 
-/** Null takes the day off, empty text the title. */
+const day = z.string().refine(isDay);
+
+/** Empty text is no title. */
+const mealTitle = z
+  .string()
+  .trim()
+  .max(LIMITS.mealTitle)
+  .nullable()
+  .transform((value) => (value ? value : null));
+
+const newMeal = { day, scale: z.enum(SCALES).default("1"), title: mealTitle.default(null) };
+
+/** A recipe or only a name, never both. */
+export const mealBody = z.union([z.object({ recipeId: id, ...newMeal }).strict(), z.object({ name, ...newMeal }).strict()]);
+
+/** Null takes the day off. */
 export const mealPatchBody = z
   .object({
     name: name.optional(),
     scale: z.enum(SCALES).optional(),
-    day: z.string().refine(isDay).nullable().optional(),
-    title: z
-      .string()
-      .trim()
-      .max(LIMITS.mealTitle)
-      .nullable()
-      .transform((value) => (value ? value : null))
-      .optional(),
+    day: day.nullable().optional(),
+    title: mealTitle.optional(),
   })
   .strict()
   .refine((body) => Object.values(body).some((value) => value !== undefined));

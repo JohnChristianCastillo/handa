@@ -11,9 +11,6 @@ import { joinList, t } from "../i18n";
 export const SHOPPING_DAYS = ["1", "3", "7", "14"] as const;
 export type ShoppingDays = (typeof SHOPPING_DAYS)[number];
 
-/** Off until meals can have a day: until then the choice changes nothing, and the list is for 7 days. */
-export const CHOOSE_DAYS: boolean = false;
-
 export function isShoppingDays(value: string | null): value is ShoppingDays {
   return SHOPPING_DAYS.some((days) => days === value);
 }

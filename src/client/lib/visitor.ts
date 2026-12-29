@@ -12,7 +12,7 @@ export function areasOf({ kitchen, isAdmin }: Pick<Visitor, "kitchen" | "isAdmin
 
 /** The first page of an area. Without Kitchen, Parties is home. */
 export function areaPath(area: Area, { kitchen }: Pick<Visitor, "kitchen">): string {
-  if (area === "kitchen") return "/recipes";
+  if (area === "kitchen") return "/calendar";
   if (area === "admin") return "/admin";
   return kitchen ? "/parties" : "/";
 }

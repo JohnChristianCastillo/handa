@@ -1,11 +1,13 @@
 import { Hono, type Context, type MiddlewareHandler } from "hono";
-import type { KitchenGotResponse, KitchenResponse, KitchenSharingResponse } from "../../shared/api";
-import { brusselsParts } from "../../shared/dates";
+import type { KitchenCalendarResponse, KitchenDayResponse, KitchenGotResponse, KitchenResponse, KitchenSharingResponse } from "../../shared/api";
+import { addDays, brusselsParts, isDay } from "../../shared/dates";
 import { matchKey } from "../../shared/names";
+import { LIMITS } from "../../shared/rules";
 import { apiError, readJson } from "../lib/http";
 import { rateLimit } from "../lib/rateLimit";
-import { emptyBody, gotBody, kitchenItemBody, kitchenItemPatchBody, mealPatchBody, pantryBody } from "../schemas";
+import { emptyBody, gotBody, kitchenItemBody, kitchenItemPatchBody, mealBody, mealPatchBody, pantryBody } from "../schemas";
 import * as meals from "../store/meals";
+import { partiesOnDays } from "../store/parties";
 import { namesById, personRef } from "../store/people";
 import * as sharing from "../store/sharing";
 import { kitchenAuth, participantAuth, type ParticipantVariables } from "./auth";
@@ -66,7 +68,37 @@ export function kitchenRoutes() {
     return kitchenResponse(c);
   });
 
+  // ---------- the calendar ----------
+
+  api.get("/calendar", async (c) => {
+    const { from = "", to = "" } = c.req.query();
+    if (!isDay(from) || !isDay(to) || to < from || to > addDays(from, LIMITS.calendarDays - 1)) return apiError(c, 400, "invalid_input");
+    const [planned, parties] = await Promise.all([
+      meals.calendarMeals(c.env.DB, c.get("kitchenId"), from, to),
+      partiesOnDays(c.env.DB, c.get("me").id, from, to),
+    ]);
+    return c.json<KitchenCalendarResponse>({ ...planned, parties });
+  });
+
+  api.get("/days/:day", async (c) => {
+    const day = c.req.param("day");
+    if (!isDay(day)) return apiError(c, 400, "invalid_input");
+    const [planned, parties] = await Promise.all([
+      meals.dayMeals(c.env.DB, c.get("kitchenId"), c.get("me").id, day),
+      partiesOnDays(c.env.DB, c.get("me").id, day, day),
+    ]);
+    return c.json<KitchenDayResponse>({ meals: planned, parties });
+  });
+
   // ---------- meals ----------
+
+  api.post("/meals", async (c) => {
+    const body = await readJson(c, mealBody);
+    if (!body.ok) return body.response;
+    const now = Date.now();
+    const problem = await meals.addMeal(c.env.DB, c.get("kitchenId"), body.data, c.get("me").id, today(now), now);
+    return problem ? apiError(c, problem === "not_found" ? 404 : 409, problem) : kitchenResponse(c, 201);
+  });
 
   api.patch("/meals/:mealId", async (c) => {
     const body = await readJson(c, mealPatchBody);

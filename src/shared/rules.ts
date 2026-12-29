@@ -38,6 +38,8 @@ export const LIMITS = {
   /** One kitchen: meals that are not done, from today on or without a day, and hand-added items. */
   mealsPerKitchen: 100,
   itemsPerKitchen: 300,
+  /** The most days in one calendar request: enough for a month with its whole weeks. */
+  calendarDays: 45,
   /** People who use one kitchen, its owner included. */
   peoplePerKitchen: 6,
   /** "Lunch", or a title someone typed. */

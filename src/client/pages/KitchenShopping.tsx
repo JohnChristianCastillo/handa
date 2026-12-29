@@ -5,7 +5,6 @@ import { matchKey } from "../../shared/names";
 import { joinList, t } from "../i18n";
 import { apiPath, ApiRequestError } from "../lib/api";
 import {
-  CHOOSE_DAYS,
   kitchenLine,
   kitchenNames,
   kitchenSections,
@@ -161,12 +160,10 @@ function KitchenList({ view }: { view: KitchenResponse }) {
       ) : null}
       <ItemForm names={kitchenNames(view)} layout="row" submitLabel={t("shopping.add")} onSubmit={add} />
 
-      {CHOOSE_DAYS ? (
-        <div className="hd-shop-days on-ground">
-          <span aria-hidden="true">{t("kitchen.shoppingFor")}</span>
-          <Segments label={t("kitchen.shoppingFor")} options={DAY_OPTIONS} value={days} onChange={setDays} />
-        </div>
-      ) : null}
+      <div className="hd-shop-days on-ground">
+        <span aria-hidden="true">{t("kitchen.shoppingFor")}</span>
+        <Segments label={t("kitchen.shoppingFor")} options={DAY_OPTIONS} value={days} onChange={setDays} />
+      </div>
 
       <Section title={t("shopping.toBuy")}>
         <ul className="hd-tray">

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import type { Scale } from "../../shared/amounts";
-import type { AddFromRecipeRequest, AddFromRecipeResponse, MeResponse, OwnRecipesResponse, Party } from "../../shared/api";
+import type { AddFromRecipeRequest, AddFromRecipeResponse, MeResponse, OwnRecipesResponse, OwnRecipeSummary, Party } from "../../shared/api";
 import { canAddIdea, partyPhase, type Course } from "../../shared/rules";
 import { t } from "../i18n";
 import { api, apiPath } from "../lib/api";
@@ -218,22 +218,29 @@ function ChooseRecipe({ party, now, onAdded }: Omit<ChooseRecipeDialogProps, "op
         />
       ) : null}
       {shown.length === 0 ? <p>{t("recipes.noMatch")}</p> : null}
-      <ul className="hd-choose">
-        {shown.map((recipe) => {
-          const course = t(`courseOne.${recipe.course}`);
-          return (
-            <li key={recipe.id}>
-              <button type="button" className="hd-dish-main hd-choose-row" onClick={() => setPicked(recipe)}>
-                {recipe.photoId ? <img className="hd-plate" src={recipePhotoUrl(recipe.id, recipe.photoId, "thumb")} alt="" loading="lazy" /> : null}
-                <span>
-                  <span className="hd-dish-name">{recipe.name}</span>
-                  <span className="hd-dish-note">{recipe.owner.id === me.id ? course : t("recipes.courseBy", { course, name: recipe.owner.name })}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <RecipeChoices recipes={shown} meId={me.id} onPick={setPicked} />
     </div>
+  );
+}
+
+/** Recipes to choose one from: the whole row is the button. */
+export function RecipeChoices({ recipes, meId, onPick }: { recipes: readonly OwnRecipeSummary[]; meId: string; onPick: (recipe: OwnRecipeSummary) => void }) {
+  return (
+    <ul className="hd-choose">
+      {recipes.map((recipe) => {
+        const course = t(`courseOne.${recipe.course}`);
+        return (
+          <li key={recipe.id}>
+            <button type="button" className="hd-dish-main hd-choose-row" onClick={() => onPick(recipe)}>
+              {recipe.photoId ? <img className="hd-plate" src={recipePhotoUrl(recipe.id, recipe.photoId, "thumb")} alt="" loading="lazy" /> : null}
+              <span>
+                <span className="hd-dish-name">{recipe.name}</span>
+                <span className="hd-dish-note">{recipe.owner.id === meId ? course : t("recipes.courseBy", { course, name: recipe.owner.name })}</span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

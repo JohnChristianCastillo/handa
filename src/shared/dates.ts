@@ -26,6 +26,12 @@ export function isDay(text: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
 }
 
+/** The Monday of the week a day is in. */
+export function mondayOf(day: string): string {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+  return addDays(day, -((weekday + 6) % 7));
+}
+
 /** The day this many days later: "2026-12-30" plus 3 is "2027-01-02". */
 export function addDays(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`);

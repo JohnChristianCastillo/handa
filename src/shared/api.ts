@@ -285,6 +285,52 @@ export interface KitchenResponse extends Visitor {
   invitedBy: PersonRef[];
 }
 
+/** A meal as the week shows it. */
+export interface CalendarMeal {
+  id: string;
+  name: string;
+  /** "2026-12-25" in Brussels. */
+  day: string;
+  title: string | null;
+  done: boolean;
+}
+
+/** A party I am a guest of. The others in my kitchen do not see it, unless they are guests too. */
+export interface CalendarParty {
+  id: string;
+  name: string;
+  theme: Theme;
+  day: string;
+  startsAt: number;
+}
+
+/** GET /api/kitchen/calendar?from=&to= */
+export interface KitchenCalendarResponse {
+  /** By day, then in the order they were added. */
+  meals: CalendarMeal[];
+  parties: CalendarParty[];
+  /** Every title used in this kitchen, to suggest again. */
+  titles: string[];
+}
+
+/** A meal to cook from. */
+export interface DayMeal extends CalendarMeal {
+  scale: Scale;
+  /** Unscaled. Also there for a recipe that is only for someone else in this kitchen. */
+  ingredients: RecipeIngredient[];
+  /** The rest of the recipe, or null when there is none or I cannot read it. */
+  recipe: Pick<OwnRecipe, "id" | "url" | "body" | "photoId"> | null;
+}
+
+/** GET /api/kitchen/days/:day */
+export interface KitchenDayResponse {
+  meals: DayMeal[];
+  parties: CalendarParty[];
+}
+
+/** POST /api/kitchen/meals: a recipe or only a name, on a day. */
+export type AddMealRequest = ({ recipeId: string } | { name: string }) & { day: string; scale?: Scale; title?: string | null };
+
 /** GET /api/kitchen/sharing. Both lists are empty for someone who is not the owner. */
 export interface KitchenSharingResponse {
   /** Invited, but no answer yet. */

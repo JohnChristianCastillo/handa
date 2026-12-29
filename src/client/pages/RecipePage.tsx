@@ -10,6 +10,7 @@ import { errorMessage } from "../lib/errors";
 import { canAddToParty, recipePhotoUrl, SCALE_OPTIONS } from "../lib/recipes";
 import { useApiData } from "../lib/useApiData";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { IngredientList } from "../components/IngredientList";
 import { LoadError } from "../components/LoadError";
 import { Segments } from "../components/Segments";
 import { useToast } from "../components/Toast";
@@ -136,14 +137,7 @@ function RecipeView({ data, reload, setData }: RecipeViewProps) {
           </div>
           <div className="hd-tray hd-recipe-part">
             {hasAmounts ? <Segments label={t("recipes.scale")} options={SCALE_OPTIONS} value={scale} onChange={setScale} /> : null}
-            <ul className={hasAmounts ? "hd-recipe-ingredients" : "hd-recipe-ingredients hd-recipe-ingredients--names"}>
-              {recipe.ingredients.map(({ id, name, amount }) => (
-                <li key={id}>
-                  {hasAmounts ? <strong>{amount ? scaleAmount(amount, scale) : ""}</strong> : null}
-                  <span>{name}</span>
-                </li>
-              ))}
-            </ul>
+            <IngredientList ingredients={recipe.ingredients} scale={scale} />
           </div>
         </section>
       ) : null}
