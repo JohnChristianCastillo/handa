@@ -1,6 +1,6 @@
 // Days, weeks and titles of the meal calendar. No DOM types, so the tests can use it.
 
-import type { CalendarMeal } from "../../shared/api";
+import type { CalendarMeal, CalendarParty } from "../../shared/api";
 import { addDays, isDay, mondayOf } from "../../shared/dates";
 import { matchKey } from "../../shared/names";
 import { t } from "../i18n";
@@ -13,6 +13,7 @@ const format = (options: Intl.DateTimeFormatOptions) => {
 const weekday = format({ weekday: "short" });
 const shortDate = format({ day: "numeric", month: "short" });
 const date = format({ day: "numeric", month: "long" });
+const monthName = format({ month: "long" });
 const fullDay = format({ weekday: "long", day: "numeric", month: "long" });
 const yearOf = (day: string) => day.slice(0, 4);
 
@@ -38,6 +39,42 @@ export function formatWeek(days: readonly string[], today: string): string {
   const from = first.slice(0, 7) === last.slice(0, 7) ? String(Number(first.slice(8))) : date(first);
   const week = t("calendar.week", { from, to: date(last) });
   return [first, last].some((day) => yearOf(day) === yearOf(today)) ? week : `${week} ${yearOf(last)}`;
+}
+
+/** The month a day is in: its first day, and the days of its whole weeks from Monday, so also some of the months around it. */
+export function monthOf(day: string): { first: string; days: string[] } {
+  const first = `${day.slice(0, 7)}-01`;
+  const next = nextMonth(first);
+  const days: string[] = [];
+  for (let monday = mondayOf(first); monday < next; monday = addDays(monday, 7)) days.push(...weekOf(monday));
+  return { first, days };
+}
+
+/** The first day of the month after the one that starts on this day. */
+export function nextMonth(first: string): string {
+  return `${addDays(first, 31).slice(0, 7)}-01`;
+}
+
+/** The first day of the month before the one that starts on this day. */
+export function previousMonth(first: string): string {
+  return `${addDays(first, -1).slice(0, 7)}-01`;
+}
+
+/** "December"; with the year when it is not this year. */
+export function formatMonth(day: string, today: string): string {
+  return yearOf(day) === yearOf(today) ? monthName(day) : `${monthName(day)} ${yearOf(day)}`;
+}
+
+/** What a day of the month says to screen readers: the date and everything planned. */
+export function describeDay(day: string, today: string, parties: readonly Pick<CalendarParty, "name">[], meals: readonly Pick<CalendarMeal, "name">[]): string {
+  const date = day === today ? t("calendar.todayIs", { day: formatDay(day, today) }) : formatDay(day, today);
+  const planned = [...parties.map(({ name }) => `${t("calendar.party")} ${name}`), ...meals.map(({ name }) => name)];
+  return `${date}: ${planned.length > 0 ? planned.join(", ") : t("calendar.nothingPlanned")}`;
+}
+
+/** How many days an arrow key goes in the month, or null for another key. */
+export function arrowStep(key: string): number | null {
+  return { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[key] ?? null;
 }
 
 /** The days "Move" offers: today and the 13 after it, without the day the meal is on. */

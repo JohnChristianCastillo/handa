@@ -48,7 +48,7 @@ function Day({ day, view }: { day: string; view: KitchenResponse }) {
       <KitchenTabs current="calendar" atPage={false} />
       <h1 className="hd-heading hd-week-title on-ground">{day === view.today ? t("calendar.todayIs", { day: formatDay(day, view.today) }) : formatDay(day, view.today)}</h1>
       <p className="hd-shared-line on-ground">
-        <Link to={`/calendar?day=${day}`}>{t("calendar.toWeek")}</Link>
+        <Link to={`/calendar?day=${day}`}>{t("calendar.toCalendar")}</Link>
       </p>
       {state.status === "loading" ? <Loading /> : null}
       {state.status === "error" ? <LoadError message={errorMessage(state.error)} /> : null}

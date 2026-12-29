@@ -87,6 +87,8 @@ export const SHARED_VARIABLES = [
   "--hd-button-border", // the Google button: a secondary button with a border
   "--hd-limit-width", // the recipe limit field on the People page
   "--hd-day-width", // the days in the week
+  "--hd-month-day-height", // a day in the month
+  "--hd-month-dot", // a meal in the month on phones
   "--hd-title-gap", // between the groups of a day ("Dessert")
   "--hd-line-cook", // ingredients and text on the day page
   "--hd-recipe-photo-height", // the photo on a recipe's own page, at most

@@ -161,9 +161,9 @@ function shoppingAnswer(kitchen) {
   };
 }
 
-/** GET /api/kitchen/calendar: the week of 28 December, with everything a week can hold. "empty" is an empty one. */
+/** GET /api/kitchen/calendar: the week or month of 28 December, with everything it can hold. "empty" is an empty one. */
 function calendarAnswer(kitchen, from) {
-  if (kitchen === "empty" || from !== "2026-12-28") return { meals: [], parties: [], titles: [] };
+  if (kitchen === "empty" || !["2026-12-28", "2026-11-30"].includes(from)) return { meals: [], parties: [], titles: [] };
   const meal = (id, day, name, title = null, done = false) => ({ id, name, day, title, done });
   return {
     meals: [
@@ -174,6 +174,7 @@ function calendarAnswer(kitchen, from) {
       meal("c5", "2026-12-29", "Toast", "Breakfast"),
       meal("c6", "2026-12-29", "Fruit salad", "After football"),
       meal("c7", "2027-01-01", "Leftovers"),
+      ...(from === "2026-11-30" ? [meal("c8", "2026-12-04", "Garlic rice", null, true), meal("c9", "2026-12-12", "Eating out", null, true), meal("c10", "2026-12-24", "Lumpia"), meal("c11", "2026-12-24", "Pancit canton")] : []),
     ],
     parties: [
       { id: "mixed-newyear", name: "New Year’s Eve", theme: "newyear", day: "2026-12-31", startsAt: Date.parse("2026-12-31T18:00:00Z") },
@@ -470,6 +471,13 @@ const SHOTS = [
   { name: "calendar-add-recipe", path: "/calendar", kitchen: "list", click: ["Add to Tuesday", /^Leche flan/, "Dessert"], fullPage: false, narrow: true },
   { name: "calendar-title", path: "/calendar", kitchen: "list", click: ["More for Fruit salad", /^Title$/], fullPage: false, narrow: true },
   { name: "calendar-choose-day", path: "/calendar", kitchen: "list", click: "Choose a day for Garlic rice", fullPage: false, narrow: true },
+  { name: "calendar-week-other", path: "/calendar?day=2027-01-06", kitchen: "list", fullPage: false, narrow: true },
+  { name: "calendar-month", path: "/calendar", kitchen: "list", click: "Month", narrow: true },
+  { name: "calendar-month-fold", path: "/calendar", kitchen: "list", click: ["Month", "Monday 28 December"], fullPage: false },
+  { name: "calendar-month-arrow", path: "/calendar", kitchen: "list", click: ["Month", "Monday 28 December"], press: "ArrowUp", fullPage: false },
+  { name: "calendar-month-other-day", path: "/calendar", kitchen: "list", click: ["Month", "Saturday 2 January"], fullPage: false },
+  { name: "calendar-month-4", path: "/calendar?day=2027-02-01", kitchen: "list", click: "Month", narrow: true },
+  { name: "calendar-month-6", path: "/calendar?day=2027-05-01", kitchen: "list", click: "Month", narrow: true },
   { name: "calendar-day", path: "/calendar/2026-12-28", kitchen: "list", narrow: true },
   { name: "calendar-day-party", path: "/calendar/2026-12-31", kitchen: "list", fullPage: false },
   { name: "sharing-owner", path: "/kitchen/sharing", kitchen: "list", narrow: true },

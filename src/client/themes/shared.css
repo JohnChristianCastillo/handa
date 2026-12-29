@@ -63,6 +63,8 @@
   --hd-button-border: 2px;
   --hd-limit-width: 170px;
   --hd-day-width: 72px;
+  --hd-month-day-height: 96px;
+  --hd-month-dot: 6px;
   --hd-title-gap: 10px;
   --hd-line-cook: 1.6;
   --hd-recipe-photo-height: 40svh;
@@ -74,5 +76,6 @@
   :root {
     --hd-page-pad: 14px;
     --hd-tray-pad: 16px;
+    --hd-month-day-height: 52px;
   }
 }

@@ -1,56 +1,142 @@
-import { useId, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import type { AddMealRequest, CalendarMeal, KitchenCalendarResponse, KitchenResponse } from "../../shared/api";
 import { addDays, isDay } from "../../shared/dates";
 import { t } from "../i18n";
 import { apiPath } from "../lib/api";
-import { dayParts, formatDay, formatWeek, groupByTitle, weekOf } from "../lib/calendar";
+import { dayParts, formatDay, formatMonth, formatWeek, groupByTitle, monthOf, nextMonth, previousMonth, weekOf } from "../lib/calendar";
 import { errorMessage } from "../lib/errors";
 import { cookingMeals, withoutMeal } from "../lib/kitchen";
 import { useApiData } from "../lib/useApiData";
 import { Dialog } from "../components/Dialog";
 import { LoadError } from "../components/LoadError";
+import { Segments } from "../components/Segments";
 import { PartyLine, useCalendarChange } from "./CalendarParts";
 import { KitchenPage, KitchenTabs, useKitchen } from "./Kitchen";
+import { MonthGrid } from "./CalendarMonth";
 import { AddMeal, ChangeTitle, ChooseDay } from "./MealDialogs";
 import { Loading, Shell } from "./Shell";
 
-/** `/calendar`: the meals of one week. `?day=` is any day in that week, so the back button works; without it, this week. */
+type CalendarView = "week" | "month";
+
+const VIEW_KEY = "handa.calendarView";
+const VIEW_OPTIONS = [
+  { value: "week", label: t("calendar.view.week") },
+  { value: "month", label: t("calendar.view.month") },
+] as const;
+
+function readView(): CalendarView {
+  try {
+    return window.localStorage.getItem(VIEW_KEY) === "month" ? "month" : "week";
+  } catch {
+    return "week";
+  }
+}
+
+/**
+ * `/calendar`: the meals of one week or one month. `?day=` is any day in it, so the
+ * back button works; without it, today. Week or month is not in the address: it is
+ * remembered on this device.
+ */
 export function CalendarPage() {
   return <KitchenPage>{(view) => <Calendar view={view} />}</KitchenPage>;
 }
 
-const weekPath = (day: string) => `/calendar?day=${day}`;
+const dayPath = (day: string) => `/calendar?day=${day}`;
 
 function Calendar({ view }: { view: KitchenResponse }) {
+  const { today } = view;
   const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const [shows, setShows] = useState(readView);
   const asked = params.get("day");
-  const days = weekOf(asked && isDay(asked) ? asked : view.today);
-  const monday = days[0]!;
+  const day = asked && isDay(asked) ? asked : today;
+
+  const month = monthOf(day);
+  const week = weekOf(day);
+  const monthly = shows === "month";
+  const first = monthly ? month.first : week[0]!;
+  const [previous, next] = monthly ? [previousMonth(first), nextMonth(first)] : [addDays(first, -7), addDays(first, 7)];
+  const startOf = (one: string) => (monthly ? monthOf(one).first : weekOf(one)[0]!);
+  const now = startOf(today);
+  // The address without a day is today, so coming back to this month also chooses today.
+  const pathTo = (start: string) => (start === now ? "/calendar" : dayPath(start));
+
+  const heading = useRef<HTMLHeadingElement>(null);
+  const todayTapped = useRef(false);
+  useEffect(() => {
+    // "Today" is gone now, and would take the keyboard's place on the page with it.
+    if (todayTapped.current) heading.current?.focus();
+    todayTapped.current = false;
+  }, [first]);
+
+  /** The day in the month to put the keyboard on, once that month is there. */
+  const [focusOn, setFocusOn] = useState<string | null>(null);
+
+  function show(next: CalendarView) {
+    setShows(next);
+    setFocusOn(null);
+    try {
+      window.localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      // Storage is unavailable: the choice lasts until this page is left.
+    }
+  }
+  function choose(chosen: string) {
+    const sameMonth = startOf(chosen) === first;
+    setFocusOn(sameMonth ? null : chosen);
+    // Looking at days is one step back; another month is a step of its own.
+    navigate(dayPath(chosen), { replace: sameMonth });
+  }
+
   return (
     <Shell visitor={view} area="kitchen">
       <KitchenTabs current="calendar" />
-      <h1 className="hd-heading hd-week-title on-ground">{formatWeek(days, view.today)}</h1>
-      <nav className="hd-week-nav" aria-label={t("calendar.weeks")}>
-        <Link className="hd-btn hd-btn--quiet" to={weekPath(addDays(monday, -7))} aria-label={t("calendar.previousWeek")}>
-          {t("calendar.previous")}
-        </Link>
-        <Link className="hd-btn hd-btn--quiet" to="/calendar">
-          {t("kitchen.today")}
-        </Link>
-        <Link className="hd-btn hd-btn--quiet" to={weekPath(addDays(monday, 7))} aria-label={t("calendar.nextWeek")}>
-          {t("calendar.next")}
-        </Link>
-      </nav>
-      {/* A fresh one per week, so the meals of another week are never shown under these dates. */}
-      <Week key={monday} days={days} view={view} />
+      <div className="hd-calendar-head">
+        <h1 className="hd-heading on-ground" ref={heading} tabIndex={-1}>
+          {monthly ? formatMonth(first, today) : formatWeek(week, today)}
+        </h1>
+        <Segments label={t("calendar.view")} options={VIEW_OPTIONS} value={shows} onChange={show} />
+        <nav className="hd-week-nav" aria-label={t(monthly ? "calendar.months" : "calendar.weeks")}>
+          <Link className="hd-btn hd-btn--quiet" to={pathTo(previous)} aria-label={t(monthly ? "calendar.previousMonth" : "calendar.previousWeek")} onClick={() => setFocusOn(null)}>
+            {t("calendar.previous")}
+          </Link>
+          <Link className="hd-btn hd-btn--quiet" to={pathTo(next)} aria-label={t(monthly ? "calendar.nextMonth" : "calendar.nextWeek")} onClick={() => setFocusOn(null)}>
+            {t("calendar.next")}
+          </Link>
+          {/* Last, so the other two keep their place when it comes and goes. */}
+          {first === now ? null : (
+            <Link
+              className="hd-btn hd-btn--quiet"
+              to="/calendar"
+              onClick={(event) => {
+                setFocusOn(null);
+                // With one of these keys it opens somewhere else, and this page stays.
+                todayTapped.current = !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);
+              }}
+            >
+              {t("kitchen.today")}
+            </Link>
+          )}
+        </nav>
+      </div>
+      {/* A fresh one per week or month, so the meals of another one are never shown under these dates. */}
+      <Planner key={`${shows} ${first}`} days={monthly ? month.days : week} view={view} month={monthly ? { first, chosen: day, focusOn, choose } : null} />
     </Shell>
   );
 }
 
 type Pending = { kind: "add"; day: string } | { kind: "move"; meal: { id: string; name: string; day: string | null } } | { kind: "title"; meal: CalendarMeal };
 
-function Week({ days, view }: { days: readonly string[]; view: KitchenResponse }) {
+interface PlannerProps {
+  /** Every day on the page, from a Monday to a Sunday. */
+  days: readonly string[];
+  view: KitchenResponse;
+  /** The month to show as a grid, with only the chosen day in full; null shows every day in full. */
+  month: { first: string; chosen: string; focusOn: string | null; choose: (day: string) => void } | null;
+}
+
+function Planner({ days, view, month }: PlannerProps) {
   const { today } = view;
   const { state, reload } = useApiData<KitchenCalendarResponse>(`/api/kitchen/calendar?from=${days[0]!}&to=${days.at(-1)!}`);
   const { change } = useKitchen();
@@ -58,8 +144,37 @@ function Week({ days, view }: { days: readonly string[]; view: KitchenResponse }
   const [pending, setPending] = useState<Pending | null>(null);
   // The last dialog stays rendered while it closes, so its title does not jump.
   const [shown, setShown] = useState<Pending | null>(null);
-  if (state.status === "loading") return <Loading />;
-  if (state.status === "error") return <LoadError message={errorMessage(state.error)} />;
+  const list = useRef<HTMLOListElement>(null);
+  const dayTapped = useRef(false);
+  const chosen = month?.chosen;
+  useEffect(() => {
+    // Below a long month the meals of the day can be off the screen.
+    if (dayTapped.current) list.current?.scrollIntoView({ block: "nearest" });
+    dayTapped.current = false;
+  }, [chosen]);
+
+  const grid = month ? (
+    <MonthGrid
+      days={days}
+      first={month.first}
+      today={today}
+      chosen={month.chosen}
+      focusOn={month.focusOn}
+      planned={state.status === "ready" ? state.data : null}
+      onChoose={(day) => {
+        dayTapped.current = day !== month.chosen;
+        month.choose(day);
+      }}
+    />
+  ) : null;
+  if (state.status !== "ready") {
+    return (
+      <>
+        {grid}
+        {state.status === "loading" ? <Loading /> : <LoadError message={errorMessage(state.error)} />}
+      </>
+    );
+  }
 
   const { meals, parties, titles } = state.data;
   const undated = cookingMeals(view);
@@ -89,8 +204,9 @@ function Week({ days, view }: { days: readonly string[]; view: KitchenResponse }
 
   return (
     <>
-      <ol className="hd-tray hd-week">
-        {days.map((day) => {
+      {grid}
+      <ol className={month ? "hd-tray hd-week hd-week--chosen" : "hd-tray hd-week"} ref={list}>
+        {(month ? [month.chosen] : days).map((day) => {
           const label = formatDay(day, today);
           const { weekday, date } = dayParts(day);
           return (
@@ -171,7 +287,7 @@ interface MealActions {
   remove: (meal: CalendarMeal) => void;
 }
 
-/** One meal in the week. The name opens the day to cook from; "More" opens what else can be done with it. */
+/** One meal on a day. The name opens the day to cook from; "More" opens what else can be done with it. */
 function MealRow({ meal, actions }: { meal: CalendarMeal; actions: MealActions }) {
   const [showMore, setShowMore] = useState(false);
   const moreId = useId();

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AdminPerson, KitchenCalendarResponse, KitchenDayResponse, KitchenResponse, OwnRecipe, OwnRecipeResponse } from "../src/shared/api";
 import { addDays, brusselsParts, mondayOf } from "../src/shared/dates";
 import { LIMITS, type RecipeLevel } from "../src/shared/rules";
-import { canMoveTo, daysToChoose, formatDay, formatWeek, groupByTitle, titleChoices, weekOf } from "../src/client/lib/calendar";
+import { arrowStep, canMoveTo, daysToChoose, describeDay, formatDay, formatMonth, formatWeek, groupByTitle, monthOf, nextMonth, previousMonth, titleChoices, weekOf } from "../src/client/lib/calendar";
 import { kitchenOf } from "../src/worker/store/meals";
 import { addPeople, adminJson, apiJson, createParty, loginAs, setGuests, siteRequest } from "./helpers";
 
@@ -70,6 +70,44 @@ describe("weeks", () => {
     // 01:59 is followed by 03:00 on the same day, and 23:59 by the next one.
     expect(brusselsParts(Date.parse("2027-03-28T01:00:00Z"))).toEqual({ date: "2027-03-28", time: "03:00" });
     expect(brusselsParts(Date.parse("2027-03-28T22:00:00Z"))).toEqual({ date: "2027-03-29", time: "00:00" });
+  });
+});
+
+describe("months", () => {
+  it("are whole weeks from Monday: 4, 5 or 6 of them", () => {
+    const rows = (day: string) => monthOf(day).days.length / 7;
+    expect(["2027-02-14", "2026-12-29", "2027-05-31"].map(rows)).toEqual([4, 5, 6]);
+    const december = monthOf("2026-12-29");
+    expect([december.first, december.days[0], december.days.at(-1)]).toEqual(["2026-12-01", "2026-11-30", "2027-01-03"]);
+  });
+
+  it("follow each other, also around New Year and short months, and fit in one calendar request", () => {
+    let first = "2023-12-01";
+    for (let index = 0; index < 60; index++) {
+      const next = nextMonth(first);
+      const month = Number(first.slice(5, 7));
+      expect(next).toBe(month === 12 ? `${Number(first.slice(0, 4)) + 1}-01-01` : `${first.slice(0, 4)}-${String(month + 1).padStart(2, "0")}-01`);
+      expect(previousMonth(next)).toBe(first);
+      const { days } = monthOf(first);
+      expect(new Set(days).size).toBe(days.length);
+      expect(days).toContain(addDays(next, -1));
+      expect(days.length).toBeLessThanOrEqual(LIMITS.calendarDays);
+      first = next;
+    }
+  });
+
+  it("say the year only when it is another one", () => {
+    expect([formatMonth("2026-12-01", "2026-12-29"), formatMonth("2027-01-01", "2026-12-29")]).toEqual(["December", "January 2027"]);
+  });
+
+  it("tell screen readers the date and what is planned", () => {
+    const [today, party, meals] = ["2026-12-29", [{ name: "Reunion" }], [{ name: "Adobo" }, { name: "Leche flan" }]];
+    expect(describeDay(today, today, party, meals)).toBe("Today, Tuesday 29 December: Party Reunion, Adobo, Leche flan");
+    expect(describeDay("2026-12-30", today, [], [])).toBe("Wednesday 30 December: nothing planned");
+  });
+
+  it("move by a day or a week with the arrow keys", () => {
+    expect(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter"].map(arrowStep)).toEqual([-1, 1, -7, 7, null]);
   });
 });
 

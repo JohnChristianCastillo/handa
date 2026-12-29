@@ -1903,10 +1903,22 @@ body {
   margin-top: var(--hd-space-4);
 }
 
+.hd-calendar-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--hd-space-3);
+  margin: var(--hd-space-4) 0;
+}
+
+.hd-calendar-head .hd-heading {
+  margin: 0;
+}
+
 .hd-week-nav {
   display: flex;
+  grid-column: 1 / -1;
   gap: var(--hd-space-3);
-  margin: var(--hd-space-3) 0 var(--hd-space-4);
 }
 
 /* Links that look like buttons. */
@@ -1914,6 +1926,151 @@ body {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
+}
+
+.hd-month-weekdays,
+.hd-month-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.hd-month-weekdays {
+  padding-block: var(--hd-space-2);
+  color: var(--hd-ink-muted);
+  font-weight: 700;
+  font-size: var(--hd-size-small);
+  line-height: var(--hd-line-heading);
+}
+
+.hd-month-weekdays span,
+.hd-month-day {
+  padding-inline: var(--hd-space-2);
+}
+
+.hd-month-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-1);
+  min-height: var(--hd-month-day-height);
+  padding-block: var(--hd-space-2);
+  border: 0;
+  border-top: var(--hd-line-width) solid var(--hd-line);
+  background: none;
+  color: var(--hd-ink);
+  font: 400 var(--hd-size-small) / var(--hd-line-heading) var(--hd-font);
+  text-align: start;
+  cursor: pointer;
+}
+
+.hd-month-day:not(:nth-child(7n + 1)) {
+  border-left: var(--hd-line-width) solid var(--hd-line);
+}
+
+/* The outline of a focused day lies over its neighbours. */
+.hd-month-day:focus-visible {
+  z-index: 1;
+}
+
+.hd-month-day--other,
+.hd-month-name--done,
+.hd-month-more {
+  color: var(--hd-ink-muted);
+}
+
+.hd-month-day[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: var(--hd-button-border);
+  border: var(--hd-button-border) solid var(--hd-primary);
+  border-radius: var(--hd-control-radius);
+  pointer-events: none;
+}
+
+.hd-month-number {
+  font-weight: 700;
+}
+
+.hd-month-day[aria-current="date"] .hd-month-number {
+  align-self: start;
+  padding-inline: var(--hd-space-1);
+  border-radius: var(--hd-control-radius);
+  background: var(--hd-primary);
+  color: var(--hd-primary-ink);
+}
+
+.hd-month-dots {
+  display: none;
+}
+
+.hd-month-dot,
+.hd-month-party {
+  display: inline-block;
+  flex: none;
+  width: var(--hd-month-dot);
+  height: var(--hd-month-dot);
+}
+
+.hd-month-dot {
+  border-radius: 50%;
+  background: var(--hd-primary);
+}
+
+.hd-month-party {
+  background: var(--hd-rim);
+}
+
+.hd-month-names {
+  display: grid;
+}
+
+.hd-month-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The chosen day, below the month. */
+.hd-week--chosen {
+  margin-top: var(--hd-space-4);
+  scroll-margin-block: var(--hd-space-4);
+}
+
+@media (max-width: 600px) {
+  /* Below the buttons, so they stay in place when long dates take two lines. */
+  .hd-calendar-head {
+    grid-template-columns: 1fr;
+  }
+
+  .hd-calendar-head .hd-heading {
+    order: 1;
+  }
+
+  .hd-month-weekdays {
+    text-align: center;
+  }
+
+  .hd-month-weekdays span,
+  .hd-month-day {
+    padding-inline: 0;
+  }
+
+  .hd-month-day {
+    align-items: center;
+  }
+
+  .hd-month-day[aria-current="date"] .hd-month-number {
+    align-self: center;
+  }
+
+  .hd-month-names {
+    display: none;
+  }
+
+  .hd-month-dots {
+    display: flex;
+    gap: var(--hd-space-1);
+  }
 }
 
 .hd-day {
