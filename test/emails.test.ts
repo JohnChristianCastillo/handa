@@ -378,8 +378,11 @@ describe("switching emails off", () => {
   it("refuses a forged or changed token", async () => {
     const [ana, ben] = await addPeople("Ana", "Ben");
     const token = await emailOffToken(SECRET, ana!.id);
-    const forged = `${ben!.id}.${token.split(".")[1]}`;
-    for (const bad of [forged, `${token.slice(0, -1)}A`, "nonsense", (await emailOffToken("another-secret-that-is-long-enough-123", ben!.id))]) {
+    const signature = token.split(".")[1]!;
+    const forged = `${ben!.id}.${signature}`;
+    // Always a different first character: a fixed one is sometimes what was there already.
+    const changed = `${ana!.id}.${signature.startsWith("A") ? "B" : "A"}${signature.slice(1)}`;
+    for (const bad of [forged, changed, "nonsense", (await emailOffToken("another-secret-that-is-long-enough-123", ben!.id))]) {
       expect((await siteRequest("/api/email-off", { method: "POST", body: { token: bad } })).status).toBe(400);
     }
     const cookie = await loginAs(ben!);
