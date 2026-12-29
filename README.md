@@ -6,9 +6,10 @@ Handa (Tagalog for "ready", and for the food prepared for a celebration) is a sm
 
 - The admin adds people, creates a party (date, time, theme) and ticks who is invited.
 - Every person has one permanent personal link. Opening it once on a device logs them in for all their parties; there are no accounts or passwords.
-- Each course is a tray. Guests add dish ideas to it (an idea is not a promise) and take the dishes they will make. A dish can have several cooks, and empty spots stay visible until someone takes them.
+- Each course is a card. Guests add dish ideas to it (an idea is not a promise) and take the dishes they will make. A dish can have several cooks, and empty spots stay visible until someone takes them.
 - Before the party a lock time passes: after it nobody can back out or change their own ideas, but open dishes can still be taken until the party starts. The admin can change anything at any time, and can add ideas and take dishes for people who never use their link.
-- Three themes: Everyday, Christmas and New Year. Times are shown in Europe/Brussels.
+- Ten themes for a party, from a banana leaf to a Filipino Christmas, each with its own art and typeface. Times are shown in Europe/Brussels.
+- The typefaces are under the SIL Open Font License (`public/fonts`). The painting in “Still life” is by Osias Beert the Elder, from the National Gallery of Art, Washington (public domain).
 - Nothing is sent to third parties: no analytics, fonts or other outside requests. Search engines are asked not to index the site.
 
 ## Stack

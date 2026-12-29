@@ -1,0 +1,120 @@
+/* Birthday with flowers: vines of bougainvillea and a garland of gumamela. */
+
+@font-face {
+  font-family: "Bellota Text";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/bellota-text-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Bellota Text";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/bellota-text-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Bellota";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/bellota-latin-700-normal.woff2") format("woff2");
+}
+
+[data-theme="flowers"] {
+  --hd-ground-color: #fbf7fb;
+  --hd-on-ground: #36203f;
+  --hd-on-ground-muted: #5f4c68;
+  --hd-on-ground-strong: #36203f;
+  --hd-link-on-ground: #96256f;
+  --hd-tab-line: #96256f;
+  --hd-surface: #fffffd;
+  --hd-ink: #36203f;
+  --hd-ink-muted: #5f4c68;
+  --hd-accent: #96256f;
+  --hd-accent-ink: #ffffff;
+  --hd-line: #e6d3e4;
+  --hd-field: #f8eff7;
+  --hd-input-line: #8b7494;
+  --hd-primary: #96256f;
+  --hd-primary-hover: #7a1e5b;
+  --hd-primary-ink: #ffffff;
+  --hd-card: #f3e4f0;
+  --hd-card-ink: #36203f;
+  --hd-mine: #1f6b3a;
+  --hd-mine-ink: #ffffff;
+  --hd-mine-row: #e2f1cd;
+  --hd-open-line: #8b7494;
+  --hd-danger: #b3261e;
+  --hd-focus: #36203f;
+  --hd-focus-halo: #ffffff;
+  --hd-font: "Bellota Text", "Trebuchet MS", system-ui, sans-serif;
+  --hd-font-heading: "Bellota", "Trebuchet MS", system-ui, sans-serif;
+  --hd-heading-weight: 700;
+  --hd-heading-style: normal;
+  --hd-button-radius: 24px;
+  --hd-tag-radius: 16px;
+  --hd-chosen-radius: 22px;
+  --hd-paper-image: url("./../everyday/paper-2.webp");
+  --hd-paper-slice: 120 fill;
+  --hd-paper-repeat: stretch;
+  --hd-paper-shadow: drop-shadow(0 7px 11px rgba(110, 50, 110, 0.2));
+
+  /* Sizes that differ from shared.css. */
+  --hd-size-title: 74px;
+  --hd-size-course: 33px;
+  --hd-size-dish: 22px;
+  --hd-size-body: 19px;
+  --hd-size-small: 17px;
+  --hd-size-lead: 21.5px;
+  --hd-line-body: 1.4;
+  --hd-paper-border: 42px;
+  --hd-paper-width: 46px;
+  --hd-paper-inset: 44px;
+  --hd-mine-out: 22px;
+  --hd-head-gap: 84px;
+  --hd-lift: 36px;
+  --hd-scrim: rgba(54, 32, 63, 0.5);
+  --hd-head-measure: 52%;
+}
+
+@media (max-width: 1100px) {
+  [data-theme="flowers"] {
+    --hd-size-title: 56px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-theme="flowers"] {
+    --hd-head-measure: 100%;
+    --hd-size-lead: 19px;
+    --hd-size-title: 43px;
+    --hd-size-course: 28px;
+    --hd-size-dish: 20.5px;
+    --hd-paper-border: 26px;
+    --hd-paper-width: 34px;
+    --hd-paper-inset: 30px;
+    --hd-mine-out: 14px;
+    --hd-head-gap: 112px;
+    --hd-lift: 50px;
+  }
+}
+
+[data-theme="flowers"] .hd-ground-pic {
+  --hd-pic-height: 1260px;
+  background: url("./vine-left.webp") left top / 110px auto repeat-y, url("./vine-middle.webp") center top / 160px auto repeat-y, url("./vine-right.webp") right top / 110px auto repeat-y;
+}
+[data-theme="flowers"] .hd-ground-art { background: url("./art.webp") right 10px bottom 96px / 540px auto no-repeat; }
+
+@media (max-width: 1100px) {
+  [data-theme="flowers"] .hd-ground-pic { background: url("./vine-left.webp") left top / 110px auto repeat-y, url("./vine-right.webp") right top / 110px auto repeat-y; }
+  [data-theme="flowers"] .hd-ground-art { background-size: 330px auto; background-position: right 6px bottom 40px; }
+}
+
+@media (max-width: 600px) {
+  [data-theme="flowers"] .hd-ground-pic { --hd-pic-height: 1100px; background: url("./vine-left-phone.webp") left top / 55px auto repeat-y, url("./vine-right-phone.webp") right top / 55px auto repeat-y; }
+  [data-theme="flowers"] .hd-ground-art { background-size: 172px auto; background-position: right -10px bottom 30px; }
+}

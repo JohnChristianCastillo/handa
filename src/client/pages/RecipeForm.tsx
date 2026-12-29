@@ -5,6 +5,7 @@ import { LIMITS, type Course } from "../../shared/rules";
 import { t } from "../i18n";
 import { api, apiPath, ApiRequestError, upload } from "../lib/api";
 import { errorMessage } from "../lib/errors";
+import { EMPTY_ROW, hasUnread, lengthError, NO_LIST, readUnread, rowsToSave, rowsWithoutName, type IngredientRow } from "../lib/ingredientRows";
 import { photoForm, type PreparedPhoto } from "../lib/photo";
 import { myIngredientNames, recipePhotoUrl } from "../lib/recipes";
 import { useApiData } from "../lib/useApiData";
@@ -13,8 +14,7 @@ import { Dialog } from "../components/Dialog";
 import { SelectField, TextField } from "../components/Field";
 import { useToast } from "../components/Toast";
 import { COURSE_OPTIONS, PhotoField } from "./IdeaForm";
-import { EMPTY_ROW, IngredientsPart, rowsToSave, rowsWithoutName, type IngredientRow } from "./IngredientRows";
-import { lengthError } from "./PasteList";
+import { IngredientsPart } from "./IngredientRows";
 import { RecipeLinkField, RecipeTextField } from "./Recipe";
 
 interface RecipeFormDialogProps {
@@ -110,6 +110,7 @@ function RecipeForm({ recipe, onDirty, onCancel, onSaved }: RecipeFormProps) {
   const rowsId = useId();
   const [values, setValues] = useState(() => startValues(recipe));
   const [start] = useState(values);
+  const [pasted, setPasted] = useState(NO_LIST);
   // The version this form changes, and the ingredients that one has. Moves on
   // only when someone chooses to save over a newer version.
   const [base, setBase] = useState(() => ({ updatedAt: recipe?.updatedAt ?? 0, ids: idsOf(recipe) }));
@@ -126,9 +127,9 @@ function RecipeForm({ recipe, onDirty, onCancel, onSaved }: RecipeFormProps) {
 
   const content = (from: Values) => JSON.stringify([toSave(from, idsOf(recipe)), from.url.trim()]);
   // Rows that are not saved yet for another reason than being empty count as typed text too.
-  const waiting = values.ingredients.some((row) => row.duplicate || (!row.name.trim() && row.amount.trim()));
-  const changed = content(values) !== content(start) || waiting;
-  const dirty = changed || photo !== null || preparing;
+  const waiting = (from: Values) => from.ingredients.some((row) => row.duplicate || (!row.name.trim() && row.amount.trim()));
+  const isChanged = (from: Values) => content(from) !== content(start) || waiting(from);
+  const dirty = isChanged(values) || hasUnread(pasted.box) || photo !== null || preparing;
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
   useEffect(() => () => onDirty(false), [onDirty]);
 
@@ -143,12 +144,12 @@ function RecipeForm({ recipe, onDirty, onCancel, onSaved }: RecipeFormProps) {
     return t("recipes.changed");
   }
 
-  async function save(url: string | null): Promise<OwnRecipeResponse> {
-    const body = { ...toSave(values, base.ids), url };
+  async function save(from: Values, url: string | null): Promise<OwnRecipeResponse> {
+    const body = { ...toSave(from, base.ids), url };
     if (!recipe) return api<OwnRecipeResponse>("/api/recipes", { method: "POST", body });
     const path = apiPath`/api/recipes/${recipe.id}`;
     // Only a new photo: the recipe itself stays the version it is.
-    if (!changed) return api<OwnRecipeResponse>(path);
+    if (!isChanged(from)) return api<OwnRecipeResponse>(path);
     return api<OwnRecipeResponse>(path, { method: "PATCH", body: { ...body, updatedAt: base.updatedAt } });
   }
 
@@ -158,16 +159,24 @@ function RecipeForm({ recipe, onDirty, onCancel, onSaved }: RecipeFormProps) {
     setFormError(null);
     const typedUrl = values.url.trim();
     const url = typedUrl ? normaliseRecipeUrl(typedUrl) : null;
-    const noName = rowsWithoutName(values.ingredients);
+    // A list still in the paste field is read first. What it gives is used below, because the state follows later.
+    const read = readUnread(values.ingredients, pasted, "recipe");
+    const next = read ? { ...values, ingredients: read.rows } : values;
+    if (read) {
+      setValues((now) => ({ ...now, ingredients: read.rows }));
+      setPasted(read.list);
+    } else setPasted((now) => ({ ...now, notice: null }));
+    const noName = rowsWithoutName(next.ingredients);
     if (!values.name.trim()) setNameError(t("recipes.nameRequired"));
     if (typedUrl && !url) setUrlError(t("recipe.badLink"));
     setMissing(noName);
-    if (!values.name.trim() || (typedUrl && !url) || noName.size > 0 || values.ingredients.some((row) => lengthError(row))) {
+    if (!values.name.trim() || (typedUrl && !url) || noName.size > 0 || next.ingredients.some((row) => lengthError(row))) {
       return setFormError(t("recipes.checkFields"));
     }
+    if (read?.mustCheck) return;
     setBusy(true);
     try {
-      let saved = await save(url);
+      let saved = await save(next, url);
       if (photo) {
         try {
           saved = await upload<OwnRecipeResponse>(apiPath`/api/recipes/${saved.recipe.id}/photo`, photoForm(photo));
@@ -226,6 +235,8 @@ function RecipeForm({ recipe, onDirty, onCancel, onSaved }: RecipeFormProps) {
         onChange={(change) => setValues((now) => ({ ...now, ingredients: change(now.ingredients) }))}
         missing={missing}
         onMissing={setMissing}
+        list={pasted}
+        onList={setPasted}
         holder="recipe"
         withHave={false}
         names={names}

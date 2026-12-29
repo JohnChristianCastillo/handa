@@ -1,20 +1,21 @@
-import { useEffect, useId, useState, type ClipboardEvent } from "react";
-import { LIMITS } from "../../shared/rules";
+import { useEffect, useId, type ClipboardEvent } from "react";
 import { t } from "../i18n";
 import { TextAreaField } from "../components/Field";
+import { maxRows, type ListHolder, type PasteText } from "../lib/ingredientRows";
 import { isList, type PastedRow } from "../lib/ingredients";
 
 interface PasteBoxProps {
-  /** Reads the text; returns an error to show, or null when rows were made. */
-  onRead: (text: string) => string | null;
+  /** Kept by the form or window around it, which must not lose the text. */
+  box: PasteText;
+  onChange: (box: PasteText) => void;
+  /** Reads the text into rows. */
+  onRead: (text: string) => void;
   onCancel: () => void;
 }
 
-/** "Paste a list": a large field for a recipe's ingredient list, read only when asked. */
-export function PasteBox({ onRead, onCancel }: PasteBoxProps) {
+/** "Paste a list": a large field for a recipe's ingredient list, read when asked or when its form is saved. */
+export function PasteBox({ box, onChange, onRead, onCancel }: PasteBoxProps) {
   const id = useId();
-  const [text, setText] = useState("");
-  const [error, setError] = useState<string>();
 
   useEffect(() => document.getElementById(id)?.focus(), [id]);
 
@@ -24,16 +25,13 @@ export function PasteBox({ onRead, onCancel }: PasteBoxProps) {
         id={id}
         label={t("paste.label")}
         hint={t("paste.hint")}
-        error={error}
+        error={box.error}
         rows={8}
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value);
-          setError(undefined);
-        }}
+        value={box.text}
+        onChange={(event) => onChange({ text: event.target.value })}
       />
       <div className="hd-actions">
-        <button type="button" className="hd-btn hd-btn--primary" onClick={() => setError(onRead(text) ?? undefined)}>
+        <button type="button" className="hd-btn hd-btn--primary" onClick={() => onRead(box.text)}>
           {t("paste.read")}
         </button>
         <button type="button" className="hd-btn hd-btn--quiet" onClick={onCancel}>
@@ -92,9 +90,6 @@ export function RowNotes({ row, rowName, onPutBack, onAddAnyway }: RowNotesProps
   );
 }
 
-/** What a list of ingredients belongs to. */
-export type ListHolder = "dish" | "recipe";
-
 interface ReadSummaryProps {
   headings: readonly string[];
   notFitting: number;
@@ -105,7 +100,7 @@ interface ReadSummaryProps {
 export function ReadSummary({ headings, notFitting, holder = "dish" }: ReadSummaryProps) {
   if (headings.length === 0 && notFitting === 0) return null;
   const recipe = holder === "recipe";
-  const max = recipe ? LIMITS.ingredientsPerRecipe : LIMITS.ingredientsPerDish;
+  const max = maxRows(holder);
   return (
     <div className="hd-read-summary" role="status">
       {headings.length > 0 ? <p className="hd-read-note">{t("paste.headings", { headings: headings.join(", ") })}</p> : null}
@@ -118,15 +113,4 @@ export function ReadSummary({ headings, notFitting, holder = "dish" }: ReadSumma
       ) : null}
     </div>
   );
-}
-
-/**
- * The error of a row whose name or amount is too long to save; nothing is cut.
- * A saved ingredient (with an id) may hold a longer amount that was scaled.
- */
-export function lengthError(row: { id?: string; name: string; amount: string }): string | null {
-  const max = row.id ? LIMITS.scaledAmount : LIMITS.amount;
-  if (row.name.trim().length > LIMITS.name) return t("paste.nameLong", { max: LIMITS.name });
-  if (row.amount.trim().length > max) return t("paste.amountLong", { max });
-  return null;
 }

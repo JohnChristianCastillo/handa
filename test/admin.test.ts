@@ -145,15 +145,19 @@ describe("admin: parties", () => {
     expect(parties.find((p) => p.id === party.id)).toMatchObject({ guestCount: 0, ideaCount: 0 });
   });
 
-  it("creates a party in the New Year theme and changes an existing one to it", async () => {
-    const startsAt = Date.now() + 10 * DAY;
-    const res = await adminRequest("/parties", { method: "POST", body: { name: uniqueName("NYE"), startsAt, theme: "newyear" } });
-    expect(res.status).toBe(201);
-    expect((await res.json<PartyView>()).party.theme).toBe("newyear");
-    const { party } = await createParty();
-    const view = await adminJson<PartyView>(`/parties/${party.id}`, { method: "PATCH", body: { theme: "newyear" } });
-    expect(view.party.theme).toBe("newyear");
-  });
+  // Written out, so a theme that disappears from the rules by mistake fails here: parties keep its id.
+  it.each(["everyday", "stilllife", "laidtable", "traditional", "fiesta", "christmas", "newyear", "balloons", "cake", "flowers"])(
+    "creates a party in the theme %s and changes an existing one to it",
+    async (theme) => {
+      const startsAt = Date.now() + 10 * DAY;
+      const res = await adminRequest("/parties", { method: "POST", body: { name: uniqueName("Themed"), startsAt, theme } });
+      expect(res.status).toBe(201);
+      expect((await res.json<PartyView>()).party.theme).toBe(theme);
+      const { party } = await createParty();
+      const view = await adminJson<PartyView>(`/parties/${party.id}`, { method: "PATCH", body: { theme } });
+      expect(view.party.theme).toBe(theme);
+    },
+  );
 
   it("refuses a lock after the start and unknown themes", async () => {
     const startsAt = Date.now() + DAY;

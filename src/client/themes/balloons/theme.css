@@ -1,0 +1,114 @@
+/* Birthday with balloons in a soft sky. */
+
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/nunito-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/nunito-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Grandstander";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("/fonts/grandstander-latin-800-normal.woff2") format("woff2");
+}
+
+[data-theme="balloons"] {
+  --hd-ground-color: #f2f7fa;
+  --hd-on-ground: #1d2f45;
+  --hd-on-ground-muted: #4a5b6e;
+  --hd-on-ground-strong: #1d2f45;
+  --hd-link-on-ground: #1d5c8f;
+  --hd-tab-line: #c22a4e;
+  --hd-surface: #fffffd;
+  --hd-ink: #1d2f45;
+  --hd-ink-muted: #4a5b6e;
+  --hd-accent: #1d5c8f;
+  --hd-accent-ink: #ffffff;
+  --hd-line: #cfdde7;
+  --hd-field: #eef5fa;
+  --hd-input-line: #728699;
+  --hd-primary: #c22a4e;
+  --hd-primary-hover: #9f223f;
+  --hd-primary-ink: #ffffff;
+  --hd-card: #e0edf6;
+  --hd-card-ink: #1d2f45;
+  --hd-mine: #1f6b3a;
+  --hd-mine-ink: #ffffff;
+  --hd-mine-row: #e2f1cd;
+  --hd-open-line: #728699;
+  --hd-danger: #b3261e;
+  --hd-focus: #1d2f45;
+  --hd-focus-halo: #ffffff;
+  --hd-font: "Nunito", "Trebuchet MS", system-ui, sans-serif;
+  --hd-font-heading: "Grandstander", "Trebuchet MS", system-ui, sans-serif;
+  --hd-heading-weight: 800;
+  --hd-heading-style: normal;
+  --hd-button-radius: 24px;
+  --hd-tag-radius: 16px;
+  --hd-chosen-radius: 22px;
+  --hd-paper-image: url("./../everyday/paper-1.webp");
+  --hd-paper-slice: 120 fill;
+  --hd-paper-repeat: stretch;
+  --hd-paper-shadow: drop-shadow(0 8px 12px rgba(40, 80, 120, 0.22));
+
+  /* Sizes that differ from shared.css. */
+  --hd-size-title: 72px;
+  --hd-size-course: 30px;
+  --hd-size-dish: 22px;
+  --hd-size-body: 18px;
+  --hd-size-small: 16.5px;
+  --hd-size-lead: 20.5px;
+  --hd-line-body: 1.4;
+  --hd-paper-border: 42px;
+  --hd-paper-width: 46px;
+  --hd-paper-inset: 44px;
+  --hd-mine-out: 22px;
+  --hd-head-gap: 90px;
+  --hd-lift: 0px;
+  --hd-scrim: rgba(16, 36, 58, 0.5);
+}
+
+@media (max-width: 1100px) {
+  [data-theme="balloons"] {
+    --hd-size-title: 55px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-theme="balloons"] {
+    --hd-size-lead: 18px;
+    --hd-size-title: 42px;
+    --hd-size-course: 26px;
+    --hd-size-dish: 20.5px;
+    --hd-paper-border: 26px;
+    --hd-paper-width: 34px;
+    --hd-paper-inset: 30px;
+    --hd-mine-out: 14px;
+    --hd-head-gap: 112px;
+    --hd-lift: 0px;
+  }
+}
+
+[data-theme="balloons"] .hd-ground-pic { --hd-pic-height: 77.8vw; -webkit-mask-image: linear-gradient(transparent, #000 90px); mask-image: linear-gradient(transparent, #000 90px); background: url("./sky-wide.webp") top center / cover no-repeat; }
+[data-theme="balloons"] .hd-ground-art { background: url("./art.webp") right 40px bottom -34px / 440px auto no-repeat; }
+
+@media (max-width: 1100px) {
+  [data-theme="balloons"] .hd-ground-art { background-size: 270px auto; background-position: right 14px bottom -20px; }
+}
+
+@media (max-width: 600px) {
+  [data-theme="balloons"] .hd-ground-pic { --hd-pic-height: 282vw; background-image: url("./sky-phone.webp"); }
+  [data-theme="balloons"] .hd-ground-art { background-size: 168px auto; background-position: right -6px bottom -22px; }
+}

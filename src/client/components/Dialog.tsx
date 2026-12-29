@@ -13,11 +13,13 @@ interface DialogProps {
    * first, e.g. when typed text is not saved yet.
    */
   guarded?: boolean;
+  /** Two columns on wide screens. */
+  wide?: boolean;
 }
 
 // Modal dialog built on the native <dialog> element (focus trap, Escape, backdrop).
 // Keep it mounted and switch `open`: closing it returns focus to where it was.
-export function Dialog({ open, onClose, title, children, actions, guarded = false }: DialogProps) {
+export function Dialog({ open, onClose, title, children, actions, guarded = false, wide = false }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   // Whether the current press started on the backdrop. A text selection that
@@ -39,7 +41,7 @@ export function Dialog({ open, onClose, title, children, actions, guarded = fals
   return (
     <dialog
       ref={ref}
-      className="hd-dialog"
+      className={wide ? "hd-dialog hd-dialog--wide" : "hd-dialog"}
       aria-labelledby={titleId}
       onCancel={(event) => {
         if (guarded && event.target === event.currentTarget) {

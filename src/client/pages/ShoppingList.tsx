@@ -10,9 +10,10 @@ import {
   type ShoppingFacts,
   type Viewer,
 } from "../../shared/rules";
-import { t } from "../i18n";
+import { joinList, t } from "../i18n";
 import { api, ApiRequestError } from "../lib/api";
 import { changedMessage, errorMessage } from "../lib/errors";
+import { hasUnread, lengthError, type PasteText } from "../lib/ingredientRows";
 import { putBack, readPasted, recipeLines, type PastedRow } from "../lib/ingredients";
 import {
   dishIngredients,
@@ -26,12 +27,13 @@ import {
   type MergedItems,
   type PendingMarks,
 } from "../lib/shopping";
+import { Columns } from "../components/Columns";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
 import { CheckboxField, SelectField, Suggestions, TextField } from "../components/Field";
 import { useToast } from "../components/Toast";
 import { IngredientFields } from "./IngredientRows";
-import { lengthError, pasteListHandler, PasteBox, ReadSummary, RowNotes } from "./PasteList";
+import { pasteListHandler, PasteBox, ReadSummary, RowNotes } from "./PasteList";
 
 export interface ShoppingProps {
   view: ParticipantPartyResponse;
@@ -224,75 +226,75 @@ export function ShoppingList(props: ShoppingProps) {
 
   return (
     <>
-      {canUse ? (
-        <ItemForm ideas={view.ideas} names={names} initial={EMPTY} layout="row" submitLabel={t("shopping.add")} onSubmit={actions.add} />
-      ) : (
-        <p className="hd-lock on-ground">{t("shopping.readOnly")}</p>
-      )}
-
-      <label className="hd-check hd-merge on-ground">
-        <input
-          type="checkbox"
-          checked={merged}
-          onChange={(event) => {
-            setMerged(event.target.checked);
-            saveMerge(event.target.checked);
-          }}
-        />
-        <span>{t("shopping.merge")}</span>
-      </label>
-
-      <section className="hd-course hd-course--after-merge" aria-labelledby="shopping-to-buy">
-        <div className="hd-course-head on-ground">
-          <h2 className="hd-heading" id="shopping-to-buy">
-            {t("shopping.toBuy")}
-          </h2>
-        </div>
-        <div className="hd-tray">
-          {toBuy.length === 0 ? <p className="hd-empty">{emptyText}</p> : null}
-          {merged && toBuy.length > 0 ? (
-            <section className="hd-group">
-              <ul className="hd-group-list">{mergedRows(toBuy.flatMap((group) => group.items))}</ul>
+      <Columns
+        right={(index) => index !== 1}
+        cards={[
+          canUse ? (
+            <ItemForm key="add" ideas={view.ideas} names={names} initial={EMPTY} layout="row" submitLabel={t("shopping.add")} onSubmit={actions.add} />
+          ) : null,
+          <section className="hd-course" key="buy" aria-labelledby="shopping-to-buy">
+            <div className="hd-course-head on-ground">
+              <h2 className="hd-heading" id="shopping-to-buy">
+                {t("shopping.toBuy")}
+              </h2>
+            </div>
+            {canUse ? null : <p className="hd-dish-note">{t("shopping.readOnly")}</p>}
+            <label className="hd-check">
+              <input
+                type="checkbox"
+                checked={merged}
+                onChange={(event) => {
+                  setMerged(event.target.checked);
+                  saveMerge(event.target.checked);
+                }}
+              />
+              <span>{t("shopping.merge")}</span>
+            </label>
+            <div className="hd-tray">
+              {toBuy.length === 0 ? <p className="hd-empty">{emptyText}</p> : null}
+              {merged && toBuy.length > 0 ? (
+                <section className="hd-group">
+                  <ul className="hd-group-list">{mergedRows(toBuy.flatMap((group) => group.items))}</ul>
+                </section>
+              ) : (
+                <Groups groups={toBuy} row={row} />
+              )}
+            </div>
+          </section>,
+          gotIt.length > 0 ? (
+            <section className="hd-course" key="got" aria-labelledby="shopping-bought">
+              <div className="hd-course-head on-ground">
+                <h2 className="hd-heading" id="shopping-bought">
+                  {t("shopping.bought")}
+                </h2>
+              </div>
+              <ul className="hd-tray">{merged ? mergedRows(gotIt) : gotIt.map((item) => row(item, true))}</ul>
             </section>
-          ) : (
-            <Groups groups={toBuy} row={row} />
-          )}
-        </div>
-      </section>
-
-      {gotIt.length > 0 ? (
-        <section className="hd-course" aria-labelledby="shopping-bought">
-          <div className="hd-course-head on-ground">
-            <h2 className="hd-heading" id="shopping-bought">
-              {t("shopping.bought")}
-            </h2>
-          </div>
-          <ul className="hd-tray">{merged ? mergedRows(gotIt) : gotIt.map((item) => row(item, true))}</ul>
-        </section>
-      ) : null}
-
-      {waitingCount > 0 ? (
-        <section className="hd-course" aria-labelledby="shopping-waiting">
-          <div className="hd-course-head on-ground">
-            <h2 className="hd-heading" id="shopping-waiting">
-              {t("shopping.waiting")}
-            </h2>
-            <button
-              type="button"
-              className="hd-btn hd-btn--quiet"
-              aria-expanded={showWaiting}
-              aria-controls={waitingId}
-              onClick={() => setShowWaiting(!showWaiting)}
-            >
-              {showWaiting ? t("shopping.waitingHide") : t("shopping.waitingShow", { count: waitingCount })}
-            </button>
-          </div>
-          <p className="hd-lock hd-waiting-hint on-ground">{t("shopping.waitingHint")}</p>
-          <div className="hd-tray" id={waitingId} hidden={!showWaiting}>
-            <Groups groups={waiting} row={row} />
-          </div>
-        </section>
-      ) : null}
+          ) : null,
+          waitingCount > 0 ? (
+            <section className="hd-course" key="waiting" aria-labelledby="shopping-waiting">
+              <div className="hd-course-head on-ground">
+                <h2 className="hd-heading" id="shopping-waiting">
+                  {t("shopping.waiting")}
+                </h2>
+                <button
+                  type="button"
+                  className="hd-btn hd-btn--quiet"
+                  aria-expanded={showWaiting}
+                  aria-controls={waitingId}
+                  onClick={() => setShowWaiting(!showWaiting)}
+                >
+                  {showWaiting ? t("shopping.waitingHide") : t("shopping.waitingShow", { count: waitingCount })}
+                </button>
+              </div>
+              <p className="hd-dish-note">{t("shopping.waitingHint")}</p>
+              <div className="hd-tray" id={waitingId} hidden={!showWaiting}>
+                <Groups groups={waiting} row={row} />
+              </div>
+            </section>
+          ) : null,
+        ]}
+      />
 
       {actions.dialogs}
     </>
@@ -310,72 +312,32 @@ function Groups({ groups, row }: { groups: ItemGroup[]; row: (item: ShoppingItem
   ));
 }
 
-interface IngredientsDialogProps extends ShoppingProps {
-  open: boolean;
-  /** The dish; kept while the dialog closes. */
-  idea: Idea | null;
-  onClose: () => void;
-  /** Buttons below the ingredients; not while pasted rows still wait to be added. */
-  actions?: ReactNode;
-}
-
-/** "Ingredients (2 of 5)": the dish's own part of the shopping list, with quick entry. */
-export function IngredientsDialog({ open, idea, onClose, actions, ...props }: IngredientsDialogProps) {
-  // Read rows not added yet: closing asks first.
-  const [dirty, setDirty] = useState(false);
-  const [asking, setAsking] = useState(false);
-
-  function requestClose() {
-    if (dirty) setAsking(true);
-    else onClose();
-  }
-
-  return (
-    <>
-      <Dialog open={open} onClose={requestClose} guarded={dirty} title={t("ingredients.title", { name: idea?.name ?? "" })} actions={dirty ? undefined : actions}>
-        {idea ? <Ingredients idea={idea} onDirty={setDirty} {...props} /> : null}
-      </Dialog>
-      <ConfirmDialog
-        open={open && asking}
-        title={t("paste.discardTitle")}
-        confirmLabel={t("paste.discard")}
-        cancelLabel={t("paste.keep")}
-        danger
-        onClose={() => setAsking(false)}
-        onConfirm={() => {
-          setAsking(false);
-          onClose();
-        }}
-      >
-        <p>{t("paste.discardBody")}</p>
-      </ConfirmDialog>
-    </>
-  );
-}
-
-interface IngredientsProps extends ShoppingProps {
+export interface IngredientsProps extends ShoppingProps {
   idea: Idea;
   onDirty: (dirty: boolean) => void;
+  onRecipeSaved: () => void;
 }
 
-function Ingredients({ idea, onDirty, ...props }: IngredientsProps) {
+/** The dish's own part of the shopping list, with quick entry and pasting. */
+export function Ingredients({ idea, onDirty, onRecipeSaved, ...props }: IngredientsProps) {
   const { view, now, viewer, marks } = props;
   const actions = useItemActions(props, false);
   const { items } = dishIngredients(withMarks(view.shopping, marks, view.me, now), idea.id);
   const canUse = canUseShopping(viewer, view.party, now) === null;
-  const [pasting, setPasting] = useState(false);
+  const [box, setBox] = useState<PasteText | null>(null);
   const [read, setRead] = useState<PastedRows | null>(null);
 
-  useEffect(() => onDirty(read !== null && read.rows.length > 0), [read, onDirty]);
+  const waiting = (read !== null && read.rows.length > 0) || hasUnread(box);
+  useEffect(() => onDirty(waiting), [waiting, onDirty]);
   useEffect(() => () => onDirty(false), [onDirty]);
 
-  /** Reads a pasted list into rows to check, after the rows read before. */
-  function readList(text: string): string | null {
+  /** Reads a pasted list into rows to check, after the rows read before. Returns whether it held ingredients. */
+  function readList(text: string): boolean {
     const before = read?.rows ?? [];
     // Only what the dish had before pasting counts as already on the list.
     const onList = items.map((item) => item.name);
     const result = readPasted(text, onList, LIMITS.ingredientsPerDish - items.length - before.length);
-    if (result.rows.length === 0 && result.notFitting === 0) return t("paste.nothing");
+    if (result.rows.length === 0 && result.notFitting === 0) return false;
     const lines = recipeLines(text);
     setRead({
       rows: [...before, ...result.rows],
@@ -383,8 +345,7 @@ function Ingredients({ idea, onDirty, ...props }: IngredientsProps) {
       notFitting: (read?.notFitting ?? 0) + result.notFitting,
       recipe: read?.recipe ? `${read.recipe}\n${lines}` : lines,
     });
-    setPasting(false);
-    return null;
+    return true;
   }
 
   return (
@@ -405,6 +366,7 @@ function Ingredients({ idea, onDirty, ...props }: IngredientsProps) {
           onChange={setRead}
           onPasteList={(text) => void readList(text)}
           onDone={() => setRead(null)}
+          onRecipeSaved={onRecipeSaved}
         />
       ) : null}
       {canUse && !read ? (
@@ -419,10 +381,15 @@ function Ingredients({ idea, onDirty, ...props }: IngredientsProps) {
         />
       ) : null}
       {canUse && !read ? (
-        pasting ? (
-          <PasteBox onRead={readList} onCancel={() => setPasting(false)} />
+        box ? (
+          <PasteBox
+            box={box}
+            onChange={setBox}
+            onRead={(text) => setBox(readList(text) ? null : { text, error: t("paste.nothing") })}
+            onCancel={() => setBox(null)}
+          />
         ) : (
-          <button type="button" className="hd-btn hd-btn--text hd-paste-open" onClick={() => setPasting(true)}>
+          <button type="button" className="hd-btn hd-btn--text hd-paste-open" onClick={() => setBox({ text: "" })}>
             {t("paste.button")}
           </button>
         )
@@ -447,10 +414,11 @@ interface ReadRowsProps extends ShoppingProps {
   onPasteList: (text: string) => void;
   /** After adding: back to the quick entry. */
   onDone: () => void;
+  onRecipeSaved: () => void;
 }
 
 /** The read rows of a pasted list: nothing is saved until "Add 22 ingredients". */
-function ReadRows({ idea, read, onChange, onPasteList, onDone, view, viewer, setView, reload }: ReadRowsProps) {
+function ReadRows({ idea, read, onChange, onPasteList, onDone, onRecipeSaved, view, viewer, setView, reload }: ReadRowsProps) {
   const toast = useToast();
   const rowsId = useId();
   const namesId = useId();
@@ -490,6 +458,7 @@ function ReadRows({ idea, read, onChange, onPasteList, onDone, view, viewer, set
       const { recipe } = await api<RecipeResponse>(`${ideaPath}/recipe`);
       const body = recipe?.body ? `${recipe.body}\n\n${read.recipe}` : read.recipe;
       setView(await api<ParticipantPartyResponse>(`${ideaPath}/recipe`, { method: "PUT", body: { url: recipe?.url ?? null, body } }));
+      onRecipeSaved();
       return null;
     } catch (error) {
       return errorMessage(error);
@@ -606,11 +575,11 @@ function ItemRow({ item, view, now, viewer, withDish, actions }: ItemRowProps) {
   const canDrop = !isBought && item.gettingBy !== null && canDropGetting(viewer, party, facts, now) === null;
   const canChange = canChangeItem(viewer, party, facts, now) === null;
   const gettingMine = !isBought && item.gettingBy?.id === me.id;
-  // The place card of who is getting it; without one, the amount takes its place.
-  const hasWho = !isBought && item.gettingBy !== null;
-  const line = itemLine(item, me.id, withDish);
+  const line = [!isBought && item.gettingBy ? `${getters([item.gettingBy], me.id)}.` : "", itemLine(item, me.id, withDish)].filter(Boolean).join(" ");
+  const [showMore, setShowMore] = useState(false);
+  const moreId = useId();
 
-  const classes = ["hd-dish", "hd-item"];
+  const classes = ["hd-dish", "hd-item", "hd-item--kitchen"];
   if (gettingMine) classes.push("hd-dish--mine");
   if (isBought) classes.push("hd-item--bought");
 
@@ -631,14 +600,21 @@ function ItemRow({ item, view, now, viewer, withDish, actions }: ItemRowProps) {
         <p className="hd-dish-name">{item.name}</p>
         {line ? <p className="hd-dish-note">{line}</p> : null}
       </div>
-      {item.amount ? <p className={hasWho ? "hd-item-amount" : "hd-item-amount hd-item-amount--wide"}>{item.amount}</p> : <span aria-hidden="true" />}
-      {hasWho ? (
-        <div className="hd-item-who">
-          {item.gettingBy ? <Places people={[item.gettingBy]} meId={me.id} /> : null}
-        </div>
+      {item.amount ? <p className="hd-item-amount">{item.amount}</p> : null}
+      {canGet || canDrop || canChange ? (
+        <button
+          type="button"
+          className="hd-btn hd-btn--text hd-item-more"
+          aria-label={t("kitchen.moreFor", { name: item.name })}
+          aria-expanded={showMore}
+          aria-controls={moreId}
+          onClick={() => setShowMore(!showMore)}
+        >
+          {showMore ? t("kitchen.less") : t("kitchen.more")}
+        </button>
       ) : null}
       {canGet || canDrop || canChange ? (
-        <div className="hd-dish-actions hd-item-actions">
+        <div className="hd-dish-actions hd-item-actions" id={moreId} hidden={!showMore}>
           {canGet ? (
             <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => void act(itemPath(item.id, "/getting"), "PUT")}>
               {t("shopping.get")}
@@ -713,19 +689,19 @@ function MergedRow({ row, view, now, viewer, actions }: MergedRowProps) {
   const open = row.items.filter((item) => item.boughtAt === null);
   const free = open.filter((item) => item.gettingBy === null);
   const mine = open.filter((item) => item.gettingBy?.id === me.id);
-  const getters = [...new Map(open.flatMap((item) => (item.gettingBy ? [[item.gettingBy.id, item.gettingBy] as const] : []))).values()];
+  const getting = [...new Map(open.flatMap((item) => (item.gettingBy ? [[item.gettingBy.id, item.gettingBy] as const] : []))).values()];
   const canMark = canUseShopping(viewer, party, now) === null;
   const canGet = free[0] !== undefined && canGetItem(viewer, party, shoppingFacts(free[0], view.ideas), now) === null;
   const canDrop =
     !canGet && mine.length > 0 && mine.every((item) => canDropGetting(viewer, party, shoppingFacts(item, view.ideas), now) === null);
   const allMine = open.length > 0 && mine.length === open.length;
-  const line = mergedLine(row, me.id);
+  const line = [getting.length > 0 ? `${getters(getting, me.id)}.` : "", mergedLine(row, me.id)].filter(Boolean).join(" ");
 
   const classes = ["hd-dish", "hd-item"];
   if (allMine) classes.push("hd-dish--mine");
   if (isBought) classes.push("hd-item--bought");
   const amountClasses = ["hd-item-amount"];
-  if (getters.length === 0) amountClasses.push("hd-item-amount--wide");
+  amountClasses.push("hd-item-amount--wide");
   if (row.amounts.length > LONG_AMOUNTS) amountClasses.push("hd-item-amount--long");
 
   return (
@@ -746,15 +722,10 @@ function MergedRow({ row, view, now, viewer, actions }: MergedRowProps) {
         {line ? <p className="hd-dish-note">{line}</p> : null}
       </div>
       {row.amounts ? <p className={amountClasses.join(" ")}>{row.amounts}</p> : <span aria-hidden="true" />}
-      {getters.length > 0 ? (
-        <div className="hd-item-who">
-          <Places people={getters} meId={me.id} />
-        </div>
-      ) : null}
       <div className="hd-dish-actions hd-item-actions">
         {canGet ? (
           <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => void many("getting", free)}>
-            {getters.length > 0 ? t("shopping.getRest") : t("shopping.get")}
+            {getting.length > 0 ? t("shopping.getRest") : t("shopping.get")}
           </button>
         ) : null}
         {canDrop ? (
@@ -781,17 +752,11 @@ function MergedRow({ row, view, now, viewer, actions }: MergedRowProps) {
   );
 }
 
-/** Place cards of who is getting an item, a size smaller than on the dishes. */
-function Places({ people, meId }: { people: readonly PersonRef[]; meId: string }) {
-  return (
-    <ul className="hd-places" aria-label={t("shopping.who")}>
-      {people.map((person) => (
-        <li key={person.id} className={person.id === meId ? "hd-place hd-place--small hd-place--mine" : "hd-place hd-place--small"}>
-          {person.id === meId ? t("party.you") : person.name}
-        </li>
-      ))}
-    </ul>
-  );
+/** Who is getting an item: "Rosa gets this". */
+function getters(people: readonly PersonRef[], meId: string): string {
+  const [first] = people;
+  if (people.length > 1) return t("shopping.getIt", { names: joinList(people.map((person) => (person.id === meId ? t("shopping.you") : person.name))) });
+  return first?.id === meId ? t("shopping.youGetIt") : t("shopping.getsIt", { name: first?.name ?? "" });
 }
 
 export function CheckBox({ checked }: { checked: boolean }) {

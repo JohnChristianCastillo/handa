@@ -1,0 +1,120 @@
+/* What lies behind the page, and the paper the cards are cut from. The layers are
+   the same for every theme; each theme.css only fills them with its own art.
+
+   .hd-ground        the whole page, as high as the content; scrolls with it
+     .hd-ground-rest from the "horizon" down: the leaf, the mat, the cake
+       .hd-ground-pic  stays on screen while the page scrolls, once its bottom is reached,
+                       so a picture never has to be as long as the page
+     .hd-ground-art  the header art, right of the title, standing on the horizon
+
+   The horizon is the top of the first card. ThemeRoot measures it, so the art
+   follows the header when a title takes three lines. */
+
+.hd-theme {
+  position: relative;
+  min-height: 100svh;
+}
+
+.hd-ground {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.hd-ground-rest {
+  position: absolute;
+  inset: calc(var(--hd-horizon, 100%) - var(--hd-lift)) 0 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hd-ground-pic {
+  --hd-pic-height: 100svh;
+  position: sticky;
+  top: min(0px, calc(100svh - var(--hd-pic-height)));
+  height: max(100svh, var(--hd-pic-height));
+  max-height: 100%;
+}
+
+/* Without room for art under the title the ground stays below the text. */
+.hd-ground[data-low] {
+  --hd-lift: 24px;
+}
+
+.hd-ground-art {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(100%, calc(var(--hd-page-max) + 2 * var(--hd-page-pad)));
+  height: var(--hd-horizon, 0);
+  translate: -50% 0;
+}
+
+/* Pages without cards (messages, privacy) keep the plain ground, so text stays easy to read. */
+.hd-ground[data-plain] > * {
+  display: none;
+}
+
+/* The paper: a torn, woven or piped edge drawn by the theme, on a card of any size.
+   The plain fill under it hides the hairlines browsers leave between the nine pieces. */
+.hd-course,
+.hd-admin-section,
+.hd-earlier,
+.hd-tray,
+.hd-panel,
+.hd-party-tray,
+.hd-welcome,
+.hd-account,
+.hd-dialog {
+  border: var(--hd-paper-border) solid transparent;
+  border-image: var(--hd-paper-image) var(--hd-paper-slice) / var(--hd-paper-width) var(--hd-paper-repeat);
+  background: linear-gradient(var(--hd-surface), var(--hd-surface)) center / calc(100% - var(--hd-paper-inset)) calc(100% - var(--hd-paper-inset)) no-repeat border-box;
+  color: var(--hd-ink);
+  filter: var(--hd-paper-shadow);
+}
+
+/* A list inside a card is part of that card. */
+:is(.hd-course, .hd-admin-section, .hd-earlier, .hd-panel, .hd-dialog) :is(.hd-tray, .hd-panel, .hd-party-tray) {
+  border: 0;
+  border-image: none;
+  background: none;
+  filter: none;
+}
+
+/* Your own dish: a pale green strip across the card. */
+.hd-dish--mine {
+  padding: 8px calc(var(--hd-mine-out) - 14px) 2px;
+  border: 14px solid transparent;
+  border-image: url("./paper-mine.webp") 120 fill / 30px stretch;
+  margin: 4px calc(-1 * var(--hd-mine-out)) 6px;
+}
+
+/* A dialog scrolls inside its paper, so the strip may not reach past its edge there. */
+.hd-dialog {
+  --hd-mine-out: 14px;
+  border-inline-width: max(0px, calc(var(--hd-paper-border) - 14px));
+}
+
+.hd-dialog-inner {
+  padding-inline: 14px;
+}
+
+[data-theme="stilllife"] :is(.hd-course, .hd-admin-section, .hd-earlier, .hd-tray, .hd-panel, .hd-party-tray, .hd-welcome, .hd-account) {
+  background: none;
+}
+
+@media (max-width: 600px) {
+  .hd-dish--mine {
+    padding-inline: calc(var(--hd-mine-out) - 10px);
+    border-width: 10px;
+    border-image-width: 24px;
+    margin-block: 4px;
+  }
+}
+
+/* The list of your parties shows each one in its own theme, on the ground of this page. */
+.hd-party-tray[data-theme="stilllife"] {
+  padding: 26px 30px;
+  border-radius: 20px 26px 18px 24px;
+}

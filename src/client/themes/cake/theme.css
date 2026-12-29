@@ -1,0 +1,117 @@
+/* Birthday cake: the page is the cake, with icing, candles and piped cream around the cards. */
+
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/nunito-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/nunito-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Oleo Script";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/oleo-script-latin-700-normal.woff2") format("woff2");
+}
+
+[data-theme="cake"] {
+  --hd-ground-color: #ffe9e5;
+  --hd-on-ground: #47202c;
+  --hd-on-ground-muted: #6b4650;
+  --hd-on-ground-strong: #47202c;
+  --hd-link-on-ground: #a8234f;
+  --hd-tab-line: #a8234f;
+  --hd-surface: #fffdf9;
+  --hd-ink: #47202c;
+  --hd-ink-muted: #6b4650;
+  --hd-accent: #a8234f;
+  --hd-accent-ink: #ffffff;
+  --hd-line: #f0ccd5;
+  --hd-field: #fdf0f0;
+  --hd-input-line: #a07582;
+  --hd-primary: #a8234f;
+  --hd-primary-hover: #891c40;
+  --hd-primary-ink: #ffffff;
+  --hd-card: #fde4e6;
+  --hd-card-ink: #47202c;
+  --hd-mine: #1f6b3a;
+  --hd-mine-ink: #ffffff;
+  --hd-mine-row: #e2f1cd;
+  --hd-open-line: #a07582;
+  --hd-danger: #b3261e;
+  --hd-focus: #47202c;
+  --hd-focus-halo: #ffffff;
+  --hd-font: "Nunito", "Trebuchet MS", system-ui, sans-serif;
+  --hd-font-heading: "Oleo Script", "Trebuchet MS", system-ui, sans-serif;
+  --hd-heading-weight: 700;
+  --hd-heading-style: normal;
+  --hd-button-radius: 24px;
+  --hd-tag-radius: 16px;
+  --hd-chosen-radius: 22px;
+  --hd-paper-image: url("./cream.webp");
+  --hd-paper-slice: 96 fill;
+  --hd-paper-repeat: round;
+  --hd-paper-shadow: drop-shadow(0 8px 8px rgba(110, 60, 10, 0.4));
+
+  /* Sizes that differ from shared.css. */
+  --hd-size-title: 78px;
+  --hd-size-course: 35px;
+  --hd-size-dish: 22px;
+  --hd-size-body: 18px;
+  --hd-size-small: 16.5px;
+  --hd-size-lead: 20.5px;
+  --hd-line-body: 1.4;
+  --hd-paper-border: 46px;
+  --hd-paper-width: 56px;
+  --hd-paper-inset: 56px;
+  --hd-mine-out: 16px;
+  --hd-head-gap: 158px;
+  --hd-lift: 134px;
+  --hd-scrim: rgba(71, 32, 44, 0.5);
+}
+
+@media (max-width: 1100px) {
+  [data-theme="cake"] {
+    --hd-size-title: 59px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-theme="cake"] {
+    --hd-size-lead: 18px;
+    --hd-size-title: 46px;
+    --hd-size-course: 30px;
+    --hd-size-dish: 20.5px;
+    --hd-paper-border: 28px;
+    --hd-paper-width: 40px;
+    --hd-paper-inset: 42px;
+    --hd-mine-out: 10px;
+    --hd-head-gap: 196px;
+    --hd-lift: 140px;
+  }
+}
+
+[data-theme="cake"] .hd-ground { background: linear-gradient(#fff3ee, #ffe3e0 460px); }
+[data-theme="cake"] .hd-ground-rest::before { content: ""; flex: none; height: 280px; margin-bottom: -245px; position: relative; z-index: 1; background: url("./icing.webp") top center / 960px auto repeat-x; }
+[data-theme="cake"] .hd-ground-pic { position: static; flex: 1; height: auto; background: url("./layers.webp") top center / 800px auto; }
+[data-theme="cake"] .hd-ground-art { background: url("./art.webp") right -30px bottom 78px / 660px auto no-repeat; }
+
+@media (max-width: 1100px) {
+  [data-theme="cake"] .hd-ground-art { background-size: 480px auto; background-position: right -20px bottom 84px; }
+}
+
+@media (max-width: 600px) {
+  [data-theme="cake"] .hd-ground-rest::before { height: 196px; margin-bottom: -170px; background-size: 672px auto; }
+  [data-theme="cake"] .hd-ground-pic { background-size: 560px auto; }
+  [data-theme="cake"] .hd-ground-art { background-size: 270px auto; background-position: right -14px bottom 103px; }
+}

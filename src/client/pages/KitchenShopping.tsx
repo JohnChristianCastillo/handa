@@ -15,6 +15,7 @@ import {
   type KitchenPart,
   type KitchenRow,
 } from "../lib/kitchen";
+import { Columns } from "../components/Columns";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Dialog } from "../components/Dialog";
 import { Segments } from "../components/Segments";
@@ -149,64 +150,71 @@ function KitchenList({ view }: { view: KitchenResponse }) {
   else if (gotIt.length > 0) emptyText = t("shopping.allBought");
 
   return (
-    <Shell visitor={view} area="kitchen">
+    <Shell visitor={view} area="kitchen" art="kitchen">
       <KitchenTabs current="shopping" />
-      <h1 className="hd-title hd-kitchen-title hd-shop-title on-ground">{t("tabs.shopping")}</h1>
-      {sharedWith.length > 0 ? (
-        <p className="hd-shared-line on-ground">
-          <span>{t("sharing.with", { names: joinList(sharedWith) })}</span>
-          <Link to="/kitchen/sharing">{t("sharing.title")}</Link>
-        </p>
-      ) : null}
-      <ItemForm names={kitchenNames(view)} layout="row" submitLabel={t("shopping.add")} onSubmit={add} />
-
-      <div className="hd-shop-days on-ground">
-        <span aria-hidden="true">{t("kitchen.shoppingFor")}</span>
-        <Segments label={t("kitchen.shoppingFor")} options={DAY_OPTIONS} value={days} onChange={setDays} />
+      <div className="hd-kitchen-head on-ground">
+        <h1 className="hd-title hd-kitchen-title">{t("tabs.shopping")}</h1>
+        {sharedWith.length > 0 ? (
+          <p className="hd-shared-line">
+            <span>{t("sharing.with", { names: joinList(sharedWith) })}</span>
+            <Link to="/kitchen/sharing">{t("sharing.title")}</Link>
+          </p>
+        ) : null}
       </div>
-
-      <Section title={t("shopping.toBuy")}>
-        <ul className="hd-tray">
-          {toBuy.length === 0 ? <li className="hd-empty">{emptyText}</li> : null}
-          {rows(toBuy)}
-        </ul>
-      </Section>
-
-      {atHome.length > 0 ? (
-        <Section
-          title={t("kitchen.atHome")}
-          action={
-            <button
-              type="button"
-              className="hd-btn hd-btn--quiet"
-              aria-expanded={showAtHome}
-              aria-controls={atHomeId}
-              onClick={() => setShowAtHome(!showAtHome)}
+      <Columns
+        right={(index) => index !== 1}
+        cards={[
+          <div className="hd-panel" key="add">
+            <ItemForm names={kitchenNames(view)} layout="row" submitLabel={t("shopping.add")} onSubmit={add} />
+            <div className="hd-shop-days">
+              <span aria-hidden="true">{t("kitchen.shoppingFor")}</span>
+              <Segments label={t("kitchen.shoppingFor")} options={DAY_OPTIONS} value={days} onChange={setDays} />
+            </div>
+          </div>,
+          <Section key="buy" title={t("shopping.toBuy")}>
+            <ul className="hd-tray">
+              {toBuy.length === 0 ? <li className="hd-empty">{emptyText}</li> : null}
+              {rows(toBuy)}
+            </ul>
+          </Section>,
+          atHome.length > 0 ? (
+            <Section
+              key="home"
+              title={t("kitchen.atHome")}
+              action={
+                <button
+                  type="button"
+                  className="hd-btn hd-btn--quiet"
+                  aria-expanded={showAtHome}
+                  aria-controls={atHomeId}
+                  onClick={() => setShowAtHome(!showAtHome)}
+                >
+                  {showAtHome ? t("shopping.waitingHide") : t("shopping.waitingShow", { count: atHome.length })}
+                </button>
+              }
             >
-              {showAtHome ? t("shopping.waitingHide") : t("shopping.waitingShow", { count: atHome.length })}
-            </button>
-          }
-        >
-          <ul className="hd-tray" id={atHomeId} hidden={!showAtHome}>
-            {rows(atHome)}
-          </ul>
-        </Section>
-      ) : null}
-
-      {gotIt.length > 0 ? (
-        <Section
-          title={t("shopping.bought")}
-          action={
-            view.items.some((item) => item.gotBy) ? (
-              <button type="button" className="hd-btn hd-btn--quiet" disabled={busy} onClick={() => void remove("/items/got")}>
-                {t("kitchen.clearGot")}
-              </button>
-            ) : null
-          }
-        >
-          <ul className="hd-tray">{rows(gotIt)}</ul>
-        </Section>
-      ) : null}
+              <ul className="hd-tray" id={atHomeId} hidden={!showAtHome}>
+                {rows(atHome)}
+              </ul>
+            </Section>
+          ) : null,
+          gotIt.length > 0 ? (
+            <Section
+              key="got"
+              title={t("shopping.bought")}
+              action={
+                view.items.some((item) => item.gotBy) ? (
+                  <button type="button" className="hd-btn hd-btn--quiet" disabled={busy} onClick={() => void remove("/items/got")}>
+                    {t("kitchen.clearGot")}
+                  </button>
+                ) : null
+              }
+            >
+              <ul className="hd-tray">{rows(gotIt)}</ul>
+            </Section>
+          ) : null,
+        ]}
+      />
 
       {/* Below the list, because most people look for it once. */}
       {sharedWith.length === 0 ? (

@@ -366,7 +366,21 @@ const pastedList = [
   "* ▢salt and pepper to taste",
 ].join("\n");
 
+const THEMES = ["everyday", "stilllife", "laidtable", "traditional", "fiesta", "christmas", "newyear", "balloons", "cake", "flowers"];
+for (const id of THEMES) {
+  parties[`theme-${id}`] = { ...parties.mixed, party: party(`theme-${id}`, "Family dinner", 6 * 24 * HOUR, id) };
+  parties[`long-${id}`] = { ...parties.mixed, party: party(`long-${id}`, "Tita Baby and Tito Boy’s silver wedding anniversary", 6 * 24 * HOUR, id) };
+}
+
 const SHOTS = [
+  // Every theme: both tabs, the dish window, and halfway down, where the ground stands still.
+  ...THEMES.flatMap((id) => [
+    { name: `theme-${id}`, path: `/p/theme-${id}` },
+    { name: `theme-${id}-halfway`, path: `/p/theme-${id}`, scroll: "[aria-labelledby=course-dessert]", fullPage: false },
+    { name: `theme-${id}-long-title`, path: `/p/long-${id}`, fullPage: false, narrow: true },
+    { name: `theme-${id}-shopping`, path: `/p/theme-${id}/shopping` },
+    { name: `theme-${id}-dish`, path: `/p/theme-${id}`, kitchen: true, click: "More for Chicken adobo", fullPage: false },
+  ]),
   { name: "home", path: "/" },
   { name: "signed-out", path: "/", signedOut: true },
   { name: "google-not-connected", path: "/not-connected" },
@@ -381,14 +395,7 @@ const SHOTS = [
   { name: "google-problem-cancelled", path: "/google-problem?reason=cancelled&for=login" },
   { name: "google-problem-taken", path: "/google-problem?reason=taken&for=connect" },
   { name: "party-mixed", path: "/p/mixed" },
-  { name: "party-mixed-still", path: "/p/mixed", reducedMotion: "reduce", fullPage: false },
   { name: "party-mixed-everyday", path: "/p/mixed-everyday" },
-  { name: "newyear-dishes", path: "/p/mixed-newyear" },
-  { name: "newyear-dishes-fold", path: "/p/mixed-newyear", fullPage: false },
-  { name: "newyear-still", path: "/p/mixed-newyear", reducedMotion: "reduce", fullPage: false },
-  { name: "newyear-shopping", path: "/p/mixed-newyear/shopping" },
-  { name: "newyear-shopping-fold", path: "/p/mixed-newyear/shopping", fullPage: false },
-  { name: "newyear-add-dialog", path: "/p/mixed-newyear", click: "Add an idea", fullPage: false },
   { name: "party-photo-christmas", path: "/p/mixed", click: "Show photo of Chicken adobo", fullPage: false },
   { name: "party-photo-everyday", path: "/p/mixed-everyday", click: "Show photo of Chicken adobo", fullPage: false },
   { name: "party-photo-portrait", path: "/p/mixed-everyday", click: "Show photo of Leche flan", fullPage: false },
@@ -409,10 +416,10 @@ const SHOTS = [
   { name: "recipe-both-everyday", path: "/p/mixed-everyday", dish: "Chicken adobo", click: "Recipe", fullPage: false },
   { name: "recipe-link", path: "/p/mixed-everyday", dish: "Garlic rice", click: "Recipe", fullPage: false },
   { name: "recipe-text", path: "/p/mixed", dish: "Leche flan", click: "Recipe", fullPage: false },
-  { name: "recipe-edit-christmas", path: "/p/mixed", dish: "Chicken adobo", click: "Edit photo and recipe", fullPage: false },
-  { name: "recipe-edit-everyday", path: "/p/mixed-everyday", dish: "Chicken adobo", click: "Edit photo and recipe", fullPage: false },
-  { name: "recipe-edit-bad-link", path: "/p/mixed-everyday", dish: "Chocolate mousse", click: "Add photo or recipe", fill: ["Link to the recipe (optional)", "javascript:alert(1)"], submit: "Save", fullPage: false },
-  { name: "recipe-edit-discard", path: "/p/mixed-everyday", dish: "Chocolate mousse", click: "Add photo or recipe", fill: ["Recipe (optional)", "Mix, chill, serve."], press: "Escape", fullPage: false },
+  { name: "recipe-edit-christmas", path: "/p/mixed", click: ["More for Chicken adobo", "Edit photo and recipe"], fullPage: false },
+  { name: "recipe-edit-everyday", path: "/p/mixed-everyday", click: ["More for Chicken adobo", "Edit photo and recipe"], fullPage: false },
+  { name: "recipe-edit-bad-link", path: "/p/mixed-everyday", click: ["More for Chocolate mousse", "Add photo or recipe"], fill: ["Link to the recipe (optional)", "javascript:alert(1)"], submit: "Save", fullPage: false },
+  { name: "recipe-edit-discard", path: "/p/mixed-everyday", click: ["More for Chocolate mousse", "Add photo or recipe"], fill: ["Recipe (optional)", "Mix, chill, serve."], press: "Escape", fullPage: false },
   { name: "order-christmas", path: "/p/mixed", host: true, section: "Desserts", click: "Change order" },
   { name: "order-everyday", path: "/p/mixed-everyday", host: true, section: "Desserts", click: "Change order" },
   { name: "order-mains-everyday", path: "/p/mixed-everyday", host: true, section: "Mains", click: "Change order", fullPage: false },
@@ -456,7 +463,7 @@ const SHOTS = [
   { name: "toparty-mate", path: "/recipes/karekare", kitchen: true, fullPage: false },
   { name: "toparty-save-recipe", path: "/p/mixed-everyday", kitchen: true, dish: "Chicken adobo", click: "Recipe", fullPage: false, narrow: true },
   { name: "toparty-save-ingredients", path: "/p/mixed", kitchen: true, dish: "Stuffed turkey", click: "Ingredients (0 of 2)", fullPage: false },
-  { name: "toparty-save-neither", path: "/p/mixed-everyday", kitchen: true, dish: "Calamansi juice", click: "Add ingredients", fullPage: false },
+  { name: "toparty-save-neither", path: "/p/mixed-everyday", kitchen: true, click: "More for Calamansi juice", fullPage: false },
   { name: "toparty-save-guest", path: "/p/mixed-everyday", dish: "Chicken adobo", click: "Recipe", fullPage: false },
   { name: "toparty-party", path: "/p/mixed-everyday", kitchen: true, narrow: true },
   { name: "kitchen-add", path: "/recipes", kitchen: true, click: "Add a recipe", fullPage: false },
@@ -509,9 +516,8 @@ const SHOTS = [
   { name: "kitchen-parties", path: "/parties", kitchen: true },
   { name: "kitchen-account", path: "/account", kitchen: true },
   { name: "kitchen-party", path: "/p/mixed", kitchen: true, fullPage: false },
-  ...["mixed-everyday", "mixed", "mixed-newyear"].flatMap((id) => [
+  ...["mixed-everyday", "mixed"].flatMap((id) => [
     { name: `nav-two-${id}`, path: `/p/${id}`, kitchen: true, fullPage: false, narrow: true },
-    { name: `nav-two-still-${id}`, path: `/p/${id}`, kitchen: true, reducedMotion: "reduce", fullPage: false, narrow: true },
     { name: `nav-three-${id}`, path: `/p/${id}`, kitchen: true, admin: true, fullPage: false, narrow: true },
   ]),
   { name: "nav-home", path: "/", kitchen: true, admin: true, fullPage: false, narrow: true },
@@ -581,7 +587,9 @@ async function main() {
             ? page.locator("section.hd-course", { has: page.getByRole("heading", { name: shot.section, exact: true }) })
             : page;
         for (const name of [shot.click ?? []].flat()) {
-          await scope.getByRole("button", { name, exact: Boolean(shot.dish) }).first().click();
+          // A click that opened a window: the next one is inside it.
+          const inside = page.locator("dialog[open]").last();
+          await ((await inside.count()) ? inside : scope).getByRole("button", { name, exact: Boolean(shot.dish) }).first().click();
           await page.waitForTimeout(100);
         }
         // `drag`: [dish, rows] holds that dish's handle and moves it by that many row heights, without letting go.

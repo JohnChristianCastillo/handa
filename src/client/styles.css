@@ -1,4 +1,5 @@
-/* Component styles. Every visual value comes from a theme token (var(--hd-*));
+/* Component styles. The ground and the paper of the cards are in themes/ground.css.
+   Every visual value comes from a theme token (var(--hd-*));
    only the phone breakpoint is a number, as media queries cannot read tokens. */
 
 * {
@@ -30,14 +31,6 @@ body {
 
 /* ---------- page ---------- */
 
-.hd-ground {
-  position: fixed;
-  inset: 0;
-  background: var(--hd-ground);
-  overflow: hidden;
-  pointer-events: none;
-}
-
 .hd-app {
   position: relative;
   z-index: 1;
@@ -46,55 +39,76 @@ body {
 .hd-page {
   max-width: calc(var(--hd-page-max) + 2 * var(--hd-page-pad));
   margin: 0 auto;
-  padding: var(--hd-space-5) var(--hd-page-pad) var(--hd-bottom-space);
+  padding: var(--hd-space-5) var(--hd-page-pad) var(--hd-space-6);
 }
 
 .on-ground {
   color: var(--hd-on-ground);
-  text-shadow: var(--hd-on-ground-shadow);
 }
 
 .on-ground a {
   color: var(--hd-link-on-ground);
-  font-weight: 600;
   text-underline-offset: var(--hd-underline-offset);
 }
 
+/* All at the left, because the header art lies at the right. */
 .hd-header {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   align-items: baseline;
-  gap: var(--hd-space-2) var(--hd-space-4);
+  gap: var(--hd-space-2) var(--hd-space-5);
+}
+
+/* Inside a card nothing is on the ground any more. */
+:is(.hd-course, .hd-admin-section, .hd-earlier) .on-ground {
+  color: var(--hd-ink);
+}
+
+:is(.hd-course, .hd-admin-section, .hd-earlier) .on-ground a {
+  color: var(--hd-accent);
+}
+
+/* Headings, in the theme's own letter. */
+.hd-wordmark,
+.hd-title,
+.hd-heading,
+.hd-subheading,
+.hd-dialog-title,
+.hd-party-name,
+.hd-welcome-title {
+  font-family: var(--hd-font-heading);
+  font-weight: var(--hd-heading-weight);
+  font-style: var(--hd-heading-style);
+}
+
+:is(.hd-course, .hd-admin-section, .hd-earlier, .hd-dialog, .hd-welcome) :is(.hd-heading, .hd-subheading, .hd-dialog-title, .hd-welcome-title) {
+  color: var(--hd-accent);
 }
 
 .on-ground a.hd-wordmark,
 .hd-wordmark {
-  color: inherit;
-  font-weight: 800;
+  color: var(--hd-link-on-ground);
   font-size: var(--hd-size-wordmark);
   text-decoration: none;
 }
 
 .hd-title {
-  font-weight: 800;
+  max-width: var(--hd-head-measure);
   font-size: var(--hd-size-title);
   line-height: var(--hd-line-title);
   letter-spacing: var(--hd-tracking-title);
-  margin: var(--hd-space-6) 0 var(--hd-space-3);
+  margin: var(--hd-title-space) 0 var(--hd-space-3);
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
 .hd-heading {
-  font-weight: 700;
   font-size: var(--hd-size-course);
   line-height: var(--hd-line-heading);
   margin: 0;
 }
 
 .hd-subheading {
-  font-weight: 700;
   font-size: var(--hd-size-dish);
   line-height: var(--hd-line-heading);
   margin: var(--hd-space-4) 0 var(--hd-space-2);
@@ -108,13 +122,15 @@ body {
 
 .hd-lock {
   margin: var(--hd-space-1) 0 0;
+  max-width: var(--hd-head-measure);
   color: var(--hd-on-ground-muted);
 }
 
 .hd-gaps {
-  margin: var(--hd-space-5) 0 0;
+  margin: var(--hd-space-3) 0 0;
+  max-width: var(--hd-head-measure);
+  color: var(--hd-on-ground-strong);
   font-weight: 700;
-  font-size: var(--hd-size-lead);
 }
 
 .hd-message p {
@@ -133,21 +149,19 @@ body {
 
 .hd-course {
   margin: var(--hd-course-gap) 0 0;
+  max-width: var(--hd-list-max);
 }
 
 .hd-course-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--hd-space-4);
-  margin: 0 var(--hd-space-1) var(--hd-space-3);
+  gap: var(--hd-space-3);
 }
 
 .hd-tray {
-  background: var(--hd-surface);
-  border: var(--hd-tray-rim) solid var(--hd-rim);
-  border-radius: var(--hd-tray-radius);
-  padding: var(--hd-space-1) var(--hd-tray-pad);
+  max-width: var(--hd-list-max);
+  padding: 0;
   list-style: none;
   margin: 0;
 }
@@ -160,39 +174,24 @@ body {
 
 .hd-dish {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--hd-space-2) var(--hd-space-5);
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  gap: var(--hd-space-2) var(--hd-space-4);
   padding: var(--hd-dish-pad) 0;
   align-items: center;
 }
 
-.hd-dish + .hd-dish {
-  border-top: var(--hd-line-width) solid var(--hd-line);
+/* A dish on the party page. Long names of cooks go below the dish instead of squeezing it. */
+.hd-dish--party {
+  display: flex;
+  flex-wrap: wrap;
 }
 
-/* Your own dishes: a band across the whole tray, inside the rim and following
-   its corners. No overflow clipping on the tray, so focus outlines stay whole. */
-.hd-dish--mine {
-  background: var(--hd-mine-row);
-  margin-inline: calc(-1 * var(--hd-tray-pad));
-  padding-inline: var(--hd-tray-pad);
+.hd-dish--party > .hd-dish-main {
+  flex: 1 1 var(--hd-dish-room);
 }
 
-/* The first and last row of a tray, also inside dish groups on the shopping list. */
-.hd-tray > .hd-dish--mine:first-child,
-.hd-tray > .hd-group:first-child > .hd-group-list:first-child > .hd-dish--mine:first-child {
-  margin-top: calc(-1 * var(--hd-space-1));
-  padding-top: calc(var(--hd-dish-pad) + var(--hd-space-1));
-  border-top-left-radius: calc(var(--hd-tray-radius) - var(--hd-tray-rim));
-  border-top-right-radius: calc(var(--hd-tray-radius) - var(--hd-tray-rim));
-}
-
-.hd-tray > .hd-dish--mine:last-child,
-.hd-tray > .hd-group:last-child > .hd-group-list > .hd-dish--mine:last-child {
-  margin-bottom: calc(-1 * var(--hd-space-1));
-  padding-bottom: calc(var(--hd-dish-pad) + var(--hd-space-1));
-  border-bottom-left-radius: calc(var(--hd-tray-radius) - var(--hd-tray-rim));
-  border-bottom-right-radius: calc(var(--hd-tray-radius) - var(--hd-tray-rim));
+.hd-dish--party > .hd-dish-actions {
+  flex-basis: 100%;
 }
 
 .hd-dish-name {
@@ -218,7 +217,7 @@ body {
   align-items: center;
 }
 
-/* Place card: a folded tent card; the darker strip is the back half seen over the fold. */
+/* Name tags. */
 .hd-places {
   display: flex;
   flex-wrap: wrap;
@@ -233,20 +232,17 @@ body {
 .hd-place {
   background: var(--hd-card);
   color: var(--hd-card-ink);
-  border-top: var(--hd-card-fold-width) solid var(--hd-card-fold);
-  border-radius: var(--hd-card-radius);
+  border-radius: var(--hd-tag-radius);
   padding: var(--hd-space-2) var(--hd-space-4);
   font-weight: 700;
   font-size: var(--hd-size-place);
   line-height: var(--hd-line-heading);
-  min-width: var(--hd-card-min);
   text-align: center;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .hd-place--mine {
   background: var(--hd-mine);
-  border-top-color: var(--hd-mine-fold);
   color: var(--hd-mine-ink);
 }
 
@@ -254,7 +250,92 @@ body {
   background: none;
   border: var(--hd-dash-width) dashed var(--hd-open-line);
   color: var(--hd-ink-muted);
-  font-weight: 500;
+  font-weight: 400;
+}
+
+/* Two columns on wide screens; each is an element of its own (Columns.tsx). */
+.hd-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--hd-column-gap);
+}
+
+/* The head gap already separates the cards from the header. */
+.hd-courses > :first-child,
+.hd-columns > div > :first-child {
+  margin-top: 0;
+}
+
+/* The last line of the header: below it is room for the header art. */
+.on-ground.hd-head-end {
+  margin-bottom: var(--hd-head-gap);
+}
+
+/* The kitchen's shopping page: the vegetables lie beside the title, so it needs less room below. */
+.hd-kitchen-head {
+  margin-bottom: calc(var(--hd-head-gap) / 2);
+}
+
+/* ---------- the dish window ---------- */
+
+.hd-dialog.hd-dialog--wide {
+  max-width: var(--hd-window-max);
+}
+
+.hd-dialog .hd-dish-about,
+.hd-dish-count {
+  margin: 0;
+  color: var(--hd-ink-muted);
+}
+
+.hd-dish-who-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hd-space-2) var(--hd-space-4);
+}
+
+.hd-dish-recipe {
+  display: grid;
+  justify-items: start;
+}
+
+.hd-dish-changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--hd-space-5);
+  margin-top: var(--hd-space-4);
+  padding-top: var(--hd-space-2);
+  border-top: var(--hd-dash-width) dashed var(--hd-line);
+}
+
+@media (min-width: 1001px) {
+  /* Ingredients left; who, recipe and changes right. */
+  .hd-dish-window {
+    display: grid;
+    grid-template-columns: 5fr 4fr;
+    grid-template-rows: auto auto auto 1fr;
+    column-gap: var(--hd-column-gap);
+  }
+
+  .hd-dish-about {
+    grid-column: 1 / -1;
+  }
+
+  .hd-dish-who,
+  .hd-dish-recipe,
+  .hd-dish-changes {
+    grid-column: 2;
+  }
+
+  .hd-dish-ingredients {
+    grid-column: 1;
+    grid-row: 2 / span 3;
+  }
+
+  .hd-dish-changes {
+    align-content: start;
+  }
 }
 
 /* ---------- party tabs ---------- */
@@ -270,12 +351,14 @@ body {
   display: inline-flex;
   align-items: center;
   min-height: var(--hd-touch);
-  font-weight: 500;
   font-size: var(--hd-size-lead);
+  text-decoration: none;
 }
 
 .on-ground a.hd-tab[aria-current] {
-  font-weight: 800;
+  text-decoration-color: var(--hd-tab-line);
+  font-weight: 700;
+  text-decoration-line: underline;
   text-decoration-thickness: var(--hd-tab-underline);
   text-underline-offset: calc(var(--hd-underline-offset) + var(--hd-tab-underline));
 }
@@ -283,12 +366,12 @@ body {
 /* ---------- shopping list ---------- */
 
 .hd-shop-form {
-  margin: var(--hd-space-5) 0 0;
+  margin: 0;
 }
 
 .hd-shop-fields {
   display: grid;
-  grid-template-columns: 2fr 1fr 1.5fr auto;
+  grid-template-columns: 2fr 1fr;
   gap: var(--hd-space-3);
   align-items: start;
 }
@@ -314,16 +397,6 @@ body {
   padding-block: var(--hd-item-pad);
 }
 
-.hd-tray > .hd-item.hd-dish--mine:first-child,
-.hd-tray > .hd-group:first-child > .hd-group-list:first-child > .hd-item.hd-dish--mine:first-child {
-  padding-top: calc(var(--hd-item-pad) + var(--hd-space-1));
-}
-
-.hd-tray > .hd-item.hd-dish--mine:last-child,
-.hd-tray > .hd-group:last-child > .hd-group-list > .hd-item.hd-dish--mine:last-child {
-  padding-bottom: calc(var(--hd-item-pad) + var(--hd-space-1));
-}
-
 .hd-item-check {
   display: grid;
   place-items: center;
@@ -334,7 +407,7 @@ body {
   border: 0;
   border-radius: var(--hd-control-radius);
   background: none;
-  color: var(--hd-primary-ink);
+  color: var(--hd-mine-ink);
   cursor: pointer;
 }
 
@@ -347,14 +420,14 @@ body {
   place-items: center;
   width: var(--hd-check-size);
   height: var(--hd-check-size);
-  border: var(--hd-dash-width) solid var(--hd-input-line);
-  border-radius: var(--hd-card-radius);
+  border: var(--hd-dash-width) solid var(--hd-ink-muted);
+  border-radius: var(--hd-check-radius);
   background: var(--hd-surface);
 }
 
 .hd-item-check[aria-checked="true"] .hd-item-box {
-  background: var(--hd-primary);
-  border-color: var(--hd-primary);
+  background: var(--hd-mine);
+  border-color: var(--hd-mine);
 }
 
 .hd-item-box svg {
@@ -375,11 +448,6 @@ body {
 
 .hd-item-amount--wide {
   grid-column: 3 / -1;
-}
-
-.hd-item-who {
-  display: flex;
-  justify-content: flex-end;
 }
 
 .hd-item-actions {
@@ -412,15 +480,6 @@ body {
   padding: 0;
 }
 
-/* "Merge the same ingredients": a line on the ground just above "To buy". */
-.hd-merge {
-  margin: var(--hd-space-5) var(--hd-space-1) 0;
-}
-
-.hd-course--after-merge {
-  margin-top: var(--hd-space-2);
-}
-
 /* The separate items of a merged row, indented to the text column, 1px lines between. */
 .hd-merged-items {
   grid-column: 2 / -1;
@@ -436,19 +495,9 @@ body {
 
 /* Inside a merged row the "You" card says it; a band would not fit the indent. */
 .hd-merged-items .hd-dish--mine {
-  background: none;
-  margin-inline: 0;
-  padding-inline: 0;
-}
-
-.hd-waiting-hint {
-  margin: 0 var(--hd-space-1) var(--hd-space-3);
-}
-
-/* The ingredients dialog: the same rows, with the band reaching the dialog's edges. */
-.hd-ingredients .hd-dish--mine {
-  margin-inline: calc(-1 * var(--hd-space-5));
-  padding-inline: var(--hd-space-5);
+  border: 0;
+  border-image: none;
+  margin: 0;
 }
 
 .hd-ingredients .hd-group-list {
@@ -462,11 +511,7 @@ body {
 }
 
 .hd-shop-form--dish .hd-shop-fields {
-  grid-template-columns: 2fr 1fr;
-}
-
-.hd-shop-form--dish .hd-shop-add {
-  justify-self: start;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
 }
 
 /* "Ingredients (optional)" in the add form: closed until asked for, then rows in place. */
@@ -558,8 +603,7 @@ body {
   position: sticky;
   bottom: 0;
   z-index: 1;
-  margin-inline: calc(-1 * var(--hd-space-5));
-  padding: var(--hd-space-3) var(--hd-space-5);
+  padding: var(--hd-space-3) 0;
   background: var(--hd-surface);
   border-top: var(--hd-line-width) solid var(--hd-line);
 }
@@ -590,12 +634,6 @@ body {
   gap: var(--hd-space-1);
 }
 
-/* "Who gets it": a place card a size smaller than on the dishes. */
-.hd-place--small {
-  font-size: var(--hd-size-body);
-  padding: var(--hd-space-1) var(--hd-space-3);
-}
-
 /* ---------- your parties ---------- */
 
 .hd-party-list {
@@ -608,11 +646,7 @@ body {
 
 .hd-party-tray {
   display: block;
-  background: var(--hd-surface);
-  color: var(--hd-ink);
-  border: var(--hd-tray-rim) solid var(--hd-rim);
-  border-radius: var(--hd-tray-radius);
-  padding: var(--hd-dish-pad) var(--hd-tray-pad);
+  max-width: var(--hd-list-max);
   text-decoration: none;
 }
 
@@ -621,7 +655,7 @@ body {
 }
 
 .hd-party-name {
-  font-weight: 800;
+  color: var(--hd-accent);
   font-size: var(--hd-size-course);
   line-height: var(--hd-line-heading);
   margin: 0;
@@ -637,6 +671,7 @@ body {
 
 .hd-earlier {
   margin: var(--hd-course-gap) 0 0;
+  max-width: var(--hd-list-max);
 }
 
 .hd-earlier ul {
@@ -656,8 +691,8 @@ body {
 .hd-btn {
   font: 700 var(--hd-size-button) / var(--hd-line-heading) var(--hd-font);
   min-height: var(--hd-touch);
-  border-radius: var(--hd-control-radius);
-  padding: 0 var(--hd-space-4);
+  border-radius: var(--hd-button-radius);
+  padding: 0 var(--hd-space-5);
   border: 0;
   cursor: pointer;
 }
@@ -676,16 +711,22 @@ body {
   background: var(--hd-primary-hover);
 }
 
-/* On the ground and in dialogs: filled with the surface colour, so it reads on any ground. */
+/* Second to the main button: underlined text in the accent colour. */
 .hd-btn--quiet {
-  background: var(--hd-surface);
-  color: var(--hd-primary);
-  text-shadow: none;
+  background: none;
+  color: var(--hd-accent);
+  border-radius: var(--hd-control-radius);
+  padding: 0 var(--hd-space-1);
+  text-decoration: underline;
+  text-underline-offset: var(--hd-underline-offset);
 }
 
-.hd-dialog .hd-btn--quiet,
-.hd-panel .hd-btn--quiet {
-  border: var(--hd-line-width) solid var(--hd-input-line);
+.on-ground .hd-btn--quiet {
+  color: var(--hd-link-on-ground);
+}
+
+:is(.hd-course, .hd-admin-section, .hd-earlier) .on-ground .hd-btn--quiet {
+  color: var(--hd-accent);
 }
 
 .hd-btn--danger {
@@ -696,9 +737,17 @@ body {
 .hd-btn--text {
   background: none;
   color: var(--hd-ink);
+  border-radius: var(--hd-control-radius);
   padding: 0;
+  font-weight: 400;
+  font-size: var(--hd-size-small);
   text-decoration: underline;
+  text-decoration-color: var(--hd-line);
   text-underline-offset: var(--hd-underline-offset);
+}
+
+.hd-btn--text:hover:not(:disabled) {
+  text-decoration-color: currentcolor;
 }
 
 .hd-danger-text {
@@ -728,22 +777,13 @@ body {
 /* ---------- dialogs ---------- */
 
 .hd-dialog {
-  width: calc(100% - 2 * var(--hd-page-pad));
+  width: calc(100% - var(--hd-space-2));
   max-width: var(--hd-dialog-max);
-  border: 0;
-  border-radius: var(--hd-tray-radius);
   padding: 0;
-  background: var(--hd-surface);
-  color: var(--hd-ink);
-  box-shadow: var(--hd-dialog-shadow);
 }
 
 .hd-dialog::backdrop {
   background: var(--hd-scrim);
-}
-
-.hd-dialog-inner {
-  padding: var(--hd-space-5);
 }
 
 .hd-dialog-header {
@@ -754,10 +794,9 @@ body {
 }
 
 .hd-dialog-title {
-  font-weight: 700;
-  font-size: var(--hd-size-dish);
+  font-size: var(--hd-size-course);
   line-height: var(--hd-line-heading);
-  margin: var(--hd-space-3) 0 0;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
@@ -766,15 +805,25 @@ body {
   width: var(--hd-touch);
   height: var(--hd-touch);
   border: 0;
-  border-radius: var(--hd-control-radius);
-  background: none;
-  color: var(--hd-ink);
+  border-radius: 50%;
+  background: var(--hd-card);
+  color: var(--hd-card-ink);
   font: 400 var(--hd-size-course) / 1 var(--hd-font);
   cursor: pointer;
 }
 
+/* Inside the button: the dialog cuts off what reaches past its content. */
+.hd-dialog-close:focus-visible {
+  outline-offset: calc(-1 * var(--hd-focus-width));
+  box-shadow: none;
+}
+
 .hd-dialog-body p {
   margin: var(--hd-space-3) 0 0;
+}
+
+.hd-dialog-body .hd-item p {
+  margin: 0;
 }
 
 .hd-actions {
@@ -806,7 +855,7 @@ body {
   width: var(--hd-plate-size);
   height: var(--hd-plate-size);
   padding: 0;
-  border: var(--hd-plate-rim) solid var(--hd-rim);
+  border: var(--hd-plate-rim) solid var(--hd-accent);
   border-radius: 50%;
   background: var(--hd-surface);
   overflow: hidden;
@@ -829,6 +878,7 @@ body {
 .hd-recipe-link {
   display: inline-flex;
   align-items: center;
+  padding-block: var(--hd-space-2);
   margin-top: var(--hd-space-3);
   text-decoration: none;
 }
@@ -907,7 +957,7 @@ body {
   box-sizing: border-box;
   max-width: 100%;
   max-height: var(--hd-photo-max-height);
-  border: var(--hd-plate-rim) solid var(--hd-rim);
+  border: var(--hd-plate-rim) solid var(--hd-accent);
   border-radius: var(--hd-control-radius);
   background: var(--hd-surface);
 }
@@ -943,6 +993,12 @@ body {
   gap: var(--hd-space-3);
 }
 
+/* On the dark behind a photo only filled buttons can be read. */
+.hd-photo-actions .hd-btn--quiet {
+  padding: 0 var(--hd-space-4);
+  background: var(--hd-surface);
+}
+
 /* ---------- forms ---------- */
 
 .hd-form {
@@ -967,7 +1023,8 @@ body {
 }
 
 .hd-field-label {
-  font-weight: 700;
+  font-size: var(--hd-size-small);
+  color: var(--hd-ink-muted);
 }
 
 .hd-field-hint,
@@ -991,9 +1048,10 @@ body {
   width: 100%;
   min-height: var(--hd-touch);
   padding: 0 var(--hd-space-3);
-  border: var(--hd-line-width) solid var(--hd-input-line);
-  border-radius: var(--hd-control-radius);
-  background: var(--hd-surface);
+  border: var(--hd-line-width) solid transparent;
+  border-bottom: var(--hd-field-line) solid var(--hd-input-line);
+  border-radius: var(--hd-control-radius) var(--hd-control-radius) 0 0;
+  background: var(--hd-field);
   color: var(--hd-ink);
   font: inherit;
 }
@@ -1020,17 +1078,78 @@ body {
   width: var(--hd-space-5);
   height: var(--hd-space-5);
   margin: 0;
-  accent-color: var(--hd-primary);
+  accent-color: var(--hd-accent);
+}
+
+/* ---------- choosing a theme ---------- */
+
+.hd-themes {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.hd-theme-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--hd-theme-tile), 1fr));
+  gap: var(--hd-space-3);
+}
+
+.hd-theme-tile {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--hd-space-2);
+  padding: var(--hd-space-2);
+  border: var(--hd-focus-width) solid transparent;
+  border-radius: var(--hd-space-4);
+  line-height: var(--hd-line-heading);
+  cursor: pointer;
+}
+
+.hd-theme-tile img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--hd-space-3);
+}
+
+/* The radio button covers the tile without showing; the tile shows what is chosen. */
+.hd-theme-tile input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.hd-theme-tile:has(input:checked) {
+  border-color: var(--hd-accent);
+  background: var(--hd-mine-row);
+  font-weight: 700;
+}
+
+.hd-theme-tile:has(input:focus-visible) {
+  outline: var(--hd-focus-width) solid var(--hd-focus);
+  outline-offset: var(--hd-focus-width);
 }
 
 /* ---------- toasts ---------- */
 
+/* Also shown when it is not open as a popover; the other lines undo the browser's popover box. */
 .hd-toasts {
   position: fixed;
   z-index: 2;
-  left: var(--hd-page-pad);
-  right: var(--hd-page-pad);
-  bottom: var(--hd-space-5);
+  inset: auto var(--hd-page-pad) var(--hd-space-5);
+  width: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
   display: grid;
   justify-items: center;
   gap: var(--hd-space-2);
@@ -1046,7 +1165,6 @@ body {
   border-radius: var(--hd-control-radius);
   background: var(--hd-ink);
   color: var(--hd-surface);
-  box-shadow: var(--hd-dialog-shadow);
   pointer-events: auto;
 }
 
@@ -1067,17 +1185,25 @@ body {
   cursor: pointer;
 }
 
+/* Over an open window only the window can be tapped; the message leaves by itself. */
+.hd-toasts:popover-open .hd-toast-dismiss {
+  display: none;
+}
+
+.hd-toasts:popover-open .hd-toast {
+  padding-inline: var(--hd-space-4);
+}
+
 /* ---------- admin: plain lists, no trays ---------- */
 
 .hd-admin-section {
   margin: var(--hd-course-gap) 0 0;
+  max-width: var(--hd-list-max);
 }
 
 .hd-panel {
-  background: var(--hd-surface);
-  color: var(--hd-ink);
-  border-radius: var(--hd-control-radius);
-  padding: var(--hd-space-4);
+  max-width: var(--hd-list-max);
+  padding: 0;
 }
 
 .hd-admin-emails {
@@ -1095,8 +1221,14 @@ body {
   list-style: none;
   margin: var(--hd-space-3) 0 0;
   padding: 0;
-  display: grid;
-  gap: var(--hd-space-2);
+}
+
+.hd-admin-list > li {
+  padding: var(--hd-dish-pad) 0;
+}
+
+.hd-admin-list > li + li {
+  border-top: var(--hd-line-width) solid var(--hd-line);
 }
 
 .hd-admin-row {
@@ -1112,7 +1244,7 @@ body {
 }
 
 .hd-admin-row a {
-  color: var(--hd-primary);
+  color: var(--hd-accent);
   text-underline-offset: var(--hd-underline-offset);
 }
 
@@ -1151,10 +1283,6 @@ body {
   justify-content: flex-end;
   align-items: center;
   gap: var(--hd-space-1) var(--hd-space-4);
-}
-
-.hd-course-actions .hd-btn--text {
-  color: var(--hd-link-on-ground);
 }
 
 /* Handle left, name in the middle, the move buttons right; no place cards or actions. */
@@ -1210,7 +1338,7 @@ body {
   left: 0;
   right: 0;
   height: var(--hd-drop-line);
-  background: var(--hd-rim);
+  background: var(--hd-accent);
 }
 
 .hd-drop-before::before {
@@ -1223,7 +1351,7 @@ body {
 
 @media (max-width: 600px) {
   .hd-dish {
-    grid-template-columns: 1fr;
+    gap: var(--hd-space-1) var(--hd-space-3);
   }
 
   /* Ingredient rows: the amount gets half, so "2 tablespoons" fits. */
@@ -1235,11 +1363,6 @@ body {
     grid-template-columns: var(--hd-touch) 1fr auto;
   }
 
-  .hd-item-who {
-    grid-column: 2 / -1;
-    justify-content: flex-start;
-  }
-
   /* Long merged amounts wrap onto a line of their own under the name. */
   .hd-item-amount--long {
     grid-column: 2 / -1;
@@ -1249,10 +1372,6 @@ body {
   /* Two rows on phones, so the list stays in view: ingredient and amount, then dish and Add. */
   .hd-shop-fields {
     grid-template-columns: 2fr 1fr;
-  }
-
-  .hd-places {
-    justify-content: flex-start;
   }
 
   .hd-form-row {
@@ -1283,7 +1402,7 @@ body {
 .hd-bar {
   display: flex;
   align-items: center;
-  gap: var(--hd-space-3);
+  gap: var(--hd-space-5);
 }
 
 .hd-bar .hd-wordmark {
@@ -1308,33 +1427,15 @@ body {
   align-items: center;
   min-height: var(--hd-touch);
   padding: 0 var(--hd-space-4);
-  border: var(--hd-line-width) solid var(--hd-input-line);
-  background: var(--hd-surface);
-  color: var(--hd-ink);
-  font-weight: 700;
-  font-size: var(--hd-size-button);
+  border-radius: var(--hd-chosen-radius);
+  color: inherit;
   text-decoration: none;
-  text-shadow: none;
-}
-
-.on-ground a.hd-area + a.hd-area {
-  margin-left: calc(-1 * var(--hd-line-width));
-}
-
-.on-ground a.hd-area:first-child {
-  border-top-left-radius: var(--hd-control-radius);
-  border-bottom-left-radius: var(--hd-control-radius);
-}
-
-.on-ground a.hd-area:last-child {
-  border-top-right-radius: var(--hd-control-radius);
-  border-bottom-right-radius: var(--hd-control-radius);
 }
 
 .on-ground a.hd-area[aria-current] {
-  background: var(--hd-primary);
-  border-color: var(--hd-primary);
-  color: var(--hd-primary-ink);
+  background: var(--hd-accent);
+  color: var(--hd-accent-ink);
+  font-weight: 700;
 }
 
 /* Your account: a small enamel plate with your first letter. */
@@ -1360,7 +1461,7 @@ body {
   place-items: center;
   width: var(--hd-touch);
   height: var(--hd-touch);
-  border: var(--hd-plate-rim) solid var(--hd-rim);
+  border: var(--hd-plate-rim) solid var(--hd-accent);
   border-radius: 50%;
   background: var(--hd-surface);
   color: var(--hd-ink);
@@ -1370,8 +1471,13 @@ body {
 }
 
 @media (max-width: 600px) {
+  .hd-bar {
+    gap: var(--hd-space-2);
+  }
+
   .on-ground a.hd-area {
     padding: 0 var(--hd-space-3);
+    font-size: var(--hd-size-small);
   }
 
   /* The link's label still says the name. */
@@ -1408,8 +1514,21 @@ body {
 }
 
 .hd-footer {
-  margin: var(--hd-course-gap) 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-2) var(--hd-space-4);
+  margin: var(--hd-space-6) 0 0;
   font-size: var(--hd-size-small);
+}
+
+/* On a scrap of the ground colour, because the art behind it can be anything. */
+.on-ground.hd-footer > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hd-touch);
+  padding: 0 var(--hd-space-4);
+  border-radius: var(--hd-chosen-radius);
+  background: var(--hd-ground-color);
 }
 
 /* ---------- Google: welcome, connect line, account ---------- */
@@ -1417,11 +1536,8 @@ body {
 .hd-welcome,
 .hd-account {
   margin: var(--hd-space-6) 0 0;
-  background: var(--hd-surface);
-  color: var(--hd-ink);
-  border: var(--hd-tray-rim) solid var(--hd-rim);
-  border-radius: var(--hd-tray-radius);
-  padding: var(--hd-space-5) var(--hd-tray-pad);
+  max-width: var(--hd-list-max);
+  padding: 0;
 }
 
 .hd-account {
@@ -1429,7 +1545,6 @@ body {
 }
 
 .hd-welcome-title {
-  font-weight: 800;
   font-size: var(--hd-size-course);
   line-height: var(--hd-line-heading);
   margin: 0;
@@ -1520,10 +1635,6 @@ body {
   border-top: var(--hd-line-width) solid var(--hd-line);
 }
 
-.hd-account .hd-btn--quiet {
-  border: var(--hd-line-width) solid var(--hd-input-line);
-}
-
 .hd-account-hint {
   margin-bottom: 0;
 }
@@ -1552,6 +1663,7 @@ body {
 
 .hd-segments {
   display: inline-flex;
+  flex-wrap: wrap;
   justify-self: start;
 }
 
@@ -1559,37 +1671,18 @@ body {
   min-width: var(--hd-touch);
   min-height: var(--hd-touch);
   padding: 0 var(--hd-space-4);
-  border: var(--hd-line-width) solid var(--hd-input-line);
-  background: var(--hd-surface);
+  border: 0;
+  border-radius: var(--hd-chosen-radius);
+  background: none;
   color: var(--hd-ink);
-  font: 700 var(--hd-size-button) / var(--hd-line-heading) var(--hd-font);
+  font: 400 var(--hd-size-button) / var(--hd-line-heading) var(--hd-font);
   cursor: pointer;
 }
 
-.hd-segment + .hd-segment {
-  margin-left: calc(-1 * var(--hd-line-width));
-}
-
-.hd-segment:first-child {
-  border-top-left-radius: var(--hd-control-radius);
-  border-bottom-left-radius: var(--hd-control-radius);
-}
-
-.hd-segment:last-child {
-  border-top-right-radius: var(--hd-control-radius);
-  border-bottom-right-radius: var(--hd-control-radius);
-}
-
 .hd-segment[aria-pressed="true"] {
-  background: var(--hd-primary);
-  border-color: var(--hd-primary);
-  color: var(--hd-primary-ink);
-}
-
-/* The outline of a focused button lies over its neighbours. */
-.hd-segment:focus-visible {
-  position: relative;
-  z-index: 1;
+  background: var(--hd-accent);
+  color: var(--hd-accent-ink);
+  font-weight: 700;
 }
 
 .hd-segment:disabled {
@@ -1630,7 +1723,7 @@ body {
 
 /* No dish to choose. */
 .hd-shop-form--short .hd-shop-fields {
-  grid-template-columns: 2fr 1fr auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
 }
 
 .hd-shop-days {
@@ -1638,8 +1731,9 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--hd-space-1) var(--hd-space-4);
-  margin: var(--hd-space-5) var(--hd-space-1) 0;
-  font-weight: 700;
+  margin: var(--hd-space-4) 0 0;
+  color: var(--hd-ink-muted);
+  font-size: var(--hd-size-small);
 }
 
 .hd-shop-days .hd-segment,
@@ -1683,23 +1777,13 @@ body {
     background: var(--hd-ground-color);
   }
 
-  /* The tab already says it; screen readers keep the title. */
-  .hd-shop-title {
-    position: absolute;
-    clip-path: inset(50%);
-    overflow: hidden;
-    width: var(--hd-line-width);
-    height: var(--hd-line-width);
-    margin: 0;
-    white-space: nowrap;
+  .hd-shared-line {
+    max-width: 60%;
   }
 
-  .hd-shop-form--short {
-    margin-top: var(--hd-space-3);
-  }
-
-  .hd-shop-form--short .hd-shop-fields {
-    grid-template-columns: 2fr 1fr;
+  /* The separate items take the whole width, so their text keeps its room. */
+  .hd-merged-items {
+    grid-column: 1 / -1;
   }
 
   .hd-item--kitchen {
@@ -1727,6 +1811,18 @@ body {
 
   .hd-who-can-see .hd-segment {
     padding: 0 var(--hd-space-1);
+  }
+
+  /* The amount goes below the name, and "Add" below the fields, so words stay whole. */
+  .hd-item--kitchen > .hd-item-amount {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    text-align: left;
+  }
+
+  .hd-shop-form--short .hd-shop-fields,
+  .hd-shop-form--dish .hd-shop-fields {
+    grid-template-columns: 2fr 1fr;
   }
 }
 
@@ -1797,7 +1893,7 @@ body {
   max-width: 100%;
   max-height: var(--hd-recipe-photo-height);
   margin-top: var(--hd-space-5);
-  border: var(--hd-plate-rim) solid var(--hd-rim);
+  border: var(--hd-plate-rim) solid var(--hd-accent);
   border-radius: var(--hd-control-radius);
   background: var(--hd-surface);
 }
@@ -1982,7 +2078,7 @@ body {
   content: "";
   position: absolute;
   inset: var(--hd-button-border);
-  border: var(--hd-button-border) solid var(--hd-primary);
+  border: var(--hd-button-border) solid var(--hd-accent);
   border-radius: var(--hd-control-radius);
   pointer-events: none;
 }
@@ -1995,8 +2091,8 @@ body {
   align-self: start;
   padding-inline: var(--hd-space-1);
   border-radius: var(--hd-control-radius);
-  background: var(--hd-primary);
-  color: var(--hd-primary-ink);
+  background: var(--hd-accent);
+  color: var(--hd-accent-ink);
 }
 
 .hd-month-dots {
@@ -2013,11 +2109,11 @@ body {
 
 .hd-month-dot {
   border-radius: 50%;
-  background: var(--hd-primary);
+  background: var(--hd-accent);
 }
 
 .hd-month-party {
-  background: var(--hd-rim);
+  background: var(--hd-accent);
 }
 
 .hd-month-names {
@@ -2093,9 +2189,9 @@ body {
   content: "";
   position: absolute;
   inset-block: var(--hd-space-2);
-  left: calc(-1 * var(--hd-tray-pad) + var(--hd-space-1));
-  width: var(--hd-tray-rim);
-  background: var(--hd-rim);
+  left: calc(-1 * var(--hd-space-4));
+  width: var(--hd-tab-underline);
+  background: var(--hd-accent);
 }
 
 .hd-day-date {
@@ -2206,7 +2302,7 @@ body {
   flex: none;
   width: var(--hd-space-3);
   height: var(--hd-space-3);
-  background: var(--hd-rim);
+  background: var(--hd-accent);
 }
 
 .hd-day-parties {
@@ -2236,9 +2332,11 @@ body {
 }
 
 .hd-title-choices .hd-btn[aria-pressed="true"] {
-  background: var(--hd-primary);
-  border-color: var(--hd-primary);
-  color: var(--hd-primary-ink);
+  background: var(--hd-accent);
+  border-radius: var(--hd-chosen-radius);
+  padding-inline: var(--hd-space-4);
+  color: var(--hd-accent-ink);
+  text-decoration: none;
 }
 
 .hd-day-choices {

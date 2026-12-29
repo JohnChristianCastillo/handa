@@ -1,0 +1,122 @@
+/* Fiesta: Pahiyas in Lucban, with strands and a chandelier of coloured rice wafers (kiping). */
+
+@font-face {
+  font-family: "Sansita";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/sansita-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Sansita";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/sansita-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Sansita Swashed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("/fonts/sansita-swashed-latin-800-normal.woff2") format("woff2");
+}
+
+[data-theme="fiesta"] {
+  --hd-ground-color: #ffc83a;
+  --hd-on-ground: #3a0f2e;
+  --hd-on-ground-muted: #3a0f2e;
+  --hd-on-ground-strong: #3a0f2e;
+  --hd-link-on-ground: #8d0a46;
+  --hd-tab-line: #b3125c;
+  --hd-surface: #fffefa;
+  --hd-ink: #3a0f2e;
+  --hd-ink-muted: #64405a;
+  --hd-accent: #b3125c;
+  --hd-accent-ink: #ffffff;
+  --hd-line: #f3cfdd;
+  --hd-field: #fff3cf;
+  --hd-input-line: #a8748f;
+  --hd-primary: #b3125c;
+  --hd-primary-hover: #920e4b;
+  --hd-primary-ink: #ffffff;
+  --hd-card: #ffe7a3;
+  --hd-card-ink: #3a0f2e;
+  --hd-mine: #1f6b3a;
+  --hd-mine-ink: #ffffff;
+  --hd-mine-row: #e2f1cd;
+  --hd-open-line: #a8748f;
+  --hd-danger: #b3261e;
+  --hd-focus: #3a0f2e;
+  --hd-focus-halo: #ffffff;
+  --hd-font: "Sansita", "Trebuchet MS", system-ui, sans-serif;
+  --hd-font-heading: "Sansita Swashed", "Trebuchet MS", system-ui, sans-serif;
+  --hd-heading-weight: 800;
+  --hd-heading-style: normal;
+  --hd-button-radius: 14px 22px 12px 24px;
+  --hd-tag-radius: 12px;
+  --hd-chosen-radius: 8px 20px 8px 20px;
+  --hd-paper-image: url("./paper.webp");
+  --hd-paper-slice: 110 fill;
+  --hd-paper-repeat: round;
+  --hd-paper-shadow: drop-shadow(0 8px 9px rgba(120, 50, 0, 0.34));
+
+  /* Sizes that differ from shared.css. */
+  --hd-size-title: 82px;
+  --hd-size-course: 34px;
+  --hd-size-dish: 22px;
+  --hd-size-body: 18px;
+  --hd-size-small: 16.5px;
+  --hd-size-lead: 20.5px;
+  --hd-line-body: 1.4;
+  --hd-paper-border: 42px;
+  --hd-paper-width: 54px;
+  --hd-paper-inset: 46px;
+  --hd-mine-out: 22px;
+  --hd-head-gap: 70px;
+  --hd-lift: 66px;
+  --hd-scrim: rgba(70, 16, 40, 0.5);
+}
+
+@media (max-width: 1100px) {
+  [data-theme="fiesta"] {
+    --hd-size-title: 62px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-theme="fiesta"] {
+    --hd-size-lead: 18px;
+    --hd-size-title: 49px;
+    --hd-size-course: 29px;
+    --hd-size-dish: 20.5px;
+    --hd-paper-border: 26px;
+    --hd-paper-width: 38px;
+    --hd-paper-inset: 34px;
+    --hd-mine-out: 14px;
+    --hd-head-gap: 84px;
+    --hd-lift: 60px;
+  }
+}
+
+/* Three strands: left, right and between the two columns. The first piece hangs from its string, the tile repeats below it. */
+[data-theme="fiesta"] .hd-ground-rest::before,
+[data-theme="fiesta"] .hd-ground-pic { background-size: 170px auto; background-position: left -47px top, center top, right -47px top; }
+[data-theme="fiesta"] .hd-ground-rest::before { content: ""; flex: none; height: 449px; background-image: url("./strand-start.webp"), url("./strand-start.webp"), url("./strand-start.webp"); background-repeat: no-repeat; }
+[data-theme="fiesta"] .hd-ground-pic { position: static; flex: 1; height: auto; background-image: url("./strand.webp"), url("./strand.webp"), url("./strand.webp"); background-repeat: repeat-y; }
+[data-theme="fiesta"] .hd-ground-art { background: linear-gradient(#8a4b16, #8a4b16) right 249px top / 2px 40px no-repeat, url("./art.webp") right 40px top 0 / 420px auto no-repeat; }
+
+@media (max-width: 1100px) {
+  [data-theme="fiesta"] .hd-ground-rest::before,
+  [data-theme="fiesta"] .hd-ground-pic { background-position: left -70px top, center top, right -70px top; }
+  [data-theme="fiesta"] .hd-ground-art { background: url("./art.webp") right 10px bottom 6px / 250px auto no-repeat; }
+}
+
+@media (max-width: 600px) {
+  [data-theme="fiesta"] .hd-ground-rest::before { height: 290px; }
+  [data-theme="fiesta"] .hd-ground-rest::before,
+  [data-theme="fiesta"] .hd-ground-pic { background-size: 110px auto; background-position: left -46px top, center top, right -46px top; }
+  [data-theme="fiesta"] .hd-ground-art { background-size: 122px auto; background-position: right 2px bottom 4px; }
+}

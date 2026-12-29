@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Idea, Recipe, RecipeResponse } from "../../shared/api";
 import { normaliseRecipeBody, normaliseRecipeUrl, recipeSite } from "../../shared/recipe";
 import { LIMITS } from "../../shared/rules";
@@ -16,27 +16,15 @@ import { PhotoField } from "./IdeaForm";
 /** Only links the Worker accepted are ever shown; this check is belt and braces. */
 export const WEB = /^https?:\/\//i;
 
-interface RecipeDialogProps {
-  open: boolean;
-  idea: Idea | null;
-  /** GET address of the recipe. */
-  path: string;
-  onClose: () => void;
-  /** Buttons below the recipe. */
-  actions?: ReactNode;
-}
-
-/** "Recipe": the dish name, the link as a button and the typed text. It loads when opened. */
-export function RecipeDialog({ open, idea, path, onClose, actions }: RecipeDialogProps) {
-  return (
-    <Dialog open={open} onClose={onClose} title={idea?.name ?? ""} actions={actions}>
-      <RecipeBody path={path} />
-    </Dialog>
-  );
-}
-
-function RecipeBody({ path }: { path: string }) {
-  const { state } = useApiData<RecipeResponse>(path);
+/** The link as a button and the typed text. It loads when shown, and again when `version` changes. */
+export function RecipeBody({ path, version }: { path: string; version: number }) {
+  const { state, reload } = useApiData<RecipeResponse>(path);
+  const loaded = useRef(version);
+  useEffect(() => {
+    if (loaded.current === version) return;
+    loaded.current = version;
+    void reload();
+  }, [version, reload]);
   if (state.status === "loading") return <LoadingText />;
   if (state.status === "error") {
     return (

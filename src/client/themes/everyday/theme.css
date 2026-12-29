@@ -1,30 +1,129 @@
-/* Everyday: leaf green ground, white trays with a cobalt rim, green for your own dishes. */
+/* Banana leaf: calamansi and chili on a banana leaf, torn paper cards. Also the look of Kitchen, Admin and every page that is not a party. */
+
+@font-face {
+  font-family: "Averia Sans Libre";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/averia-sans-libre-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Averia Sans Libre";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/averia-sans-libre-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Averia Serif Libre";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/averia-serif-libre-latin-700-normal.woff2") format("woff2");
+}
+
 [data-theme="everyday"] {
-  --hd-ground: #cfe0c3;
-  --hd-ground-color: #cfe0c3;
-  --hd-on-ground: #17243f;
-  --hd-on-ground-muted: #3f4c3c;
-  --hd-on-ground-shadow: none;
-  --hd-link-on-ground: #1e3fa0;
-  --hd-surface: #ffffff;
-  --hd-ink: #17243f;
-  --hd-ink-muted: #4f5b70;
-  --hd-rim: #1e3fa0;
-  --hd-line: #d5dce8;
-  --hd-input-line: #7e8aa3;
-  --hd-primary: #1e3fa0;
-  --hd-primary-hover: #152d76;
+  --hd-ground-color: #f3f7f0;
+  --hd-on-ground: #17301f;
+  --hd-on-ground-muted: #43594a;
+  --hd-on-ground-strong: #17301f;
+  --hd-link-on-ground: #1f5a33;
+  --hd-tab-line: #b3271b;
+  --hd-surface: #fffffd;
+  --hd-ink: #17301f;
+  --hd-ink-muted: #43594a;
+  --hd-accent: #1f5a33;
+  --hd-accent-ink: #ffffff;
+  --hd-line: #c5d6c1;
+  --hd-field: #eef4e8;
+  --hd-input-line: #6d8272;
+  --hd-primary: #b3271b;
+  --hd-primary-hover: #921f16;
   --hd-primary-ink: #ffffff;
-  --hd-card: #e4eaf7;
-  --hd-card-fold: #c5d1ec;
-  --hd-card-ink: #17243f;
-  --hd-mine: #1d6b45;
-  --hd-mine-fold: #124a2f;
+  --hd-card: #e3ecda;
+  --hd-card-ink: #17301f;
+  --hd-mine: #1f5a33;
   --hd-mine-ink: #ffffff;
-  --hd-mine-row: #e1f1e5;
-  --hd-open-line: #7e8aa3;
+  --hd-mine-row: #e2f1cd;
+  --hd-open-line: #6d8272;
   --hd-danger: #b3261e;
-  --hd-focus: #17243f;
+  --hd-focus: #17301f;
   --hd-focus-halo: #ffffff;
-  --hd-bottom-space: 48px;
+  --hd-font: "Averia Sans Libre", "Trebuchet MS", system-ui, sans-serif;
+  --hd-font-heading: "Averia Serif Libre", "Trebuchet MS", system-ui, sans-serif;
+  --hd-heading-weight: 700;
+  --hd-heading-style: normal;
+  --hd-button-radius: 5px 24px 7px 22px;
+  --hd-tag-radius: 3px 18px 3px 18px;
+  --hd-chosen-radius: 4px 22px 4px 22px;
+  --hd-paper-image: url("./paper-1.webp");
+  --hd-paper-slice: 120 fill;
+  --hd-paper-repeat: stretch;
+  --hd-paper-shadow: drop-shadow(0 7px 9px rgba(8, 40, 20, 0.28));
+
+  /* Sizes that differ from shared.css. */
+  --hd-size-title: 72px;
+  --hd-size-course: 31px;
+  --hd-size-dish: 22px;
+  --hd-size-body: 18px;
+  --hd-size-small: 16.5px;
+  --hd-size-lead: 20.5px;
+  --hd-line-body: 1.4;
+  --hd-paper-border: 46px;
+  --hd-paper-width: 46px;
+  --hd-paper-inset: 44px;
+  --hd-mine-out: 28px;
+  --hd-head-gap: 88px;
+  --hd-lift: 150px;
+  --hd-scrim: rgba(9, 30, 16, 0.58);
+}
+
+@media (max-width: 1100px) {
+  [data-theme="everyday"] {
+    --hd-size-title: 55px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-theme="everyday"] {
+    --hd-size-lead: 18px;
+    --hd-size-title: 43px;
+    --hd-size-course: 27px;
+    --hd-size-dish: 20.5px;
+    --hd-paper-border: 28px;
+    --hd-paper-width: 34px;
+    --hd-paper-inset: 30px;
+    --hd-mine-out: 18px;
+    --hd-head-gap: 88px;
+    --hd-lift: 96px;
+  }
+}
+
+/* The three torn papers take turns. */
+[data-theme="everyday"] .hd-course:nth-of-type(3n + 2) { --hd-paper-image: url("./paper-2.webp"); }
+[data-theme="everyday"] .hd-course:nth-of-type(3n + 3) { --hd-paper-image: url("./paper-3.webp"); }
+
+/* The leaf is taller than the screen: it scrolls in with the page and then stays (see ground.css). */
+[data-theme="everyday"] .hd-ground-pic {
+  --hd-pic-height: 106.8vw;
+  background: url("./leaf-wide.webp") top center / cover no-repeat;
+}
+[data-theme="everyday"] .hd-ground-art[data-art="party"] {
+  background: url("./art-party.webp") right 20px bottom 82px / 500px auto no-repeat;
+}
+[data-theme="everyday"] .hd-ground-art[data-art="kitchen"] {
+  background: url("./art-kitchen.webp") right 8px bottom 14px / 520px auto no-repeat;
+}
+
+@media (max-width: 1100px) {
+  [data-theme="everyday"] .hd-ground-art[data-art="party"] { background-size: 300px auto; background-position: right 10px bottom 40px; }
+  [data-theme="everyday"] .hd-ground-art[data-art="kitchen"] { background-size: 330px auto; background-position: right 6px bottom 10px; }
+}
+
+@media (max-width: 600px) {
+  [data-theme="everyday"] .hd-ground-pic { --hd-pic-height: 282vw; background-image: url("./leaf-phone.webp"); }
+  [data-theme="everyday"] .hd-ground-art[data-art="party"] { background-size: 156px auto; background-position: right -14px bottom 14px; }
+  [data-theme="everyday"] .hd-ground-art[data-art="kitchen"] { background-size: 168px auto; background-position: right -10px bottom 6px; }
 }

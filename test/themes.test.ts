@@ -1,17 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { SHARED_VARIABLES, THEME_VARIABLES } from "../src/client/themes/contract";
+import balloonsCss from "../src/client/themes/balloons/theme.css?raw";
+import cakeCss from "../src/client/themes/cake/theme.css?raw";
 import christmasCss from "../src/client/themes/christmas/theme.css?raw";
 import everydayCss from "../src/client/themes/everyday/theme.css?raw";
+import fiestaCss from "../src/client/themes/fiesta/theme.css?raw";
+import flowersCss from "../src/client/themes/flowers/theme.css?raw";
+import laidtableCss from "../src/client/themes/laidtable/theme.css?raw";
 import newyearCss from "../src/client/themes/newyear/theme.css?raw";
+import stilllifeCss from "../src/client/themes/stilllife/theme.css?raw";
+import traditionalCss from "../src/client/themes/traditional/theme.css?raw";
+import groundCss from "../src/client/themes/ground.css?raw";
 import sharedCss from "../src/client/themes/shared.css?raw";
 import stylesCss from "../src/client/styles.css?raw";
-import { THEMES } from "../src/shared/rules";
+import { THEMES, type Theme } from "../src/shared/rules";
 
-/** Themes with their own CSS. A theme the API accepts without CSS yet shows in Everyday. */
-const THEME_CSS: Record<string, string> = {
+const THEME_CSS: Record<Theme, string> = {
   everyday: everydayCss,
+  stilllife: stilllifeCss,
+  laidtable: laidtableCss,
+  traditional: traditionalCss,
+  fiesta: fiestaCss,
   christmas: christmasCss,
   newyear: newyearCss,
+  balloons: balloonsCss,
+  cake: cakeCss,
+  flowers: flowersCss,
 };
 
 /** Reads the --hd-* declarations from the theme's [data-theme="<id>"] block. */
@@ -60,8 +74,8 @@ function contrast(a: Rgba, b: Rgba): number {
 }
 
 describe("theme ids", () => {
-  it("only has CSS for themes the API accepts", () => {
-    for (const id of Object.keys(THEME_CSS)) expect(THEMES).toContain(id);
+  it("has CSS for exactly the themes the API accepts", () => {
+    expect(Object.keys(THEME_CSS)).toEqual([...THEMES]);
   });
 });
 
@@ -70,8 +84,18 @@ describe.each(Object.entries(THEME_CSS))("theme %s", (id, css) => {
   const ground = parseColor(vars["--hd-ground-color"] ?? "");
   const color = (name: string) => over(parseColor(vars[name] ?? ""), ground);
 
-  it("defines every contract variable", () => {
-    expect(Object.keys(vars).sort()).toEqual([...THEME_VARIABLES].sort());
+  it("defines every contract variable, and beside them only shared ones", () => {
+    const names = Object.keys(vars);
+    expect(names).toEqual(expect.arrayContaining([...THEME_VARIABLES]));
+    const known = new Set<string>([...THEME_VARIABLES, ...SHARED_VARIABLES]);
+    expect(names.filter((name) => !known.has(name))).toEqual([]);
+  });
+
+  it("styles nothing outside its own theme", () => {
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@font-face\s*\{[^}]*\}/g, "").replace(/@media[^{]*\{/g, "");
+    const selectors = [...rules.matchAll(/([^{}]+)\{/g)].flatMap((match) => (match[1] as string).split(/,(?![^(]*\))/)).map((one) => one.trim());
+    expect(selectors.length).toBeGreaterThan(1);
+    for (const selector of selectors) expect(selector.startsWith(`[data-theme="${id}"]`), selector).toBe(true);
   });
 
   it.each([
@@ -79,33 +103,30 @@ describe.each(Object.entries(THEME_CSS))("theme %s", (id, css) => {
     ["--hd-ink-muted", "--hd-surface"],
     ["--hd-on-ground", "--hd-ground-color"],
     ["--hd-on-ground-muted", "--hd-ground-color"],
+    ["--hd-on-ground-strong", "--hd-ground-color"],
     ["--hd-link-on-ground", "--hd-ground-color"],
-    ["--hd-primary", "--hd-surface"],
     ["--hd-primary-ink", "--hd-primary"],
     ["--hd-primary-ink", "--hd-primary-hover"],
-    ["--hd-primary-ink", "--hd-danger"],
+    ["--hd-accent", "--hd-surface"],
+    ["--hd-accent-ink", "--hd-accent"],
+    ["--hd-ink", "--hd-field"],
+    ["--hd-surface", "--hd-danger"],
     ["--hd-danger", "--hd-surface"],
     ["--hd-card-ink", "--hd-card"],
     ["--hd-mine-ink", "--hd-mine"],
     ["--hd-surface", "--hd-ink"],
-    // Your own dish row: its text and the other cooks' names on the green band.
+    // Your own dish: its text on the green strip.
     ["--hd-ink", "--hd-mine-row"],
     ["--hd-ink-muted", "--hd-mine-row"],
-    ["--hd-card-ink", "--hd-mine-row"],
+    ["--hd-accent", "--hd-mine-row"],
   ])("has readable text: %s on %s", (fg, bg) => {
     expect(contrast(color(fg), color(bg))).toBeGreaterThanOrEqual(4.5);
-  });
-
-  // The tray's edge shows through its rim or, on a dark ground, its white fill.
-  it("has a visible tray edge on the ground", () => {
-    const best = Math.max(contrast(color("--hd-rim"), ground), contrast(color("--hd-surface"), ground));
-    expect(best).toBeGreaterThanOrEqual(3);
   });
 
   it.each([
     ["--hd-input-line", "--hd-surface"],
     ["--hd-open-line", "--hd-surface"],
-    ["--hd-mine", "--hd-mine-row"],
+    ["--hd-ink-muted", "--hd-surface"], // an empty checkbox
   ])("has visible shapes: %s on %s", (fg, bg) => {
     expect(contrast(color(fg), color(bg))).toBeGreaterThanOrEqual(3);
   });
@@ -122,47 +143,13 @@ describe.each(Object.entries(THEME_CSS))("theme %s", (id, css) => {
   });
 });
 
-describe("christmas decoration", () => {
-  const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*)\}\s*$/.exec(christmasCss)?.[1] ?? "";
-
-  it("stops every animation under reduced motion", () => {
-    expect(reduced).toMatch(/\.theme-decor \*,[\s\S]*::before,[\s\S]*::after\s*\{\s*animation: none !important;/);
+describe("the ground", () => {
+  it("does not move by itself in any theme", () => {
+    for (const css of [groundCss, ...Object.values(THEME_CSS)]) expect(css).not.toMatch(/@keyframes|\banimation|\btransition/);
   });
 
-  it("hides the snow and rests Santa under reduced motion", () => {
-    expect(reduced).toMatch(/\.xmas-snow\s*\{\s*display: none;/);
-    expect(reduced).toMatch(/\.xmas-santa\s*\{[^}]*transform: none;/);
-  });
-
-  it("animates only inside the decoration", () => {
-    const animated = [...christmasCss.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{[^}]*\banimation:\s*xmas-/g)].map((m) => (m[1] as string).trim());
-    expect(animated.length).toBeGreaterThan(0);
-    for (const selector of animated) expect(selector).toMatch(/^\.xmas-/);
-  });
-});
-
-describe("new year decoration", () => {
-  const css = newyearCss.replace(/\/\*[\s\S]*?\*\//g, "");
-  const reduced = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*)\}\s*$/.exec(css)?.[1] ?? "";
-
-  it("stops every animation under reduced motion", () => {
-    expect(reduced).toMatch(/\.theme-decor \*,[\s\S]*::before,[\s\S]*::after\s*\{\s*animation: none !important;/);
-  });
-
-  it("animates only inside the decoration", () => {
-    const animated = [...css.matchAll(/([^{}]+)\{[^}]*\banimation(?:-name)?:(?!\s*none)/g)].map((m) => (m[1] as string).trim());
-    expect(animated.length).toBeGreaterThan(0);
-    for (const selector of animated) expect(selector).toMatch(/^\.ny-/);
-  });
-
-  it("animates only transform and opacity", () => {
-    const keyframes = [...css.matchAll(/@keyframes [\w-]+\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)].map((m) => m[1] as string);
-    expect(keyframes.length).toBeGreaterThan(0);
-    for (const frames of keyframes) {
-      const properties = [...frames.matchAll(/([\w-]+)\s*:/g)].map((m) => m[1] as string);
-      expect(properties.length).toBeGreaterThan(0);
-      for (const property of properties) expect(["transform", "opacity"]).toContain(property);
-    }
+  it("can never be clicked", () => {
+    expect(groundCss).toMatch(/\.hd-ground\s*\{[^}]*pointer-events: none;/);
   });
 });
 

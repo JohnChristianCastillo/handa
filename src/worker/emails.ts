@@ -17,7 +17,7 @@ const TIME_ZONE = "Europe/Brussels";
 
 // Emails cannot read the app's theme files; these are the Everyday theme's
 // --hd-primary, --hd-primary-ink and --hd-ink values (a test keeps them equal).
-export const EMAIL_COLOURS = { primary: "#1e3fa0", primaryInk: "#ffffff", ink: "#17243f" };
+export const EMAIL_COLOURS = { primary: "#b3271b", primaryInk: "#ffffff", ink: "#17301f" };
 const BUTTON = EMAIL_COLOURS.primary;
 const ON_BUTTON = EMAIL_COLOURS.primaryInk;
 const INK = EMAIL_COLOURS.ink;

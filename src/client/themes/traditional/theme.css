@@ -1,0 +1,116 @@
+/* Traditional Filipino: rice cakes on a bilao, a woven banig, cards of embroidered pina cloth. */
+
+@font-face {
+  font-family: "Alegreya Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/alegreya-sans-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Alegreya Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/alegreya-sans-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Alegreya";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("/fonts/alegreya-latin-800-normal.woff2") format("woff2");
+}
+
+[data-theme="traditional"] {
+  --hd-ground-color: #e6d3a3;
+  --hd-on-ground: #2c1a12;
+  --hd-on-ground-muted: #4a3526;
+  --hd-on-ground-strong: #2c1a12;
+  --hd-link-on-ground: #7d1746;
+  --hd-tab-line: #7d1746;
+  --hd-surface: #fdf8ea;
+  --hd-ink: #2c1a12;
+  --hd-ink-muted: #5b4636;
+  --hd-accent: #7d1746;
+  --hd-accent-ink: #ffffff;
+  --hd-line: #e0d2ac;
+  --hd-field: #f4ead0;
+  --hd-input-line: #8f7a55;
+  --hd-primary: #7d1746;
+  --hd-primary-hover: #661239;
+  --hd-primary-ink: #ffffff;
+  --hd-card: #efe3c4;
+  --hd-card-ink: #2c1a12;
+  --hd-mine: #1f6b3a;
+  --hd-mine-ink: #ffffff;
+  --hd-mine-row: #e2f1cd;
+  --hd-open-line: #8f7a55;
+  --hd-danger: #b3261e;
+  --hd-focus: #2c1a12;
+  --hd-focus-halo: #ffffff;
+  --hd-font: "Alegreya Sans", "Trebuchet MS", system-ui, sans-serif;
+  --hd-font-heading: "Alegreya", "Trebuchet MS", system-ui, sans-serif;
+  --hd-heading-weight: 800;
+  --hd-heading-style: normal;
+  --hd-button-radius: 5px 24px 7px 22px;
+  --hd-tag-radius: 3px 18px 3px 18px;
+  --hd-chosen-radius: 4px 22px 4px 22px;
+  --hd-paper-image: url("./cloth.webp");
+  --hd-paper-slice: 120 fill;
+  --hd-paper-repeat: round;
+  --hd-paper-shadow: drop-shadow(0 7px 9px rgba(70, 40, 10, 0.38));
+
+  /* Sizes that differ from shared.css. */
+  --hd-size-title: 80px;
+  --hd-size-course: 34px;
+  --hd-size-dish: 23px;
+  --hd-size-body: 19.5px;
+  --hd-size-small: 18px;
+  --hd-size-lead: 22.0px;
+  --hd-line-body: 1.4;
+  --hd-paper-border: 46px;
+  --hd-paper-width: 58px;
+  --hd-paper-inset: 46px;
+  --hd-mine-out: 14px;
+  --hd-head-gap: 64px;
+  --hd-lift: 40px;
+  --hd-scrim: rgba(44, 26, 12, 0.55);
+}
+
+@media (max-width: 1100px) {
+  [data-theme="traditional"] {
+    --hd-size-title: 61px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-theme="traditional"] {
+    --hd-size-lead: 19.5px;
+    --hd-size-title: 49px;
+    --hd-size-course: 29px;
+    --hd-size-dish: 21px;
+    --hd-paper-border: 28px;
+    --hd-paper-width: 40px;
+    --hd-paper-inset: 34px;
+    --hd-mine-out: 10px;
+    --hd-head-gap: 64px;
+    --hd-lift: 46px;
+  }
+}
+
+[data-theme="traditional"] .hd-ground { background: url("./mat-plain.webp") 0 0 / 240px; }
+[data-theme="traditional"] .hd-ground-pic { position: static; height: 100%; background: url("./mat.webp") top center / 720px; }
+[data-theme="traditional"] .hd-ground-art { background: url("./art.webp") right 48px bottom 20px / 350px auto no-repeat; filter: drop-shadow(8px 12px 10px rgba(60, 34, 8, 0.5)); }
+
+@media (max-width: 1100px) {
+  [data-theme="traditional"] .hd-ground-art { background-size: 250px auto; background-position: right 20px bottom 16px; }
+}
+
+@media (max-width: 600px) {
+  [data-theme="traditional"] .hd-ground { background-size: 170px; }
+  [data-theme="traditional"] .hd-ground-pic { background-size: 510px; }
+  [data-theme="traditional"] .hd-ground-art { background-size: 136px auto; background-position: right -18px bottom 8px; }
+}

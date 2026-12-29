@@ -1,41 +1,66 @@
 // The theme variable contract. Every theme defines all of these on
 // [data-theme="<id>"], and components style themselves only through them.
+// The pictures behind the page are not variables: see ground.css.
 export const THEME_VARIABLES = [
-  "--hd-ground", // page background (may be a gradient)
-  "--hd-ground-color", // solid colour behind --hd-ground, also the browser chrome
+  "--hd-ground-color", // solid colour behind the art, also the browser chrome
   "--hd-on-ground", // text placed directly on the ground
   "--hd-on-ground-muted", // secondary text on the ground
-  "--hd-on-ground-shadow", // shadow for text on the ground ("none" when not needed)
+  "--hd-on-ground-strong", // the "Still open" sentence
   "--hd-link-on-ground", // links on the ground
-  "--hd-surface", // trays, dialogs, inputs, buttons on the ground
-  "--hd-ink", // text on surfaces
-  "--hd-ink-muted", // secondary text on surfaces
-  "--hd-rim", // tray rim
-  "--hd-line", // rule between dishes in a tray
-  "--hd-input-line", // border of inputs, checkboxes and quiet buttons
+  "--hd-tab-line", // line under the current tab
+  "--hd-surface", // the paper of cards and dialogs
+  "--hd-ink", // text on the paper
+  "--hd-ink-muted", // secondary text on the paper
+  "--hd-accent", // headings on the paper, the current area, chosen buttons
+  "--hd-accent-ink", // text on --hd-accent
+  "--hd-line", // thin rules and the line under text buttons
+  "--hd-field", // fill of inputs
+  "--hd-input-line", // border of inputs, checkboxes and buttons with a border
   "--hd-primary", // main buttons
   "--hd-primary-hover", // --hd-primary when hovered or pressed
-  "--hd-primary-ink", // text on --hd-primary and --hd-danger
-  "--hd-card", // place card: someone else makes it
-  "--hd-card-fold", // its back half, seen over the fold
+  "--hd-primary-ink", // text on --hd-primary
+  "--hd-card", // name tag: someone else makes it
   "--hd-card-ink", // text on --hd-card
-  "--hd-mine", // place card: you make it
-  "--hd-mine-fold",
+  "--hd-mine", // name tag: you make it; also a ticked box
   "--hd-mine-ink",
-  "--hd-mine-row", // band across the whole row of a dish you make
+  "--hd-mine-row", // strip across the whole row of a dish you make
   "--hd-open-line", // dashed outline of "Nobody yet"
-  "--hd-danger", // errors and destructive actions (text on surfaces and button fill)
+  "--hd-danger", // errors and destructive actions (text on the paper)
   "--hd-focus", // focus outline
   "--hd-focus-halo", // ring between element and focus outline
-  "--hd-bottom-space", // empty space below the content (room for bottom decoration)
+  "--hd-font",
+  "--hd-font-heading",
+  "--hd-heading-weight",
+  "--hd-heading-style",
+  "--hd-button-radius", // main buttons
+  "--hd-tag-radius", // name tags
+  "--hd-chosen-radius", // the current area and chosen buttons
+  "--hd-paper-image", // edge of the cards, a border-image source ("none" for no cards)
+  "--hd-paper-slice",
+  "--hd-paper-repeat",
+  "--hd-paper-shadow",
 ] as const;
 
 export type ThemeVariable = (typeof THEME_VARIABLES)[number];
 
-// Shared tokens: the same for every theme, defined on :root in themes/shared.css.
-// Values that differ on phones are redefined there below 600px.
+// Shared tokens: sizes and spacing, defined on :root in themes/shared.css.
+// A theme may set its own value where its typeface or paper needs it.
 export const SHARED_VARIABLES = [
-  "--hd-font",
+  "--hd-paper-border", // room between the edge of a card and its text
+  "--hd-paper-width", // how wide the drawn edge is
+  "--hd-paper-inset", // the plain fill stops this far from the edge, in total
+  "--hd-mine-out", // how far the green strip reaches into the edge
+  "--hd-lift", // how far the ground reaches above the first card
+  "--hd-head-gap", // between the tabs and the first card, room for the header art
+  "--hd-head-measure", // the title keeps clear of the header art
+  "--hd-title-space", // above a page title
+  "--hd-dish-room", // a dish keeps this much beside the name tags; otherwise they go below
+  "--hd-column-gap",
+  "--hd-list-max", // widest single column of cards
+  "--hd-theme-tile", // a picture in the theme picker, at least
+  "--hd-control-radius",
+  "--hd-check-radius",
+  "--hd-field-line", // line under an input
   "--hd-size-title",
   "--hd-size-course",
   "--hd-size-dish",
@@ -49,13 +74,6 @@ export const SHARED_VARIABLES = [
   "--hd-line-heading",
   "--hd-line-body",
   "--hd-tracking-title",
-  "--hd-tray-radius",
-  "--hd-tray-rim",
-  "--hd-tray-pad",
-  "--hd-control-radius",
-  "--hd-card-radius",
-  "--hd-card-fold-width",
-  "--hd-card-min",
   "--hd-line-width",
   "--hd-dash-width",
   "--hd-focus-width",
@@ -66,6 +84,7 @@ export const SHARED_VARIABLES = [
   "--hd-page-max",
   "--hd-page-pad",
   "--hd-dialog-max",
+  "--hd-window-max", // the dish window, two columns on wide screens
   "--hd-measure", // longest line of a typed recipe
   "--hd-course-gap",
   "--hd-dish-pad",
@@ -77,7 +96,6 @@ export const SHARED_VARIABLES = [
   "--hd-space-4",
   "--hd-space-5",
   "--hd-space-6",
-  "--hd-dialog-shadow",
   "--hd-scrim",
   "--hd-plate-size", // dish photo in the row: a small enamel plate
   "--hd-plate-rim", // rim of the plate and of the large photo

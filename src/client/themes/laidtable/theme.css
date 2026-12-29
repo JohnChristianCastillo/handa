@@ -1,0 +1,159 @@
+/* Laid table: every dish is a plate on blue linen, seen from above. A stitched ring is a place nobody has taken yet. */
+
+@font-face {
+  font-family: "Overlock";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/overlock-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Overlock";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/overlock-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Overlock";
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url("/fonts/overlock-latin-900-normal.woff2") format("woff2");
+}
+
+[data-theme="laidtable"] {
+  --hd-ground-color: #a5c0c7;
+  --hd-on-ground: #132838;
+  --hd-on-ground-muted: #162f40;
+  --hd-on-ground-strong: #132838;
+  --hd-link-on-ground: #132838;
+  --hd-tab-line: #fbfaf4;
+  --hd-surface: #faf8f3;
+  --hd-ink: #132838;
+  --hd-ink-muted: #3b5060;
+  --hd-accent: #132838;
+  --hd-accent-ink: #ffffff;
+  --hd-line: #c9d3d8;
+  --hd-field: #ffffff;
+  --hd-input-line: #52697a;
+  --hd-primary: #132838;
+  --hd-primary-hover: #0f202d;
+  --hd-primary-ink: #ffffff;
+  --hd-card: #dbe6ea;
+  --hd-card-ink: #132838;
+  --hd-mine: #93c49b;
+  --hd-mine-ink: #10241a;
+  --hd-mine-row: #d9ebd6;
+  --hd-open-line: #52697a;
+  --hd-danger: #b3261e;
+  --hd-focus: #132838;
+  --hd-focus-halo: #ffffff;
+  --hd-font: "Overlock", "Trebuchet MS", system-ui, sans-serif;
+  --hd-font-heading: "Overlock", "Trebuchet MS", system-ui, sans-serif;
+  --hd-heading-weight: 900;
+  --hd-heading-style: normal;
+  --hd-button-radius: 24px 22px 25px 21px;
+  --hd-tag-radius: 20px;
+  --hd-chosen-radius: 24px;
+  --hd-paper-image: url("./napkin.webp");
+  --hd-paper-slice: 88 fill;
+  --hd-paper-repeat: stretch;
+  --hd-paper-shadow: drop-shadow(6px 10px 9px rgba(20, 44, 64, 0.38));
+
+  /* Sizes that differ from shared.css. */
+  --hd-size-title: 80px;
+  --hd-size-course: 36px;
+  --hd-size-dish: 24px;
+  --hd-size-body: 20px;
+  --hd-size-small: 18px;
+  --hd-size-lead: 23px;
+  --hd-line-body: 1.4;
+  --hd-paper-border: 44px;
+  --hd-paper-width: 44px;
+  --hd-paper-inset: 34px;
+  --hd-mine-out: 20px;
+  --hd-head-gap: 34px;
+  --hd-lift: 0px;
+  --hd-scrim: rgba(16, 36, 52, 0.52);
+}
+
+@media (max-width: 1100px) {
+  [data-theme="laidtable"] {
+    --hd-size-title: 61px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-theme="laidtable"] {
+    --hd-size-lead: 20px;
+    --hd-size-title: 47px;
+    --hd-size-course: 31px;
+    --hd-size-dish: 21.5px;
+    --hd-paper-border: 26px;
+    --hd-paper-width: 26px;
+    --hd-paper-inset: 20px;
+    --hd-mine-out: 12px;
+    --hd-head-gap: 28px;
+    --hd-lift: 0px;
+    --hd-paper-slice: 52 fill;
+  }
+}
+
+/* Linen all over, with the shadow of a branch that stays in place while the page scrolls. */
+[data-theme="laidtable"] .hd-ground { background: url("./linen.webp") 0 0 / 512px; }
+[data-theme="laidtable"] .hd-ground-rest { top: 0; }
+[data-theme="laidtable"] .hd-ground-pic { --hd-pic-height: 125vw; background: url("./shadows.webp") top right / cover no-repeat; }
+[data-theme="laidtable"] .on-ground a.hd-tab[aria-current] { text-decoration-style: dashed; }
+[data-theme="laidtable"] .hd-me-plate { border: 0; background: url("./plate-a.webp") center / 112% no-repeat; filter: drop-shadow(3px 4px 3px rgba(20, 44, 64, 0.4)); }
+
+/* Ticks: a stitched ring, and a green plate once you have it. */
+[data-theme="laidtable"] .hd-input { border: 2px solid var(--hd-input-line); border-radius: 12px 14px 11px 13px; }
+[data-theme="laidtable"] .hd-item-box { border: 2.4px dashed #3d5a70; border-radius: 50%; background: none; }
+[data-theme="laidtable"] .hd-item-check[aria-checked="true"] .hd-item-box { border-color: transparent; background: url("./plate-mine.webp") center / 124% no-repeat; }
+
+/* The dishes of a course: plates side by side, straight on the cloth. */
+[data-theme="laidtable"] .hd-course--dishes { border: 0; border-image: none; background: none; filter: none; }
+[data-theme="laidtable"] .hd-course--dishes > .hd-tray:not(.hd-tray--ordering) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 26px; margin-top: 10px; }
+[data-theme="laidtable"] .hd-course--dishes .hd-tray--ordering { background: var(--hd-surface); padding: 6px 20px; border-radius: 6px; filter: var(--hd-paper-shadow); }
+/* A dish is a grid of its own: name and cooks on the plate, note and button under it. */
+[data-theme="laidtable"] .hd-course--dishes .hd-dish--party { display: grid; position: relative; isolation: isolate; align-self: start; grid-template: 1fr auto auto 1fr auto auto / minmax(0, 1fr); justify-items: center; gap: 0; margin: 0; padding: 0; border: 0; border-image: none; text-align: center; }
+[data-theme="laidtable"] .hd-dish--party::before { content: ""; z-index: -1; grid-area: 1 / 1 / 5 / 2; width: 100%; aspect-ratio: 1; background: url("./plate-a.webp") center / 110% no-repeat; filter: drop-shadow(9px 13px 9px rgba(20, 44, 64, 0.46)); }
+[data-theme="laidtable"] .hd-dish--party:nth-child(even)::before { background-image: url("./plate-b.webp"); }
+[data-theme="laidtable"] .hd-dish--party.hd-dish--mine::before { background-image: url("./plate-mine.webp"); }
+[data-theme="laidtable"] .hd-dish--party.hd-dish--open::before { background: url("./ring.svg") center / 100% no-repeat; filter: none; }
+[data-theme="laidtable"] .hd-dish--party :is(.hd-dish-main, .hd-dish-main > div, .hd-dish-actions) { display: contents; }
+[data-theme="laidtable"] .hd-dish--party .hd-dish-name { grid-area: 2 / 1; max-width: 66%; font-weight: 900; font-size: 26px; line-height: 1.05; }
+[data-theme="laidtable"] .hd-dish--party .hd-places { grid-area: 3 / 1; flex-direction: row; justify-content: center; gap: 0 5px; max-width: 66%; margin-top: 5px; }
+[data-theme="laidtable"] .hd-dish--party .hd-place { min-width: 0; padding: 0; border: 0; background: none; color: var(--hd-ink); font-weight: 400; font-size: 21px; line-height: 1.15; }
+[data-theme="laidtable"] .hd-dish--party .hd-place + .hd-place::before { content: "and "; font-weight: 400; }
+[data-theme="laidtable"] .hd-dish--party .hd-place--mine { font-weight: 900; }
+[data-theme="laidtable"] .hd-dish--party .hd-dish-note { grid-area: 5 / 1; margin: 12px 0 0; color: #162f40; font-size: 18.5px; }
+[data-theme="laidtable"] .hd-dish--party .hd-btn--primary { grid-area: 6 / 1; margin-top: 8px; }
+/* The photo lies on the rim of the plate. */
+[data-theme="laidtable"] .hd-dish--party .hd-plate { grid-area: 1 / 1; z-index: 2; align-self: start; width: 58px; height: 58px; margin-top: 3%; border: 2px solid var(--hd-surface); }
+/* The whole plate opens the dish window; ingredients and recipe are in there. */
+[data-theme="laidtable"] .hd-dish--party .hd-dish-more { grid-area: 1 / 1 / 5 / 2; z-index: 1; width: 100%; height: 100%; border-radius: 50%; font-size: 0; }
+[data-theme="laidtable"] .hd-dish--party .hd-dish-shortcut { display: none; }
+[data-theme="laidtable"] .hd-course--dishes .hd-empty { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: 0; color: var(--hd-ink); }
+[data-theme="laidtable"] .hd-course--dishes .hd-empty > :first-child { display: grid; place-items: center; aspect-ratio: 1; padding: 0 17%; background: url("./ring.svg") center / 100% no-repeat; text-align: center; }
+
+@media (max-width: 1000px) {
+  [data-theme="laidtable"] .hd-courses { max-width: 640px; }
+}
+
+@media (min-width: 1001px) {
+  [data-theme="laidtable"] .hd-courses { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px 72px; }
+  [data-theme="laidtable"] .hd-courses > .hd-course { margin: 0; }
+}
+
+@media (max-width: 600px) {
+  [data-theme="laidtable"] .hd-ground { background-size: 340px; }
+  [data-theme="laidtable"] .hd-ground-pic { --hd-pic-height: 260vw; }
+  [data-theme="laidtable"] .hd-course--dishes > .hd-tray:not(.hd-tray--ordering) { gap: 10px 14px; margin-top: 8px; }
+  [data-theme="laidtable"] .hd-dish--party .hd-dish-name { font-size: 20.5px; }
+  [data-theme="laidtable"] .hd-dish--party .hd-place { font-size: 17.5px; }
+  [data-theme="laidtable"] .hd-dish--party .hd-dish-note { font-size: 16.5px; line-height: 1.2; }
+}

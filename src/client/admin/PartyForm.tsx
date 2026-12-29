@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import type { Party } from "../../shared/api";
-import { DEFAULT_LOCK_BEFORE_MS, LIMITS, THEMES, type Theme } from "../../shared/rules";
+import { DEFAULT_LOCK_BEFORE_MS, LIMITS, type Theme } from "../../shared/rules";
 import { t } from "../i18n";
 import { brusselsParts } from "../../shared/dates";
 import { formatWhen, fromBrussels } from "../lib/dates";
 import { useNow } from "../lib/useApiData";
-import { SelectField, TextField } from "../components/Field";
+import { TextField } from "../components/Field";
+import { ThemePicker } from "./ThemePicker";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -22,8 +23,6 @@ interface PartyFormProps {
   /** Returns an error to show, or null when saved. */
   onSubmit: (values: PartyValues) => Promise<string | null>;
 }
-
-const THEME_OPTIONS = THEMES.map((theme) => ({ value: theme, label: t(`theme.${theme}`) }));
 
 /** Name, date and time in Brussels, lock hours with the resulting time, theme. */
 export function PartyForm({ party, submitLabel, onSubmit }: PartyFormProps) {
@@ -69,7 +68,7 @@ export function PartyForm({ party, submitLabel, onSubmit }: PartyFormProps) {
         error={lockAt !== null && lockAt <= now ? t("partyForm.lockPast") : undefined}
         onChange={(e) => setLockHours(e.target.value)}
       />
-      <SelectField label={t("partyForm.theme")} value={theme} options={THEME_OPTIONS} onChange={(e) => setTheme(e.target.value as Theme)} />
+      <ThemePicker value={theme} onChange={setTheme} />
       {error ? (
         <p className="hd-form-error" role="alert">
           {error}

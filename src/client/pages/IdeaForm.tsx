@@ -3,11 +3,11 @@ import { COURSES, LIMITS, type Course } from "../../shared/rules";
 import { t } from "../i18n";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "../components/Field";
 import { PhotoButton } from "../components/Photo";
-import { recipeLines } from "../lib/ingredients";
+import { EMPTY_ROW, lengthError, NO_LIST, readUnread, rowsToSave, rowsWithoutName, type IngredientRow } from "../lib/ingredientRows";
+import { addRecipeLines } from "../lib/ingredients";
 import { pastedImage } from "../lib/paste";
 import { canReadClipboard, isTextField, preparePhoto, readClipboardImage, type PreparedPhoto } from "../lib/photo";
-import { EMPTY_ROW, focusRow, IngredientsPart, rowsToSave, rowsWithoutName, type IngredientRow } from "./IngredientRows";
-import { lengthError } from "./PasteList";
+import { focusRow, IngredientsPart } from "./IngredientRows";
 
 export interface IdeaValues {
   name: string;
@@ -53,6 +53,7 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
   // Rows with an amount but no ingredient.
   const [rowErrors, setRowErrors] = useState<ReadonlySet<number>>(new Set());
   const rowsId = useId();
+  const [list, setList] = useState(NO_LIST);
   // The full lines of a pasted list, for the recipe.
   const [recipeText, setRecipeText] = useState("");
   const [toRecipe, setToRecipe] = useState(true);
@@ -63,31 +64,39 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
     focusRow(rowsId, 0);
   }
 
-  /** The full lines of a list that was read, for the recipe text. */
-  function keepLines(text: string) {
-    const lines = recipeLines(text);
-    setRecipeText((now) => (now ? `${now}\n${lines}` : lines));
-  }
-
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (preparing) return;
-    const missing = rowsWithoutName(values.ingredients);
+    setFormError(null);
+    // A list still in the paste field is read first. What it gives is used below, because the state follows later.
+    const read = readUnread(values.ingredients, list, "dish");
+    const ingredients = read?.rows ?? values.ingredients;
+    const lines = read?.found && list.box ? addRecipeLines(recipeText, list.box.text) : recipeText;
+    if (read) {
+      setValues((now) => ({ ...now, ingredients }));
+      setList(read.list);
+      setRecipeText(lines);
+    } else setList((now) => ({ ...now, notice: null }));
+    const missing = rowsWithoutName(ingredients);
     if (!values.name.trim()) setNameError(t("idea.nameRequired"));
     setRowErrors(missing);
-    if (!values.name.trim() || missing.size > 0 || values.ingredients.some((row) => lengthError(row))) return;
+    if (read?.mustCheck) return;
+    if (!values.name.trim() || missing.size > 0 || ingredients.some((row) => lengthError(row))) return;
     setBusy(true);
     const error = await onSubmit({
       ...values,
       name: values.name.trim(),
       note: values.note.trim(),
-      ingredients: rowsToSave(values.ingredients),
+      ingredients: rowsToSave(ingredients),
       // The tick sits in the ingredients part: closed, it does not apply.
-      recipe: toRecipe && recipeText && values.ingredients.length > 0 ? recipeText : null,
+      recipe: toRecipe && lines && ingredients.length > 0 ? lines : null,
     });
     setBusy(false);
     setFormError(error);
   }
+
+  // Also without rows while the paste field is open, so its text never disappears from sight.
+  const showIngredients = values.ingredients.length > 0 || list.box !== null;
 
   return (
     <form className="hd-form" onSubmit={submit} noValidate>
@@ -148,12 +157,12 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
           }}
         />
       ) : null}
-      {withClaim && values.ingredients.length === 0 ? (
+      {withClaim && !showIngredients ? (
         <button type="button" className="hd-btn hd-btn--text hd-open-part" onClick={openIngredients}>
           {t("idea.ingredients")}
         </button>
       ) : null}
-      {withClaim && values.ingredients.length > 0 ? (
+      {withClaim && showIngredients ? (
         <IngredientsPart
           id={rowsId}
           label={t("idea.ingredients")}
@@ -162,10 +171,12 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
           onChange={(change) => setValues((now) => ({ ...now, ingredients: change(now.ingredients) }))}
           missing={rowErrors}
           onMissing={setRowErrors}
+          list={list}
+          onList={setList}
           holder="dish"
           withHave
           names={names}
-          onRead={keepLines}
+          onRead={(text) => setRecipeText((now) => addRecipeLines(now, text))}
         >
           {recipeText ? (
             <CheckboxField

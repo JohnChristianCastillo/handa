@@ -1,39 +1,12 @@
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, type ReactNode } from "react";
 import { LIMITS } from "../../shared/rules";
 import { t } from "../i18n";
 import { Suggestions } from "../components/Field";
-import { putBack, readPasted, type PastedRow } from "../lib/ingredients";
-import { lengthError, pasteListHandler, PasteBox, ReadSummary, RowNotes, type ListHolder } from "./PasteList";
-
-export interface IngredientRow {
-  /** The ingredient this row already is, when editing a recipe. */
-  id?: string;
-  name: string;
-  amount: string;
-  have: boolean;
-  /** From a pasted list: words cut from the name. */
-  leftOut?: string;
-  /** From a pasted list: already on the list, so not added unless the person says so. */
-  duplicate?: boolean;
-}
-
-export const EMPTY_ROW: IngredientRow = { name: "", amount: "", have: false };
+import { EMPTY_ROW, hasUnread, lengthError, maxRows, readList, type IngredientRow, type ListHolder, type PastedList } from "../lib/ingredientRows";
+import { putBack, type PastedRow } from "../lib/ingredients";
+import { pasteListHandler, PasteBox, ReadSummary, RowNotes } from "./PasteList";
 
 const asPasted = (row: IngredientRow): PastedRow => ({ ...row, leftOut: row.leftOut ?? "", duplicate: row.duplicate ?? false });
-
-const isFilled = (row: IngredientRow) => row.name.trim() !== "" || row.amount.trim() !== "";
-
-/** The rows as they are saved: trimmed, without empty ones and without the duplicates nobody asked for. */
-export function rowsToSave(rows: readonly IngredientRow[]): IngredientRow[] {
-  return rows
-    .filter((row) => row.name.trim() && !row.duplicate)
-    .map(({ id, name, amount, have }) => ({ ...(id ? { id } : {}), name: name.trim(), amount: amount.trim(), have }));
-}
-
-/** The places of rows with an amount but no ingredient. */
-export function rowsWithoutName(rows: readonly IngredientRow[]): Set<number> {
-  return new Set(rows.flatMap((row, index) => (!row.name.trim() && row.amount.trim() ? [index] : [])));
-}
 
 /** Puts the cursor in a row's ingredient field once it is there. */
 export function focusRow(id: string, index: number) {
@@ -51,6 +24,9 @@ interface IngredientsPartProps {
   /** Rows to mark as missing their ingredient. */
   missing: ReadonlySet<number>;
   onMissing: (missing: ReadonlySet<number>) => void;
+  /** The "Paste a list" field and what reading left aside; kept by the form, so saving can read it too. */
+  list: PastedList;
+  onList: (list: PastedList) => void;
   /** What the rows belong to, and how many it can hold. */
   holder: ListHolder;
   /** Shows "Already have it" on every row. */
@@ -72,6 +48,8 @@ export function IngredientsPart({
   onChange,
   missing,
   onMissing,
+  list,
+  onList,
   holder,
   withHave,
   names,
@@ -79,10 +57,13 @@ export function IngredientsPart({
   children,
 }: IngredientsPartProps) {
   const namesId = useId();
-  // A pasted list: the field is open, and what reading left aside.
-  const [pasting, setPasting] = useState(false);
-  const [summary, setSummary] = useState<{ headings: string[]; notFitting: number } | null>(null);
-  const max = holder === "recipe" ? LIMITS.ingredientsPerRecipe : LIMITS.ingredientsPerDish;
+  const { box, summary, notice } = list;
+  const noticeId = useId();
+
+  // The button to save is further down, so the form may show another part of itself.
+  useEffect(() => {
+    if (notice) document.getElementById(noticeId)?.scrollIntoView({ block: "center" });
+  }, [notice, noticeId]);
 
   function setRow(index: number, row: IngredientRow) {
     onChange((now) => now.map((old, i) => (i === index ? row : old)));
@@ -100,22 +81,25 @@ export function IngredientsPart({
     onMissing(new Set());
   }
 
-  /**
-   * Reads a pasted list into rows after the ones already filled in; empty rows
-   * go. Returns an error when nothing could be read.
-   */
-  function readList(text: string): string | null {
-    const kept = rows.filter(isFilled);
-    // Only rows typed by hand or saved before count as already on the list; rows from a paste have `leftOut`.
-    const typed = kept.filter((row) => row.leftOut === undefined).map((row) => row.name);
-    const result = readPasted(text, typed, max - kept.length);
-    if (result.rows.length === 0 && result.notFitting === 0) return t("paste.nothing");
-    onChange((now) => [...now.filter(isFilled), ...result.rows]);
+  /** Reads the text of the open field. */
+  function readBox(text: string) {
+    const read = readList(rows, text, holder);
+    onList(read.found ? read.list : { ...read.list, summary });
+    if (read.found) take(read.rows, text);
+  }
+
+  /** Reads a list pasted into an ingredient field. Text that waits in the open field stays there. */
+  function readPaste(text: string) {
+    const read = readList(rows, text, holder);
+    if (!read.found) return;
+    onList({ ...read.list, box: hasUnread(box) ? box : null });
+    take(read.rows, text);
+  }
+
+  function take(next: IngredientRow[], text: string) {
+    onChange(() => next);
     onMissing(new Set());
-    setSummary({ headings: result.headings, notFitting: result.notFitting });
     onRead?.(text);
-    setPasting(false);
-    return null;
   }
 
   return (
@@ -135,7 +119,7 @@ export function IngredientsPart({
               withHave={withHave}
               error={missing.has(index) ? t("idea.ingredientRequired") : lengthError(row)}
               onChange={(next) => setRow(index, next)}
-              onPasteList={(text) => void readList(text)}
+              onPasteList={readPaste}
               onRemove={() => removeRow(index)}
               notes={
                 row.leftOut || row.duplicate ? (
@@ -152,16 +136,21 @@ export function IngredientsPart({
         </ol>
       ) : null}
       {summary ? <ReadSummary headings={summary.headings} notFitting={summary.notFitting} holder={holder} /> : null}
-      {pasting ? (
-        <PasteBox onRead={readList} onCancel={() => setPasting(false)} />
+      {notice ? (
+        <p className="hd-form-error" id={noticeId} role="alert">
+          {notice}
+        </p>
+      ) : null}
+      {box ? (
+        <PasteBox box={box} onChange={(next) => onList({ ...list, box: next, notice: null })} onRead={readBox} onCancel={() => onList({ ...list, box: null })} />
       ) : (
         <div className="hd-part-buttons">
-          {rows.length < max ? (
+          {rows.length < maxRows(holder) ? (
             <button type="button" className="hd-btn hd-btn--text" onClick={addRow}>
               {rows.length > 0 ? t("idea.addAnother") : t("ingredients.formTitle")}
             </button>
           ) : null}
-          <button type="button" className="hd-btn hd-btn--text" onClick={() => setPasting(true)}>
+          <button type="button" className="hd-btn hd-btn--text" onClick={() => onList({ ...list, box: { text: "" } })}>
             {t("paste.button")}
           </button>
         </div>

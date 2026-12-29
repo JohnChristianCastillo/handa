@@ -1,0 +1,149 @@
+/* Antwerp still life: a painted table beside a handwritten menu. No cards: the menu is written on the dark wall. */
+
+@font-face {
+  font-family: "EB Garamond";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/eb-garamond-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "EB Garamond";
+  font-style: italic;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/eb-garamond-latin-wght-italic.woff2") format("woff2");
+}
+
+[data-theme="stilllife"] {
+  color-scheme: dark;
+  --hd-ground-color: #17181b;
+  --hd-on-ground: #efe8d9;
+  --hd-on-ground-muted: #bdb29d;
+  --hd-on-ground-strong: #efb873;
+  --hd-link-on-ground: #efb873;
+  --hd-tab-line: #e0a052;
+  --hd-surface: #212227;
+  --hd-ink: #efe8d9;
+  --hd-ink-muted: #bdb29d;
+  --hd-accent: #e0a052;
+  --hd-accent-ink: #1b1410;
+  --hd-line: #3a3a3e;
+  --hd-field: #26272c;
+  --hd-input-line: #8d8471;
+  --hd-primary: #e0a052;
+  --hd-primary-hover: #c99049;
+  --hd-primary-ink: #1b1410;
+  --hd-card: #26272c;
+  --hd-card-ink: #efe8d9;
+  --hd-mine: #26301f;
+  --hd-mine-ink: #b5d790;
+  --hd-mine-row: #26301f;
+  --hd-open-line: #8d8471;
+  --hd-danger: #ff9c8c;
+  --hd-focus: #ffffff;
+  --hd-focus-halo: #17181b;
+  --hd-font: "EB Garamond", "Trebuchet MS", system-ui, sans-serif;
+  --hd-font-heading: "EB Garamond", "Trebuchet MS", system-ui, sans-serif;
+  --hd-heading-weight: 500;
+  --hd-heading-style: italic;
+  --hd-button-radius: 22px 20px 24px 19px;
+  --hd-tag-radius: 0;
+  --hd-chosen-radius: 0;
+  --hd-paper-image: none;
+  --hd-paper-slice: 0 fill;
+  --hd-paper-repeat: stretch;
+  --hd-paper-shadow: none;
+
+  /* Sizes that differ from shared.css. */
+  --hd-size-title: 92px;
+  --hd-size-course: 37px;
+  --hd-size-dish: 28px;
+  --hd-size-body: 21px;
+  --hd-size-small: 19px;
+  --hd-size-lead: 25px;
+  --hd-line-body: 1.4;
+  --hd-paper-border: 0px;
+  --hd-paper-width: 0px;
+  --hd-paper-inset: 0px;
+  --hd-mine-out: 22px;
+  --hd-head-gap: 18px;
+  --hd-lift: 0px;
+  --hd-scrim: rgba(5, 5, 7, 0.72);
+}
+
+@media (max-width: 1100px) {
+  [data-theme="stilllife"] {
+    --hd-size-title: 70px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-theme="stilllife"] {
+    --hd-size-lead: 21px;
+    --hd-size-title: 54px;
+    --hd-size-course: 33px;
+    --hd-size-dish: 23px;
+    --hd-paper-border: 0px;
+    --hd-paper-width: 0px;
+    --hd-paper-inset: 0px;
+    --hd-mine-out: 14px;
+    --hd-head-gap: 10px;
+    --hd-lift: 0px;
+  }
+}
+
+/* The painting stands left of the menu; on phones it hangs above it. */
+[data-theme="stilllife"] .hd-page { margin-left: 44%; max-width: 900px; padding-inline: 56px 72px; }
+[data-theme="stilllife"] .hd-ground-rest { inset: 0 auto 0 0; width: 44%; }
+[data-theme="stilllife"] .hd-ground-pic {
+  height: 100svh;
+  background: url("./oysters-wide.webp") left center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(to right, #000 82%, transparent);
+  mask-image: linear-gradient(to right, #000 82%, transparent);
+}
+[data-theme="stilllife"] .hd-course { margin-top: 30px; }
+
+/* Dish and cook on one line, joined by dots. */
+[data-theme="stilllife"] .hd-dish--party { align-items: flex-start; gap: 0 10px; }
+[data-theme="stilllife"] .hd-dish--party > .hd-dish-main { flex: 0 1 auto; max-width: 66%; }
+[data-theme="stilllife"] .hd-dish--party > .hd-places { flex: 1; flex-wrap: nowrap; padding-top: 4px; }
+[data-theme="stilllife"] .hd-dish--party > .hd-places::before { content: ""; flex: 1; min-width: 12px; border-bottom: 2px dotted #6d6655; translate: 0 6px; }
+[data-theme="stilllife"] .hd-place { min-width: 0; padding: 0; background: none; font-weight: 400; font-size: 23px; text-align: right; }
+[data-theme="stilllife"] .hd-place:not(:last-child)::after { content: ","; }
+[data-theme="stilllife"] .hd-place--mine { color: var(--hd-mine-ink); font-weight: 600; }
+[data-theme="stilllife"] .hd-place--open { flex: none; border: 0; color: var(--hd-ink-muted); font-style: italic; white-space: nowrap; }
+[data-theme="stilllife"] :is(.hd-title, .hd-lock, .hd-gaps) { max-width: none; }
+[data-theme="stilllife"] .hd-dish--mine { border-image: none; border-color: transparent; background: var(--hd-mine-row) border-box; border-radius: 16px 22px 18px 26px; }
+[data-theme="stilllife"] .hd-dish-name { font-weight: 600; }
+[data-theme="stilllife"] .hd-title { font-style: normal; }
+[data-theme="stilllife"] .hd-wordmark { font-style: normal; font-weight: 600; font-size: 34px; }
+[data-theme="stilllife"] .hd-dialog .hd-dialog-title { font-style: normal; color: var(--hd-ink); }
+[data-theme="stilllife"] .hd-dialog { border-radius: 20px 26px 18px 24px; background: var(--hd-surface); }
+[data-theme="stilllife"] .hd-dialog .hd-dialog-inner { padding: 30px 36px 26px; }
+[data-theme="stilllife"] .hd-item-check[aria-checked="true"] .hd-item-box { background: var(--hd-mine-ink); border-color: var(--hd-mine-ink); color: #16161a; }
+[data-theme="stilllife"] .on-ground a.hd-area[aria-current],
+[data-theme="stilllife"] .hd-segment[aria-pressed="true"] { background: none; color: #ffffff; box-shadow: inset 0 -2px 0 var(--hd-accent); }
+
+@media (max-width: 1000px) {
+  [data-theme="stilllife"] .hd-page { margin-left: 0; max-width: 700px; margin-inline: auto; padding-inline: 20px; padding-top: 14px; }
+  [data-theme="stilllife"] .hd-bar { padding-bottom: 228px; }
+  [data-theme="stilllife"] .hd-header { min-height: 272px; align-content: flex-start; }
+  [data-theme="stilllife"] .hd-ground-rest { inset: 0 0 auto 0; width: auto; height: 320px; }
+  [data-theme="stilllife"] .hd-ground-pic {
+    position: static; height: 100%;
+    background: linear-gradient(rgba(23, 24, 27, 0.72), transparent 34%), url("./oysters-phone.webp") 22% 40% / cover no-repeat;
+    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent);
+    mask-image: linear-gradient(to bottom, #000 72%, transparent);
+  }
+  [data-theme="stilllife"] .on-ground a.hd-area,
+  [data-theme="stilllife"] .on-ground:is(.hd-bar, .hd-header) { color: #ffffff; }
+}
+
+@media (max-width: 600px) {
+  [data-theme="stilllife"] .hd-place { font-size: 20px; }
+  [data-theme="stilllife"] .hd-dish--party > .hd-places { padding-top: 1px; }
+  [data-theme="stilllife"] .hd-wordmark { font-size: 29px; }
+  [data-theme="stilllife"] .hd-dialog .hd-dialog-inner { padding: 22px 18px 18px; }
+}

@@ -9,7 +9,7 @@ import { t } from "../i18n";
 export const FILE_VERSION = 1;
 
 /** Copied from the Everyday theme, because the file cannot load it; a test keeps them equal. */
-export const FILE_COLOURS = { surface: "#ffffff", ink: "#17243f", inkMuted: "#4f5b70", line: "#d5dce8", primary: "#1e3fa0" };
+export const FILE_COLOURS = { surface: "#fffffd", ink: "#17301f", inkMuted: "#43594a", line: "#c5d6c1", primary: "#b3271b" };
 
 const STYLES = `
 body { margin: 0 auto; max-width: 42rem; padding: 1.5rem 1rem 3rem; background: ${FILE_COLOURS.surface}; color: ${FILE_COLOURS.ink}; font: 1.0625rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; }

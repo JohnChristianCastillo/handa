@@ -111,6 +111,12 @@ export function recipeLines(text: string): string {
     .join("\n");
 }
 
+/** The full lines of a list below those of the lists read before it. */
+export function addRecipeLines(before: string, text: string): string {
+  const lines = recipeLines(text);
+  return before ? `${before}\n${lines}` : lines;
+}
+
 /**
  * Text pasted into the recipe field: checkbox signs, bullets at the start of a
  * line and the address of a `[text](address)` link go; everything else stays.

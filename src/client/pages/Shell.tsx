@@ -7,10 +7,12 @@ import { LoadingText } from "../components/LoadingText";
 import { t } from "../i18n";
 import { useApiData } from "../lib/useApiData";
 import { areasOf, rememberedVisitor, rememberVisitor, type Area } from "../lib/visitor";
-import { ThemeRoot } from "../themes/ThemeRoot";
+import { ThemeRoot, type Art } from "../themes/ThemeRoot";
 
 interface ShellProps {
   theme?: string | undefined;
+  /** The art beside the title. */
+  art?: Art;
   /**
    * The logged-in person and their areas. Null: nobody, or nothing to show for
    * them. Left out while that is not known: then the last known header stays.
@@ -29,13 +31,13 @@ interface ShellProps {
  * A participant page: header, content, footer, in the party's theme. People with
  * more than one area get the area switch; the others their name and two links.
  */
-export function Shell({ theme, visitor, area, atHome, atAccount, children }: ShellProps) {
+export function Shell({ theme, art, visitor, area, atHome, atAccount, children }: ShellProps) {
   useEffect(() => {
     if (visitor !== undefined) rememberVisitor(visitor);
   }, [visitor]);
   const known = visitor === undefined ? rememberedVisitor() : visitor;
   return (
-    <ThemeRoot theme={theme}>
+    <ThemeRoot theme={theme} art={art}>
       <div className="hd-page">
         {known && areasOf(known).length > 1 ? (
           <AreaBar visitor={known} current={area} atAccount={atAccount} />
@@ -56,6 +58,7 @@ export function Shell({ theme, visitor, area, atHome, atAccount, children }: She
         <main>{children}</main>
         <footer className="hd-footer on-ground">
           <Link to="/privacy">{t("footer.privacy")}</Link>
+          {theme === "stilllife" ? <span>{t("footer.painting")}</span> : null}
         </footer>
       </div>
     </ThemeRoot>
