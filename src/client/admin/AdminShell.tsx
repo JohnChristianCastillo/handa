@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { NavLink } from "react-router";
 import type { AdminOpenAsMeResponse, MeResponse } from "../../shared/api";
 import { t } from "../i18n";
 import { api } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { useApiData } from "../lib/useApiData";
+import { rememberedVisitor, rememberVisitor } from "../lib/visitor";
 import { AreaBar } from "../components/AreaBar";
 import { useToast } from "../components/Toast";
 import { ThemeRoot } from "../themes/ThemeRoot";
@@ -13,7 +14,13 @@ import { ThemeRoot } from "../themes/ThemeRoot";
 export function AdminShell({ children }: { children: ReactNode }) {
   // The Handa login of this browser, which is apart from the admin login.
   const { state } = useApiData<MeResponse>("/api/me");
-  const visitor = state.status === "ready" && state.data.isAdmin ? state.data : null;
+  const answer = state.status === "ready" ? state.data : null;
+  useEffect(() => {
+    if (answer) rememberVisitor(answer);
+  }, [answer]);
+  // Coming here is a full page load. Until the answer decides, the header stays as it was.
+  const known = state.status === "loading" ? rememberedVisitor() : answer;
+  const visitor = known?.isAdmin ? known : null;
   return (
     <ThemeRoot theme="everyday">
       <div className="hd-page hd-admin">

@@ -41,7 +41,7 @@ export function PartyPage({ tab }: { tab: PartyTab }) {
 
   if (state.status === "loading") {
     return (
-      <Shell>
+      <Shell area="parties">
         <Loading />
       </Shell>
     );

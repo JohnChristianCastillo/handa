@@ -28,7 +28,7 @@ export function RecipesPage() {
   if (state.status === "ready") return <RecipeList data={state.data} />;
   if (state.status === "loading") {
     return (
-      <Shell>
+      <Shell area="kitchen">
         <Loading />
       </Shell>
     );

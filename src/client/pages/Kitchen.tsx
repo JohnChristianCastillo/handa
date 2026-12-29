@@ -82,7 +82,7 @@ export function KitchenPage({ children }: { children: (view: KitchenResponse) =>
   if (state.status === "ready") return children(state.data);
   if (state.status === "loading") {
     return (
-      <Shell>
+      <Shell area="kitchen">
         <Loading />
       </Shell>
     );

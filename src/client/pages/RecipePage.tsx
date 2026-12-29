@@ -29,7 +29,7 @@ export function RecipePage({ recipeId }: { recipeId: string }) {
   if (state.status === "ready") return <RecipeView data={state.data} reload={reload} setData={setData} />;
   if (state.status === "loading") {
     return (
-      <Shell>
+      <Shell area="kitchen">
         <Loading />
       </Shell>
     );

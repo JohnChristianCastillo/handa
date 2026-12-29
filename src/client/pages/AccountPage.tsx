@@ -31,7 +31,7 @@ export function AccountPage() {
 
   if (state.status === "loading") {
     return (
-      <Shell>
+      <Shell atAccount>
         <Loading />
       </Shell>
     );

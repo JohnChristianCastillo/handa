@@ -5,6 +5,7 @@ import { ApiRequestError } from "../lib/api";
 import { formatWhen } from "../lib/dates";
 import { errorMessage } from "../lib/errors";
 import { useApiData } from "../lib/useApiData";
+import { rememberedVisitor } from "../lib/visitor";
 import { LoadError } from "../components/LoadError";
 import { ConnectLine } from "./Google";
 import { Loading, Shell, SignedOut } from "./Shell";
@@ -15,8 +16,9 @@ export function HomePage() {
   const { pathname } = useLocation();
 
   if (state.status === "loading") {
+    // From "/", people with Kitchen go on to their kitchen.
     return (
-      <Shell>
+      <Shell area={pathname === "/" && rememberedVisitor()?.kitchen ? "kitchen" : "parties"} atHome>
         <Loading />
       </Shell>
     );
