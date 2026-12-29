@@ -6,11 +6,12 @@ import { forgetAnswers } from "../lib/answers";
 import { api, ApiRequestError } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { useApiData } from "../lib/useApiData";
-import { rememberVisitor } from "../lib/visitor";
+import { kitchenThemeFor, rememberVisitor } from "../lib/visitor";
 import { CheckboxField } from "../components/Field";
 import { GoogleButton } from "../components/GoogleButton";
 import { LoadError } from "../components/LoadError";
 import { useToast } from "../components/Toast";
+import { KitchenLook } from "./KitchenLook";
 import { Loading, Shell, SignedOut } from "./Shell";
 
 /** Which confirmation email to expect; nothing once the address is confirmed. Looks again when the tab is reopened. */
@@ -22,7 +23,7 @@ function ConfirmLine() {
   return <p className="hd-account-confirm">{t(`emails.${status}`, { email })}</p>;
 }
 
-/** `/account`: name, Google, log out. */
+/** `/account`: name, Google, log out, and the look of my kitchen. */
 export function AccountPage() {
   const { state, setData } = useApiData<MeResponse>("/api/me");
   const navigate = useNavigate();
@@ -117,6 +118,7 @@ export function AccountPage() {
           <p className="hd-account-hint">{google.email ? t("account.logoutGoogle") : t("account.logoutLink")}</p>
         </div>
       </section>
+      {data.kitchen ? <KitchenLook personId={me.id} saved={kitchenThemeFor(data)} onSaved={(kitchenTheme) => setData({ ...data, kitchenTheme })} /> : null}
     </Shell>
   );
 }

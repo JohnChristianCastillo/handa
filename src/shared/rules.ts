@@ -8,6 +8,14 @@ export type Course = (typeof COURSES)[number];
 export const THEMES = ["everyday", "stilllife", "laidtable", "traditional", "fiesta", "christmas", "newyear", "balloons", "cake", "flowers"] as const;
 export type Theme = (typeof THEMES)[number];
 
+/** The looks of the kitchen pages: each person picks their own. "everyday" is the standard look, as for a party. */
+export const KITCHEN_THEMES = ["everyday", "classic", "rustic", "lola", "bistro", "recipebox"] as const;
+export type KitchenTheme = (typeof KITCHEN_THEMES)[number];
+
+export function toKitchenTheme(value: unknown): KitchenTheme {
+  return KITCHEN_THEMES.find((theme) => theme === value) ?? "everyday";
+}
+
 export const LIMITS = {
   /** Names of people, parties and dishes. */
   name: 80,
@@ -46,6 +54,8 @@ export const LIMITS = {
   mealTitle: 30,
   /** Ticks sent in one request. */
   marksPerRequest: 500,
+  /** Changing the look of your kitchen, per person and hour. Not for an admin. */
+  kitchenThemesPerHour: 10,
   /** "Serves", free text such as "4" or "6 to 8 people". */
   serves: 40,
 } as const;

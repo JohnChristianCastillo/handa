@@ -1,0 +1,128 @@
+/* Bistro board: chalk on slate. Dark, so it does not shine in the evening. */
+
+@font-face {
+  font-family: "Cabin";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/cabin-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cabin";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/cabin-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cabin Sketch";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/cabin-sketch-latin-700-normal.woff2") format("woff2");
+}
+
+[data-theme="bistro"] {
+  color-scheme: dark;
+  --hd-ground-color: #262b2c;
+  --hd-on-ground: #f1ede0;
+  --hd-on-ground-muted: #bdbcb0;
+  --hd-on-ground-strong: #f3dc8c;
+  --hd-link-on-ground: #f3dc8c;
+  --hd-tab-line: #f3dc8c;
+  --hd-surface: #1f2425;
+  --hd-ink: #f1ede0;
+  --hd-ink-muted: #bdbcb0;
+  --hd-accent: #f3dc8c;
+  --hd-accent-ink: #1f2425;
+  --hd-line: #434a4b;
+  --hd-field: #2b3132;
+  --hd-input-line: #8f938a;
+  --hd-primary: #f3b0a0;
+  --hd-primary-hover: #c79083;
+  --hd-primary-ink: #2b1512;
+  --hd-card: #394142;
+  --hd-card-ink: #f1ede0;
+  --hd-mine: #cfe6b4;
+  --hd-mine-ink: #1f2425;
+  --hd-mine-row: #2b382c;
+  --hd-open-line: #8f938a;
+  --hd-danger: #ffa496;
+  --hd-focus: #ffffff;
+  --hd-focus-halo: #1f2425;
+  --hd-font: "Cabin", "Trebuchet MS", system-ui, sans-serif;
+  --hd-font-heading: "Cabin Sketch", "Trebuchet MS", system-ui, sans-serif;
+  --hd-heading-weight: 700;
+  --hd-heading-style: normal;
+  --hd-button-radius: 14px 18px 15px 17px;
+  --hd-tag-radius: 10px;
+  --hd-chosen-radius: 12px;
+  --hd-paper-image: url("./card.webp");
+  --hd-paper-slice: 100 fill;
+  --hd-paper-repeat: stretch;
+  --hd-paper-shadow: none;
+
+  /* Sizes that differ from shared.css. */
+  --hd-size-title: 78px;
+  --hd-size-course: 33px;
+  --hd-size-dish: 22px;
+  --hd-size-body: 18px;
+  --hd-size-small: 16.5px;
+  --hd-size-lead: 20.5px;
+  --hd-line-body: 1.4;
+  --hd-paper-border: 42px;
+  --hd-paper-width: 50px;
+  --hd-paper-inset: 48px;
+  --hd-mine-out: 16px;
+  --hd-head-gap: 56px;
+  --hd-lift: 0px;
+  --hd-scrim: rgba(6, 9, 9, 0.7);
+}
+
+@media (max-width: 1100px) {
+  [data-theme="bistro"] {
+    --hd-size-title: 59px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-theme="bistro"] {
+    --hd-size-lead: 18px;
+    --hd-size-title: 47px;
+    --hd-size-course: 29px;
+    --hd-size-dish: 20.5px;
+    --hd-paper-border: 26px;
+    --hd-paper-width: 36px;
+    --hd-paper-inset: 36px;
+    --hd-mine-out: 10px;
+    --hd-head-gap: 48px;
+    --hd-lift: 0px;
+  }
+}
+
+[data-theme="bistro"] .hd-ground[data-low] { --hd-lift: 0px; }
+[data-theme="bistro"] [data-first] { margin-top: 26px; }
+/* The wall is built up from the worktop, so its pattern always ends in whole tiles. */
+[data-theme="bistro"] .hd-ground::before { content: ""; position: absolute; inset: 0 0 auto; height: 100%; background: url("./wall.webp") center bottom / 1000px auto; }
+[data-theme="bistro"] .hd-ground-rest { display: none; }
+[data-theme="bistro"] .hd-ground-art { height: calc(var(--hd-horizon, 0px) - var(--hd-lift)); background: url("./art.webp") right 20px bottom 26px / 470px auto no-repeat; }
+
+@media (max-width: 1100px) {
+  [data-theme="bistro"] .hd-ground-art { background: url("./art.webp") right 10px bottom 20px / 330px auto no-repeat; }
+}
+
+@media (max-width: 600px) {
+  [data-theme="bistro"] .hd-ground[data-low] { --hd-lift: 0px; }
+  [data-theme="bistro"] [data-first] { margin-top: 22px; }
+  [data-theme="bistro"] .hd-ground::before { background-size: 700px auto; }
+  [data-theme="bistro"] .hd-ground-art { background: url("./art.webp") right -4px bottom 14px / 160px auto no-repeat; }
+}
+
+@media (max-width: 360px) {
+  [data-theme="bistro"] .hd-ground-art { background-size: 122px auto; }
+}
+/* The sketched letters are for the page title; smaller headings need solid ones. */
+[data-theme="bistro"] :is(h1.hd-heading, h2.hd-heading, h3, .hd-wordmark, .hd-dialog-title, .hd-welcome-title) { font-family: "Cabin", sans-serif; }
+[data-theme="bistro"] h2.hd-heading { font-size: calc(var(--hd-size-course) * 0.86); }

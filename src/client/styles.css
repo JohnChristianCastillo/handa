@@ -1522,6 +1522,7 @@ body {
 }
 
 /* On a scrap of the ground colour, because the art behind it can be anything. */
+.on-ground.hd-shared-line--end > *,
 .on-ground.hd-footer > * {
   display: inline-flex;
   align-items: center;
@@ -1570,6 +1571,10 @@ body {
 
 .hd-welcome-help a {
   color: var(--hd-ink);
+}
+
+.hd-kitchen-look .hd-btn {
+  margin-top: var(--hd-space-4);
 }
 
 .hd-connect-line {

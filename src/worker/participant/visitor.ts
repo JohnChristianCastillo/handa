@@ -1,6 +1,6 @@
 import type { PersonRef, Visitor } from "../../shared/api";
 import { parseAdminEmails } from "../admin/auth";
-import { hasKitchen } from "../store/kitchen";
+import { kitchenThemeOf } from "../store/kitchen";
 import * as people from "../store/people";
 
 /**
@@ -15,12 +15,12 @@ function isAdmin(env: Env, personId: string, email: string | null, hostId: strin
 
 /** Who is logged in and which areas they have, and the Google address that was needed for it. */
 export async function visitorAndEmail(env: Env, me: PersonRef): Promise<{ visitor: Visitor; email: string | null }> {
-  const [kitchen, email, host] = await Promise.all([
-    hasKitchen(env.DB, me.id),
+  const [kitchenTheme, email, host] = await Promise.all([
+    kitchenThemeOf(env.DB, me.id),
     people.googleEmailOf(env.PEOPLE, me.id),
     env.ENVIRONMENT === "development" ? people.getHost(env.PEOPLE) : null,
   ]);
-  return { visitor: { me, kitchen, isAdmin: isAdmin(env, me.id, email, host?.id) }, email };
+  return { visitor: { me, kitchen: kitchenTheme !== null, kitchenTheme: kitchenTheme ?? "everyday", isAdmin: isAdmin(env, me.id, email, host?.id) }, email };
 }
 
 /** Who is logged in and which areas they have, for the header of every page. */

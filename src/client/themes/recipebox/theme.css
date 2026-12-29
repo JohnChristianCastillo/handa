@@ -1,0 +1,130 @@
+/* Recipe box: ruled index cards on a gingham tablecloth, with a mint mixing bowl. */
+
+@font-face {
+  font-family: "Quattrocento Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/quattrocento-sans-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Quattrocento Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/quattrocento-sans-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Lily Script One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/lily-script-one-latin-400-normal.woff2") format("woff2");
+}
+
+[data-theme="recipebox"] {
+  --hd-ground-color: #fae4a4;
+  --hd-on-ground: #38221e;
+  --hd-on-ground-muted: #624a40;
+  --hd-on-ground-strong: #38221e;
+  --hd-link-on-ground: #8d1f1b;
+  --hd-tab-line: #1c6a5f;
+  --hd-surface: #fffdf6;
+  --hd-ink: #38221e;
+  --hd-ink-muted: #624a40;
+  --hd-accent: #ab2722;
+  --hd-accent-ink: #ffffff;
+  --hd-line: #bcd5e6;
+  --hd-field: #f8f4e8;
+  --hd-input-line: #957a69;
+  --hd-primary: #1c6a5f;
+  --hd-primary-hover: #16564d;
+  --hd-primary-ink: #ffffff;
+  --hd-card: #dff0ea;
+  --hd-card-ink: #38221e;
+  --hd-mine: #1c6a5f;
+  --hd-mine-ink: #ffffff;
+  --hd-mine-row: #dff0ea;
+  --hd-open-line: #957a69;
+  --hd-danger: #b3261e;
+  --hd-focus: #38221e;
+  --hd-focus-halo: #ffffff;
+  --hd-font: "Quattrocento Sans", "Trebuchet MS", system-ui, sans-serif;
+  --hd-font-heading: "Lily Script One", "Trebuchet MS", system-ui, sans-serif;
+  --hd-heading-weight: 400;
+  --hd-heading-style: normal;
+  --hd-button-radius: 12px;
+  --hd-tag-radius: 6px;
+  --hd-chosen-radius: 10px;
+  --hd-paper-image: url("./card.webp");
+  --hd-paper-slice: 100 fill;
+  --hd-paper-repeat: stretch;
+  --hd-paper-shadow: drop-shadow(0 6px 7px rgba(90, 30, 10, 0.36));
+
+  /* Sizes that differ from shared.css. */
+  --hd-size-title: 76px;
+  --hd-size-course: 31px;
+  --hd-size-dish: 22px;
+  --hd-size-body: 18px;
+  --hd-size-small: 16.5px;
+  --hd-size-lead: 20.5px;
+  --hd-line-body: 1.4;
+  --hd-paper-border: 42px;
+  --hd-paper-width: 50px;
+  --hd-paper-inset: 48px;
+  --hd-mine-out: 16px;
+  --hd-head-gap: 160px;
+  --hd-lift: 66px;
+  --hd-scrim: rgba(66, 28, 20, 0.5);
+}
+
+@media (max-width: 1100px) {
+  [data-theme="recipebox"] {
+    --hd-size-title: 58px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-theme="recipebox"] {
+    --hd-size-lead: 18px;
+    --hd-size-title: 46px;
+    --hd-size-course: 27px;
+    --hd-size-dish: 20.5px;
+    --hd-paper-border: 26px;
+    --hd-paper-width: 36px;
+    --hd-paper-inset: 36px;
+    --hd-mine-out: 10px;
+    --hd-head-gap: 128px;
+    --hd-lift: 52px;
+  }
+}
+
+[data-theme="recipebox"] .hd-ground[data-low] { --hd-lift: 66px; }
+[data-theme="recipebox"] [data-first] { margin-top: 92px; }
+/* The wall is built up from the worktop, so its pattern always ends in whole tiles. */
+[data-theme="recipebox"] .hd-ground::before { content: ""; position: absolute; inset: 0 0 auto; height: calc(var(--hd-horizon, 100%) - var(--hd-lift)); background: url("./wall.webp") center bottom / 700px auto; }
+[data-theme="recipebox"] .hd-ground-rest::before { content: ""; flex: none; height: 70px; margin-top: -18px; background: url("./edge.webp") center top / 336px auto repeat-x; position: relative; z-index: 1; }
+[data-theme="recipebox"] .hd-ground-pic { position: static; flex: 1; height: auto; max-height: none; background: url("./top.webp") center top / 480px auto; }
+[data-theme="recipebox"] .hd-ground-art { height: calc(var(--hd-horizon, 0px) - var(--hd-lift)); background: url("./art.webp") right 20px bottom 2px / 400px auto no-repeat; }
+
+@media (max-width: 1100px) {
+  [data-theme="recipebox"] .hd-ground-art { background: url("./art.webp") right 10px bottom 0 / 300px auto no-repeat; }
+}
+
+@media (max-width: 600px) {
+  [data-theme="recipebox"] .hd-ground[data-low] { --hd-lift: 52px; }
+  [data-theme="recipebox"] [data-first] { margin-top: 74px; }
+  [data-theme="recipebox"] .hd-ground::before { background-size: 460px auto; }
+  [data-theme="recipebox"] .hd-ground-rest::before { height: 50px; margin-top: -13px; background-size: 240px auto; }
+  [data-theme="recipebox"] .hd-ground-pic { background-size: 340px auto; }
+  [data-theme="recipebox"] .hd-ground-art { background: url("./art.webp") right -8px bottom -2px / 160px auto no-repeat; }
+}
+
+@media (max-width: 360px) {
+  [data-theme="recipebox"] .hd-ground-art { background-size: 122px auto; }
+}
+/* An index card: a red line under the heading, blue lines between the rows. */
+[data-theme="recipebox"]  h2.hd-heading { padding-bottom: 5px; border-bottom: 2px solid #d98a83; }
+[data-theme="recipebox"] li + li { border-top: 1.5px solid #bcd5e6; }

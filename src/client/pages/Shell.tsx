@@ -6,10 +6,11 @@ import { GoogleButton } from "../components/GoogleButton";
 import { LoadingText } from "../components/LoadingText";
 import { t } from "../i18n";
 import { useApiData } from "../lib/useApiData";
-import { areasOf, rememberedVisitor, rememberVisitor, type Area } from "../lib/visitor";
+import { areasOf, kitchenThemeFor, rememberedVisitor, rememberVisitor, type Area } from "../lib/visitor";
 import { ThemeRoot, type Art } from "../themes/ThemeRoot";
 
 interface ShellProps {
+  /** A party's theme. The kitchen has the look its visitor picked, other pages the standard one. */
   theme?: string | undefined;
   /** The art beside the title. */
   art?: Art;
@@ -37,7 +38,7 @@ export function Shell({ theme, art, visitor, area, atHome, atAccount, children }
   }, [visitor]);
   const known = visitor === undefined ? rememberedVisitor() : visitor;
   return (
-    <ThemeRoot theme={theme} art={art}>
+    <ThemeRoot theme={area === "kitchen" ? kitchenThemeFor(known) : theme} art={art}>
       <div className="hd-page">
         {known && areasOf(known).length > 1 ? (
           <AreaBar visitor={known} current={area} atAccount={atAccount} />

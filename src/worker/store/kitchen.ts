@@ -1,7 +1,8 @@
-// Who has Kitchen, and how many recipes they may have. Kept in DB and not in
+// Who has Kitchen, how many recipes they may have and the look they picked. Kept in DB and not in
 // PEOPLE, because it is only about Handa.
 
 import type { AdminPerson } from "../../shared/api";
+import { LIMITS, toKitchenTheme, type KitchenTheme } from "../../shared/rules";
 
 /** SQL condition: this person id has Kitchen now. Give it a column or a parameter such as "?1". */
 export function kitchenOn(personId: string): string {
@@ -10,6 +11,38 @@ export function kitchenOn(personId: string): string {
 
 export async function hasKitchen(db: D1Database, personId: string): Promise<boolean> {
   return (await db.prepare(`SELECT 1 AS yes WHERE ${kitchenOn("?1")}`).bind(personId).first()) !== null;
+}
+
+/** The look someone picked for their kitchen, or null without Kitchen. */
+export async function kitchenThemeOf(db: D1Database, personId: string): Promise<KitchenTheme | null> {
+  const row = await db.prepare("SELECT theme FROM kitchen_access WHERE person_id = ?1 AND off_at IS NULL").bind(personId).first<{ theme: string | null }>();
+  return row && toKitchenTheme(row.theme);
+}
+
+const HOUR = 60 * 60 * 1000;
+
+/**
+ * Saves the look. Picking the one they already have writes nothing and is
+ * always fine. The hour starts at the first change. One statement, so two
+ * changes at the same time cannot both be the last allowed one.
+ */
+export async function setKitchenTheme(db: D1Database, personId: string, theme: KitchenTheme, now: number, unlimited: boolean): Promise<"not_found" | "too_many_changes" | null> {
+  const newHour = "(theme_hour_at IS NULL OR theme_hour_at <= ?3)";
+  const { meta } = await db
+    .prepare(
+      `UPDATE kitchen_access
+       SET theme = ?2,
+           theme_changes = CASE WHEN ${newHour} THEN 1 ELSE theme_changes + 1 END,
+           theme_hour_at = CASE WHEN ${newHour} THEN ?4 ELSE theme_hour_at END
+       WHERE person_id = ?1 AND off_at IS NULL AND COALESCE(theme, 'everyday') <> ?2
+         AND (?5 = 1 OR ${newHour} OR theme_changes < ?6)`,
+    )
+    .bind(personId, theme, now - HOUR, now, unlimited ? 1 : 0, LIMITS.kitchenThemesPerHour)
+    .run();
+  if (meta.changes > 0) return null;
+  const current = await kitchenThemeOf(db, personId);
+  if (current === null) return "not_found";
+  return current === theme ? null : "too_many_changes";
 }
 
 /** Switches Kitchen on. Someone who had it before gets everything back, their limit included. */

@@ -144,7 +144,7 @@ function Invitation({ from }: { from: PersonRef }) {
   }
 
   return (
-    <section className="hd-welcome">
+    <section className="hd-welcome hd-invitation">
       <h2 className="hd-welcome-title">{t("sharing.wants", { name: from.name })}</h2>
       <p>{t("sharing.wantsBody")}</p>
       <div className="hd-actions">

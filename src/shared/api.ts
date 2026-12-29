@@ -1,7 +1,7 @@
 // Response and request shapes shared by the Worker and the client.
 
 import type { Scale } from "./amounts";
-import type { Course, RecipeLevel, Theme } from "./rules";
+import type { Course, KitchenTheme, RecipeLevel, Theme } from "./rules";
 
 export interface ApiError {
   error: string;
@@ -99,6 +99,8 @@ export interface Visitor {
   me: PersonRef;
   /** Whether I have Kitchen: my own recipes. */
   kitchen: boolean;
+  /** The look I picked for the kitchen pages. */
+  kitchenTheme: KitchenTheme;
   /** Whether to show me the way to the admin pages, which check the admin login themselves. */
   isAdmin: boolean;
 }

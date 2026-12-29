@@ -72,7 +72,7 @@ describe("the way to the admin pages", () => {
     const view = await get<ParticipantPartyResponse>(`/parties/${party.id}`, cookie);
     const recipes = await get<OwnRecipesResponse>("/recipes", cookie);
     for (const { data, text } of [me, view, recipes]) {
-      expect(data).toMatchObject({ me: { id: person!.id }, kitchen: true, isAdmin: true });
+      expect(data).toMatchObject({ me: { id: person!.id }, kitchen: true, kitchenTheme: "everyday", isAdmin: true });
       expect(text.toLowerCase()).not.toContain(SECOND_ADMIN);
     }
     // My own address is only on my account.
@@ -92,9 +92,9 @@ describe("areas", () => {
 
   it("remembers only someone with a switch", () => {
     const me = { id: "a", name: "Anna" };
-    rememberVisitor({ me, kitchen: true, isAdmin: false });
+    rememberVisitor({ me, kitchen: true, kitchenTheme: "everyday", isAdmin: false });
     expect(rememberedVisitor()?.me).toBe(me);
-    rememberVisitor({ me, kitchen: false, isAdmin: false });
+    rememberVisitor({ me, kitchen: false, kitchenTheme: "everyday", isAdmin: false });
     expect(rememberedVisitor()).toBeNull();
   });
 

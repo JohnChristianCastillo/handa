@@ -1,0 +1,128 @@
+/* Classic kitchen: white glazed tiles with Delft blue drawings above a marble worktop. */
+
+@font-face {
+  font-family: "Alegreya Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/alegreya-sans-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Alegreya Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/alegreya-sans-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Libre Caslon Text";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/libre-caslon-text-latin-700-normal.woff2") format("woff2");
+}
+
+[data-theme="classic"] {
+  --hd-ground-color: #eff3f3;
+  --hd-on-ground: #1a2942;
+  --hd-on-ground-muted: #4a5972;
+  --hd-on-ground-strong: #1a2942;
+  --hd-link-on-ground: #24477f;
+  --hd-tab-line: #24477f;
+  --hd-surface: #ffffff;
+  --hd-ink: #1a2942;
+  --hd-ink-muted: #4a5972;
+  --hd-accent: #24477f;
+  --hd-accent-ink: #ffffff;
+  --hd-line: #cbd6e8;
+  --hd-field: #f2f6fb;
+  --hd-input-line: #6c81a3;
+  --hd-primary: #24477f;
+  --hd-primary-hover: #1d3a68;
+  --hd-primary-ink: #ffffff;
+  --hd-card: #e2eaf6;
+  --hd-card-ink: #1a2942;
+  --hd-mine: #24477f;
+  --hd-mine-ink: #ffffff;
+  --hd-mine-row: #dfe8f5;
+  --hd-open-line: #6c81a3;
+  --hd-danger: #b3261e;
+  --hd-focus: #1a2942;
+  --hd-focus-halo: #ffffff;
+  --hd-font: "Alegreya Sans", "Trebuchet MS", system-ui, sans-serif;
+  --hd-font-heading: "Libre Caslon Text", "Trebuchet MS", system-ui, sans-serif;
+  --hd-heading-weight: 700;
+  --hd-heading-style: normal;
+  --hd-button-radius: 6px;
+  --hd-tag-radius: 4px;
+  --hd-chosen-radius: 6px;
+  --hd-paper-image: url("./card.webp");
+  --hd-paper-slice: 130 fill;
+  --hd-paper-repeat: stretch;
+  --hd-paper-shadow: drop-shadow(0 5px 8px rgba(30, 44, 70, 0.22));
+
+  /* Sizes that differ from shared.css. */
+  --hd-size-title: 64px;
+  --hd-size-course: 27px;
+  --hd-size-dish: 23px;
+  --hd-size-body: 19.5px;
+  --hd-size-small: 18px;
+  --hd-size-lead: 22.0px;
+  --hd-line-body: 1.4;
+  --hd-paper-border: 46px;
+  --hd-paper-width: 58px;
+  --hd-paper-inset: 48px;
+  --hd-mine-out: 18px;
+  --hd-head-gap: 140px;
+  --hd-lift: 56px;
+  --hd-scrim: rgba(20, 32, 54, 0.55);
+}
+
+@media (max-width: 1100px) {
+  [data-theme="classic"] {
+    --hd-size-title: 49px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-theme="classic"] {
+    --hd-size-lead: 19.5px;
+    --hd-size-title: 38px;
+    --hd-size-course: 23.5px;
+    --hd-size-dish: 21px;
+    --hd-paper-border: 30px;
+    --hd-paper-width: 44px;
+    --hd-paper-inset: 36px;
+    --hd-mine-out: 12px;
+    --hd-head-gap: 124px;
+    --hd-lift: 52px;
+  }
+}
+
+[data-theme="classic"] .hd-ground[data-low] { --hd-lift: 56px; }
+[data-theme="classic"] [data-first] { margin-top: 82px; }
+/* The wall is built up from the worktop, so its pattern always ends in whole tiles. */
+[data-theme="classic"] .hd-ground::before { content: ""; position: absolute; inset: 0 0 auto; height: calc(var(--hd-horizon, 100%) - var(--hd-lift)); background: url("./wall.webp") center bottom / 480px auto; }
+[data-theme="classic"] .hd-ground-rest::before { content: ""; flex: none; height: 74px; margin-top: -14px; background: url("./edge.webp") center top / 1100px auto repeat-x; position: relative; z-index: 1; }
+[data-theme="classic"] .hd-ground-pic { position: static; flex: 1; height: auto; max-height: none; background: url("./top.webp") center top / 1100px auto; }
+[data-theme="classic"] .hd-ground-art { height: calc(var(--hd-horizon, 0px) - var(--hd-lift)); background: url("./art.webp") calc(50% + 240px) bottom / 720px auto no-repeat; }
+
+@media (max-width: 1100px) {
+  [data-theme="classic"] .hd-ground-art { background: url("./art.webp") calc(50% + 240px) bottom / 720px auto no-repeat; }
+}
+
+@media (max-width: 600px) {
+  [data-theme="classic"] .hd-ground[data-low] { --hd-lift: 50px; }
+  [data-theme="classic"] [data-first] { margin-top: 72px; }
+  [data-theme="classic"] .hd-ground::before { background-size: 216px auto; }
+  [data-theme="classic"] .hd-ground-rest::before { height: 60px; margin-top: -12px; background-size: 900px auto; }
+  [data-theme="classic"] .hd-ground-pic { background-size: 760px auto; }
+  [data-theme="classic"] .hd-ground-art { background: url("./art-phone.webp") calc(50% + 108px) bottom / 108px auto no-repeat; }
+}
+
+@media (max-width: 360px) {
+  [data-theme="classic"] .hd-ground-art { background-size: 108px auto; }
+}
+[data-theme="classic"] body * { font-variant-numeric: lining-nums; }

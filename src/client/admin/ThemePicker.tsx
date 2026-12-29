@@ -1,5 +1,5 @@
-import { useId } from "react";
 import { THEMES, type Theme } from "../../shared/rules";
+import { ThemeTiles } from "../components/ThemeTiles";
 import { t } from "../i18n";
 import everyday from "../themes/everyday/thumb.webp";
 import stilllife from "../themes/stilllife/thumb.webp";
@@ -19,21 +19,7 @@ interface ThemePickerProps {
   onChange: (theme: Theme) => void;
 }
 
-/** The look of a party: a picture and a name for each theme. Radio buttons, so the arrow keys work. */
+/** The look of a party. */
 export function ThemePicker({ value, onChange }: ThemePickerProps) {
-  const name = useId();
-  return (
-    <fieldset className="hd-themes">
-      <legend className="hd-subheading">{t("partyForm.theme")}</legend>
-      <div className="hd-theme-tiles">
-        {THEMES.map((theme) => (
-          <label className="hd-theme-tile" key={theme}>
-            <input type="radio" name={name} value={theme} checked={theme === value} onChange={() => onChange(theme)} />
-            <img src={PICTURES[theme]} alt="" width={400} height={300} loading="lazy" decoding="async" />
-            <span>{t(`theme.${theme}`)}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
+  return <ThemeTiles legend={t("partyForm.theme")} themes={THEMES} pictures={PICTURES} value={value} onChange={onChange} />;
 }

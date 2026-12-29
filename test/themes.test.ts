@@ -10,12 +10,17 @@ import laidtableCss from "../src/client/themes/laidtable/theme.css?raw";
 import newyearCss from "../src/client/themes/newyear/theme.css?raw";
 import stilllifeCss from "../src/client/themes/stilllife/theme.css?raw";
 import traditionalCss from "../src/client/themes/traditional/theme.css?raw";
+import classicCss from "../src/client/themes/classic/theme.css?raw";
+import rusticCss from "../src/client/themes/rustic/theme.css?raw";
+import lolaCss from "../src/client/themes/lola/theme.css?raw";
+import bistroCss from "../src/client/themes/bistro/theme.css?raw";
+import recipeboxCss from "../src/client/themes/recipebox/theme.css?raw";
 import groundCss from "../src/client/themes/ground.css?raw";
 import sharedCss from "../src/client/themes/shared.css?raw";
 import stylesCss from "../src/client/styles.css?raw";
-import { THEMES, type Theme } from "../src/shared/rules";
+import { KITCHEN_THEMES, THEMES, type KitchenTheme, type Theme } from "../src/shared/rules";
 
-const THEME_CSS: Record<Theme, string> = {
+const THEME_CSS: Record<Theme | KitchenTheme, string> = {
   everyday: everydayCss,
   stilllife: stilllifeCss,
   laidtable: laidtableCss,
@@ -26,6 +31,11 @@ const THEME_CSS: Record<Theme, string> = {
   balloons: balloonsCss,
   cake: cakeCss,
   flowers: flowersCss,
+  classic: classicCss,
+  rustic: rusticCss,
+  lola: lolaCss,
+  bistro: bistroCss,
+  recipebox: recipeboxCss,
 };
 
 /** Reads the --hd-* declarations from the theme's [data-theme="<id>"] block. */
@@ -75,7 +85,11 @@ function contrast(a: Rgba, b: Rgba): number {
 
 describe("theme ids", () => {
   it("has CSS for exactly the themes the API accepts", () => {
-    expect(Object.keys(THEME_CSS)).toEqual([...THEMES]);
+    expect(Object.keys(THEME_CSS)).toEqual([...new Set<string>([...THEMES, ...KITCHEN_THEMES])]);
+  });
+
+  it("shares only the standard look between parties and kitchens", () => {
+    expect(KITCHEN_THEMES.filter((theme) => (THEMES as readonly string[]).includes(theme))).toEqual(["everyday"]);
   });
 });
 

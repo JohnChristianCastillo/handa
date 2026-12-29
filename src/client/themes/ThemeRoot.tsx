@@ -10,8 +10,12 @@ interface ThemeRootProps {
   children: ReactNode;
 }
 
-/** The first card on the page. The ground begins there: see ground.css. */
-const FIRST_CARD = ".hd-course, .hd-admin-section, .hd-tray, .hd-panel, .hd-party-tray, .hd-welcome, .hd-account";
+/**
+ * The first card on the page. The ground begins there: see ground.css. An
+ * invitation comes above the page title, so it does not count: the title would
+ * end up on the leaf.
+ */
+const FIRST_CARD = ".hd-course, .hd-admin-section, .hd-tray, .hd-panel, .hd-party-tray, .hd-welcome:not(.hd-invitation), .hd-account";
 
 // Applies a theme to <html> and lays its ground behind the content.
 export function ThemeRoot({ theme: themeId, art, children }: ThemeRootProps) {
@@ -32,9 +36,13 @@ export function ThemeRoot({ theme: themeId, art, children }: ThemeRootProps) {
     const content = app.current;
     if (!content) return;
     function measure() {
-      const card = content?.querySelector(FIRST_CARD);
+      if (!content) return;
+      const card = content.querySelector(FIRST_CARD);
       ground.current?.toggleAttribute("data-plain", !card);
-      if (!card || !content) return;
+      // Without art a kitchen look needs more room above the cards, for the edge of its worktop.
+      for (const old of content.querySelectorAll("[data-first]")) if (old !== card) old.removeAttribute("data-first");
+      if (!card) return;
+      if (!art) card.setAttribute("data-first", "");
       const top = card.getBoundingClientRect().top - content.getBoundingClientRect().top;
       ground.current?.style.setProperty("--hd-horizon", `${Math.round(top)}px`);
     }

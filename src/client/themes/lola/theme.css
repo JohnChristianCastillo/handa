@@ -1,0 +1,127 @@
+/* Lola's kitchen: a clay palayok on a counter of old cement tiles, white enamel plates with a blue rim. */
+
+@font-face {
+  font-family: "Cabin";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/cabin-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cabin";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/cabin-latin-700-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Yeseva One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/yeseva-one-latin-400-normal.woff2") format("woff2");
+}
+
+[data-theme="lola"] {
+  --hd-ground-color: #d7e6dc;
+  --hd-on-ground: #14303a;
+  --hd-on-ground-muted: #3f5963;
+  --hd-on-ground-strong: #14303a;
+  --hd-link-on-ground: #1f4e79;
+  --hd-tab-line: #9c3520;
+  --hd-surface: #fffdf7;
+  --hd-ink: #14303a;
+  --hd-ink-muted: #3f5963;
+  --hd-accent: #1f4e79;
+  --hd-accent-ink: #ffffff;
+  --hd-line: #c9dcd6;
+  --hd-field: #f1f7f3;
+  --hd-input-line: #668690;
+  --hd-primary: #9c3520;
+  --hd-primary-hover: #7f2b1a;
+  --hd-primary-ink: #ffffff;
+  --hd-card: #dcebe4;
+  --hd-card-ink: #14303a;
+  --hd-mine: #1f5a50;
+  --hd-mine-ink: #ffffff;
+  --hd-mine-row: #dcefe4;
+  --hd-open-line: #668690;
+  --hd-danger: #b3261e;
+  --hd-focus: #14303a;
+  --hd-focus-halo: #ffffff;
+  --hd-font: "Cabin", "Trebuchet MS", system-ui, sans-serif;
+  --hd-font-heading: "Yeseva One", "Trebuchet MS", system-ui, sans-serif;
+  --hd-heading-weight: 400;
+  --hd-heading-style: normal;
+  --hd-button-radius: 22px;
+  --hd-tag-radius: 12px;
+  --hd-chosen-radius: 18px;
+  --hd-paper-image: url("./card.webp");
+  --hd-paper-slice: 110 fill;
+  --hd-paper-repeat: stretch;
+  --hd-paper-shadow: drop-shadow(0 7px 9px rgba(50, 30, 14, 0.4));
+
+  /* Sizes that differ from shared.css. */
+  --hd-size-title: 70px;
+  --hd-size-course: 30px;
+  --hd-size-dish: 22px;
+  --hd-size-body: 18px;
+  --hd-size-small: 16.5px;
+  --hd-size-lead: 20.5px;
+  --hd-line-body: 1.4;
+  --hd-paper-border: 44px;
+  --hd-paper-width: 52px;
+  --hd-paper-inset: 46px;
+  --hd-mine-out: 18px;
+  --hd-head-gap: 176px;
+  --hd-lift: 70px;
+  --hd-scrim: rgba(16, 44, 50, 0.55);
+}
+
+@media (max-width: 1100px) {
+  [data-theme="lola"] {
+    --hd-size-title: 53px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-theme="lola"] {
+    --hd-size-lead: 18px;
+    --hd-size-title: 42px;
+    --hd-size-course: 26px;
+    --hd-size-dish: 20.5px;
+    --hd-paper-border: 28px;
+    --hd-paper-width: 38px;
+    --hd-paper-inset: 34px;
+    --hd-mine-out: 12px;
+    --hd-head-gap: 136px;
+    --hd-lift: 56px;
+  }
+}
+
+[data-theme="lola"] .hd-ground[data-low] { --hd-lift: 74px; }
+[data-theme="lola"] [data-first] { margin-top: 100px; }
+/* The wall is built up from the worktop, so its pattern always ends in whole tiles. */
+[data-theme="lola"] .hd-ground::before { content: ""; position: absolute; inset: 0 0 auto; height: calc(var(--hd-horizon, 100%) - var(--hd-lift)); background: url("./wall.webp") center bottom / 700px auto; }
+[data-theme="lola"] .hd-ground-rest::before { content: ""; flex: none; height: 75px; margin-top: -8px; background: url("./edge.webp") center top / 280px auto repeat-x; position: relative; z-index: 1; }
+[data-theme="lola"] .hd-ground-pic { position: static; flex: 1; height: auto; max-height: none; background: url("./top.webp") center top / 440px auto; }
+[data-theme="lola"] .hd-ground-art { height: calc(var(--hd-horizon, 0px) - var(--hd-lift)); background: url("./art.webp") right 30px bottom 0 / 400px auto no-repeat; }
+
+@media (max-width: 1100px) {
+  [data-theme="lola"] .hd-ground-art { background: url("./art.webp") right 10px bottom 0 / 300px auto no-repeat; }
+}
+
+@media (max-width: 600px) {
+  [data-theme="lola"] .hd-ground[data-low] { --hd-lift: 56px; }
+  [data-theme="lola"] [data-first] { margin-top: 78px; }
+  [data-theme="lola"] .hd-ground::before { background-size: 460px auto; }
+  [data-theme="lola"] .hd-ground-rest::before { height: 53px; margin-top: -6px; background-size: 200px auto; }
+  [data-theme="lola"] .hd-ground-pic { background-size: 320px auto; }
+  [data-theme="lola"] .hd-ground-art { background: url("./art.webp") right -8px bottom -2px / 158px auto no-repeat; }
+}
+
+@media (max-width: 360px) {
+  [data-theme="lola"] .hd-ground-art { background-size: 122px auto; }
+}

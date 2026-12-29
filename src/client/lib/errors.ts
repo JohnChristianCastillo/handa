@@ -20,6 +20,8 @@ export function errorMessage(error: unknown): string {
     case "invalid_input":
     case "invalid_json":
       return t("error.invalidInput");
+    case "too_many_changes":
+      return t("account.kitchenTooMany");
     case "too_many_ideas":
       return t("error.tooManyIdeas");
     case "too_many_items":

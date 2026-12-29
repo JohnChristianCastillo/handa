@@ -27,6 +27,7 @@ import {
   canViewParty,
   isUpcoming,
   LIMITS,
+  type KitchenTheme,
   type Refusal,
   type ShoppingFacts,
   type Viewer,
@@ -34,9 +35,10 @@ import {
 import { newId } from "../lib/crypto";
 import { apiError, readJson } from "../lib/http";
 import { rateLimit } from "../lib/rateLimit";
-import { emailOffBody, emailsBody, emptyBody, ideaBody, ideaFromRecipeBody, ideaPatchBody, ingredientsBody, orderBody, recipeBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
+import { emailOffBody, emailsBody, emptyBody, ideaBody, ideaFromRecipeBody, ideaPatchBody, ingredientsBody, kitchenThemeBody, orderBody, recipeBody, refusalResponse, shoppingBody, shoppingManyBody, shoppingPatchBody } from "../schemas";
 import { addAddressLater, myEmailStatus } from "../addresses";
 import * as emails from "../store/emails";
+import { setKitchenTheme } from "../store/kitchen";
 import * as ownRecipes from "../store/ownRecipes";
 import * as parties from "../store/parties";
 import * as people from "../store/people";
@@ -187,6 +189,18 @@ export function participantRoutes() {
     await emails.setEmailsOn(c.env.DB, c.get("me").id, body.data.on, Date.now());
     if (body.data.on) addAddressLater(c, c.get("me").id);
     return c.json<{ on: boolean }>({ on: body.data.on });
+  });
+
+  // The look of my kitchen, on "Your account".
+  api.put("/me/kitchen-theme", rateLimit("WRITE_LIMIT"), async (c) => {
+    const body = await readJson(c, kitchenThemeBody);
+    if (!body.ok) return body.response;
+    const { theme } = body.data;
+    const me = c.get("me");
+    const { visitor } = await visitorAndEmail(c.env, me);
+    const problem = await setKitchenTheme(c.env.DB, me.id, theme, Date.now(), visitor.isAdmin);
+    if (problem) return apiError(c, problem === "not_found" ? 404 : 429, problem);
+    return c.json<{ theme: KitchenTheme }>({ theme });
   });
 
   // Checked and read at the same time. For someone who is not a guest, what was

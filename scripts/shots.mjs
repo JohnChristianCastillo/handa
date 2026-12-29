@@ -317,7 +317,7 @@ function adminEmails(view) {
 }
 
 /** The API answer for a path, as [status, body]. */
-function answer({ pathname, searchParams }, { signedOut, host = false, admin = false, connected = false, kitchen = false }) {
+function answer({ pathname, searchParams }, { signedOut, host = false, admin = false, connected = false, kitchen = false, look = "everyday" }) {
   const photo = /^\/api\/(?:parties|recipes)\/[\w-]+\/photos\/([\w-]+)(\/thumb)?$/.exec(pathname);
   if (photo) {
     const svg = photoSvg(photo[1], Boolean(photo[2]));
@@ -327,7 +327,7 @@ function answer({ pathname, searchParams }, { signedOut, host = false, admin = f
   if (recipe) return [200, { recipe: RECIPES[recipe[1]] ?? null }];
   if (kitchen && pathname.startsWith("/api/recipes")) {
     const [status, body] = kitchenAnswer(pathname, kitchen);
-    return [status, { ...body, kitchen: true, isAdmin: admin }];
+    return [status, { ...body, kitchen: true, kitchenTheme: look, isAdmin: admin }];
   }
   if (kitchen && pathname === "/api/kitchen/sharing") {
     const others = kitchen === "sharing-none" ? [] : [marco, { id: "long", name: "Maria Concepcion de los Santos-Villanueva" }];
@@ -335,17 +335,17 @@ function answer({ pathname, searchParams }, { signedOut, host = false, admin = f
   }
   if (kitchen && pathname === "/api/kitchen/calendar") return [200, calendarAnswer(kitchen, searchParams.get("from"))];
   if (kitchen && pathname.startsWith("/api/kitchen/days/")) return [200, dayAnswer(pathname.split("/").at(-1))];
-  if (kitchen && pathname === "/api/kitchen") return [200, { ...shoppingAnswer(kitchen), kitchen: true, isAdmin: admin }];
+  if (kitchen && pathname === "/api/kitchen") return [200, { ...shoppingAnswer(kitchen), kitchen: true, kitchenTheme: look, isAdmin: admin }];
   if (pathname === "/api/me") {
     if (signedOut) return [401, { error: "not_logged_in" }];
-    return [200, { ...me, isAdmin: admin, kitchen: Boolean(kitchen), ...(connected ? { google: { available: true, email: "anna@example.com" } } : {}) }];
+    return [200, { ...me, isAdmin: admin, kitchen: Boolean(kitchen), kitchenTheme: look, ...(connected ? { google: { available: true, email: "anna@example.com" } } : {}) }];
   }
   if (pathname === "/api/me/email-status") return [200, connected ? { status: "waiting", email: "anna@example.com" } : { status: null, email: null }];
   if (pathname === "/api/login-options") return [200, { google: true }];
   const participant = /^\/api\/parties\/([\w-]+)$/.exec(pathname);
   if (participant) {
     const view = parties[participant[1]];
-    return view ? [200, { ...view, me: anna, meIsHost: host, isAdmin: admin, kitchen: Boolean(kitchen), now }] : [404, { error: "not_found" }];
+    return view ? [200, { ...view, me: anna, meIsHost: host, isAdmin: admin, kitchen: Boolean(kitchen), kitchenTheme: look, now }] : [404, { error: "not_found" }];
   }
   if (pathname === "/api/admin/people") return [200, adminPeople];
   if (pathname === "/api/admin/people/emails") return [200, adminEmailStatuses];
@@ -372,7 +372,22 @@ for (const id of THEMES) {
   parties[`long-${id}`] = { ...parties.mixed, party: party(`long-${id}`, "Tita Baby and Tito Boy’s silver wedding anniversary", 6 * 24 * HOUR, id) };
 }
 
+const KITCHEN_LOOKS = ["classic", "rustic", "lola", "bistro", "recipebox"];
+
 const SHOTS = [
+  // Every look of the kitchen: its three tabs, a recipe, and a window.
+  ...KITCHEN_LOOKS.flatMap((look) => [
+    { name: `look-${look}-shopping`, path: "/shopping", kitchen: "list", look, narrow: true },
+    { name: `look-${look}-week`, path: "/calendar", kitchen: "list", look, narrow: true },
+    { name: `look-${look}-month`, path: "/calendar", kitchen: "list", look, click: "Month" },
+    { name: `look-${look}-day`, path: "/calendar/2026-12-28", kitchen: "list", look },
+    { name: `look-${look}-recipes`, path: "/recipes", kitchen: true, look },
+    { name: `look-${look}-recipe`, path: "/recipes/adobo", kitchen: true, look },
+    { name: `look-${look}-sharing`, path: "/kitchen/sharing", kitchen: "list", look },
+    { name: `look-${look}-invited`, path: "/shopping", kitchen: "invited", look },
+    { name: `look-${look}-add`, path: "/calendar", kitchen: "list", look, click: "Add to Tuesday", fullPage: false },
+    { name: `look-${look}-more`, path: "/shopping", kitchen: "list", look, click: "More for Garlic" },
+  ]),
   // Every theme: both tabs, the dish window, and halfway down, where the ground stands still.
   ...THEMES.flatMap((id) => [
     { name: `theme-${id}`, path: `/p/theme-${id}` },

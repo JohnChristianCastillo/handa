@@ -6,7 +6,7 @@ import type { ApiError } from "../shared/api";
 import { SCALES } from "../shared/amounts";
 import { isDay } from "../shared/dates";
 import { normaliseRecipeBody } from "../shared/recipe";
-import { COURSES, LIMITS, RECIPE_LEVELS, THEMES, type RecipeRefusal, type Refusal } from "../shared/rules";
+import { COURSES, KITCHEN_THEMES, LIMITS, RECIPE_LEVELS, THEMES, type RecipeRefusal, type Refusal } from "../shared/rules";
 import { apiError } from "./lib/http";
 
 export const name = z.string().trim().min(1).max(LIMITS.name);
@@ -244,6 +244,8 @@ export function refusalResponse(c: Context, refusal: Refusal | RecipeRefusal, na
 
 /** The people the admin saw on "Email 4 guests", or one person with "Send again". */
 export const inviteBody = z.object({ personIds: z.array(z.string().min(1)).min(1).max(500), again: z.boolean().optional() }).strict();
+
+export const kitchenThemeBody = z.object({ theme: z.enum(KITCHEN_THEMES) }).strict();
 
 export const emailsBody = z.object({ on: z.boolean() }).strict();
 
