@@ -14,6 +14,11 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
+/* Two quick taps are two taps, not a zoom. Pinching still zooms. */
+:is(a, button, input, select, textarea, label, summary) {
+  touch-action: manipulation;
+}
+
 :focus-visible {
   outline: var(--hd-focus-width) solid var(--hd-focus);
   outline-offset: var(--hd-focus-width);
@@ -780,6 +785,13 @@ body {
   width: calc(100% - var(--hd-space-2));
   max-width: var(--hd-dialog-max);
   padding: 0;
+  /* At its end the page behind it does not scroll along. */
+  overscroll-behavior: contain;
+}
+
+/* A field in use stays above the buttons that stick to the bottom. */
+.hd-dialog:has(.hd-read-rows) {
+  scroll-padding-bottom: calc(var(--hd-touch) + 2 * var(--hd-space-5));
 }
 
 .hd-dialog::backdrop {

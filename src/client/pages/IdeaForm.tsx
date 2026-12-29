@@ -3,6 +3,7 @@ import { COURSES, LIMITS, type Course } from "../../shared/rules";
 import { t } from "../i18n";
 import { CheckboxField, SelectField, TextAreaField, TextField } from "../components/Field";
 import { PhotoButton } from "../components/Photo";
+import { focusFirstError } from "../lib/focus";
 import { EMPTY_ROW, lengthError, NO_LIST, readUnread, rowsToSave, rowsWithoutName, type IngredientRow } from "../lib/ingredientRows";
 import { addRecipeLines } from "../lib/ingredients";
 import { pastedImage } from "../lib/paste";
@@ -81,7 +82,7 @@ export function IdeaForm({ initial, withClaim, locked, submitLabel, onSubmit, on
     if (!values.name.trim()) setNameError(t("idea.nameRequired"));
     setRowErrors(missing);
     if (read?.mustCheck) return;
-    if (!values.name.trim() || missing.size > 0 || ingredients.some((row) => lengthError(row))) return;
+    if (!values.name.trim() || missing.size > 0 || ingredients.some((row) => lengthError(row))) return focusFirstError(event.currentTarget);
     setBusy(true);
     const error = await onSubmit({
       ...values,

@@ -4,6 +4,7 @@ import { normaliseRecipeBody, normaliseRecipeUrl, recipeSite } from "../../share
 import { LIMITS } from "../../shared/rules";
 import { t } from "../i18n";
 import { errorMessage } from "../lib/errors";
+import { focusFirstError } from "../lib/focus";
 import { cleanRecipePaste } from "../lib/ingredients";
 import type { PreparedPhoto } from "../lib/photo";
 import { useApiData } from "../lib/useApiData";
@@ -169,7 +170,10 @@ function RecipeForm({ saved, currentPhoto, saveRecipe, savePhoto, onDirty, onCan
     setFormError(null);
     const typedUrl = url.trim();
     const cleanUrl = typedUrl ? normaliseRecipeUrl(typedUrl) : null;
-    if (typedUrl && !cleanUrl) return setUrlError(t("recipe.badLink"));
+    if (typedUrl && !cleanUrl) {
+      setUrlError(t("recipe.badLink"));
+      return focusFirstError(event.currentTarget);
+    }
     setBusy(true);
     try {
       if (recipeChanged) {

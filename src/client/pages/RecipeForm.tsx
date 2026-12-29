@@ -5,6 +5,7 @@ import { LIMITS, type Course } from "../../shared/rules";
 import { t } from "../i18n";
 import { api, apiPath, ApiRequestError, upload } from "../lib/api";
 import { errorMessage } from "../lib/errors";
+import { focusFirstError } from "../lib/focus";
 import { EMPTY_ROW, hasUnread, lengthError, NO_LIST, readUnread, rowsToSave, rowsWithoutName, type IngredientRow } from "../lib/ingredientRows";
 import { photoForm, type PreparedPhoto } from "../lib/photo";
 import { myIngredientNames, recipePhotoUrl } from "../lib/recipes";
@@ -171,6 +172,8 @@ function RecipeForm({ recipe, onDirty, onCancel, onSaved }: RecipeFormProps) {
     if (typedUrl && !url) setUrlError(t("recipe.badLink"));
     setMissing(noName);
     if (!values.name.trim() || (typedUrl && !url) || noName.size > 0 || next.ingredients.some((row) => lengthError(row))) {
+      // A list that could not be read shows its own message, and the form scrolls to that.
+      if (!read?.mustCheck) focusFirstError(event.currentTarget);
       return setFormError(t("recipes.checkFields"));
     }
     if (read?.mustCheck) return;
