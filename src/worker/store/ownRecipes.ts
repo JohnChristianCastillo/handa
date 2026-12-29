@@ -3,12 +3,12 @@
 // change a live one is decided by the rules.
 
 import type { OwnRecipe, OwnRecipeSummary, PersonRef, RecipeIngredient } from "../../shared/api";
-import { LIMITS, type Course, type RecipeFacts } from "../../shared/rules";
+import { LIMITS, type Course, type RecipeFacts, type RecipeLevel } from "../../shared/rules";
 import { newId } from "../lib/crypto";
 import { kitchenOn } from "./kitchen";
 import { renameMealsStatement } from "./meals";
 import { personRef } from "./people";
-import { sameKitchen } from "./sharing";
+import { readableBy, sameKitchen } from "./sharing";
 
 interface RecipeRow {
   id: string;
@@ -20,6 +20,7 @@ interface RecipeRow {
   serves: string | null;
   photo_id: string | null;
   shared_at: number | null;
+  kitchen_shared_at: number | null;
   created_at: number;
   updated_at: number;
   owner_on: number;
@@ -52,8 +53,13 @@ export function withOwner<T extends { ownerId: string }>(recipe: T, names: Map<s
   return { ...rest, owner: personRef(names, ownerId) };
 }
 
-const COLUMNS = `r.id, r.person_id, r.name, r.course, r.url, r.body, r.serves, r.photo_id, r.shared_at,
+const COLUMNS = `r.id, r.person_id, r.name, r.course, r.url, r.body, r.serves, r.photo_id, r.shared_at, r.kitchen_shared_at,
   r.created_at, r.updated_at, ${kitchenOn("r.person_id")} AS owner_on`;
+
+function levelOf(row: Pick<RecipeRow, "shared_at" | "kitchen_shared_at">): RecipeLevel {
+  if (row.shared_at !== null) return "everyone";
+  return row.kitchen_shared_at !== null ? "kitchen" : "me";
+}
 
 function toRecipe(row: RecipeRow, ingredients: RecipeIngredient[]): StoredRecipe {
   return {
@@ -66,7 +72,7 @@ function toRecipe(row: RecipeRow, ingredients: RecipeIngredient[]): StoredRecipe
     serves: row.serves,
     ingredients,
     photoId: row.photo_id,
-    shared: row.shared_at !== null,
+    sharedWith: levelOf(row),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -103,20 +109,19 @@ export async function getOwnRecipe(db: D1Database, recipeId: string, viewerId: s
   if (!row) return null;
   return {
     recipe: toRecipe(row, byRecipe(ingredients!.results as IngredientRow[]).get(row.id) ?? []),
-    facts: { ownerId: row.person_id, ownerHasKitchen: row.owner_on === 1, shared: row.shared_at !== null },
+    facts: { ownerId: row.person_id, ownerHasKitchen: row.owner_on === 1, sharedWith: levelOf(row) },
     sameKitchen: row.same_kitchen === 1,
   };
 }
 
-/** The recipes this person can find: their own, those of their kitchen and the shared ones, by name, without their text. */
+/** The recipes this person can read: their own, and those shared with their kitchen or with everyone. By name, without their text. */
 export async function listRecipes(db: D1Database, personId: string): Promise<({ summary: StoredSummary } & ForRules)[]> {
-  const inMyKitchen = sameKitchen("r.person_id", "?1");
-  const visible = `r.deleted_at IS NULL AND (r.person_id = ?1 OR r.shared_at IS NOT NULL OR ${inMyKitchen}) AND ${kitchenOn("r.person_id")}`;
+  const visible = readableBy("?1");
   const [recipes, ingredients] = await db.batch([
     db
       .prepare(
-        `SELECT r.id, r.person_id, r.name, r.course, r.photo_id, r.shared_at, r.updated_at,
-           ${inMyKitchen} AS same_kitchen FROM own_recipe r
+        `SELECT r.id, r.person_id, r.name, r.course, r.photo_id, r.shared_at, r.kitchen_shared_at, r.updated_at,
+           ${sameKitchen("r.person_id", "?1")} AS same_kitchen FROM own_recipe r
          WHERE ${visible} ORDER BY r.name COLLATE NOCASE, r.id`,
       )
       .bind(personId),
@@ -128,20 +133,20 @@ export async function listRecipes(db: D1Database, personId: string): Promise<({ 
       .bind(personId),
   ]);
   const lists = byRecipe(ingredients!.results as IngredientRow[]);
-  type Row = Pick<RecipeRow, "id" | "person_id" | "name" | "course" | "photo_id" | "shared_at" | "updated_at" | "same_kitchen">;
+  type Row = Pick<RecipeRow, "id" | "person_id" | "name" | "course" | "photo_id" | "shared_at" | "kitchen_shared_at" | "updated_at" | "same_kitchen">;
   return (recipes!.results as Row[]).map((row) => ({
     summary: {
       id: row.id,
       ownerId: row.person_id,
       name: row.name,
       course: row.course,
-      shared: row.shared_at !== null,
+      sharedWith: levelOf(row),
       ingredientNames: (lists.get(row.id) ?? []).map((ingredient) => ingredient.name),
       hasPhoto: row.photo_id !== null,
       photoId: row.photo_id,
       updatedAt: row.updated_at,
     },
-    facts: { ownerId: row.person_id, ownerHasKitchen: true, shared: row.shared_at !== null },
+    facts: { ownerId: row.person_id, ownerHasKitchen: true, sharedWith: levelOf(row) },
     sameKitchen: row.same_kitchen === 1,
   }));
 }
@@ -266,11 +271,15 @@ export async function saveRecipe(
   return results.at(-1)!.meta.changes > 0;
 }
 
-/** Shares a recipe with everyone who has Kitchen, or makes it private. Not a new version: the text stays as it is. */
-export async function setShared(db: D1Database, recipeId: string, shared: boolean, now: number): Promise<boolean> {
+/** Sets who can read a recipe. Not a new version: the text stays as it is. */
+export async function setSharedWith(db: D1Database, recipeId: string, level: RecipeLevel, now: number): Promise<boolean> {
   const { meta } = await db
-    .prepare("UPDATE own_recipe SET shared_at = CASE WHEN ?2 THEN COALESCE(shared_at, ?3) END WHERE id = ?1 AND deleted_at IS NULL")
-    .bind(recipeId, shared ? 1 : 0, now)
+    .prepare(
+      `UPDATE own_recipe SET shared_at = CASE WHEN ?2 = 'everyone' THEN COALESCE(shared_at, ?3) END,
+         kitchen_shared_at = CASE WHEN ?2 = 'kitchen' THEN COALESCE(kitchen_shared_at, ?3) END
+       WHERE id = ?1 AND deleted_at IS NULL`,
+    )
+    .bind(recipeId, level, now)
     .run();
   return meta.changes > 0;
 }

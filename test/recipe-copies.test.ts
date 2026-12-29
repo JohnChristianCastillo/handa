@@ -138,7 +138,7 @@ describe("a recipe to a party", () => {
     const body = { recipeId: (await newRecipe(ana)).id, scale: "1" };
     expect(await outcome(await send(ben, party, body))).toBe("404 not_found");
     expect(await outcome(await send(ana, party, body))).toBe("404 not_found");
-    await apiJson(`/recipes/${body.recipeId}/shared`, { method: "PUT", cookie: ana.cookie });
+    await apiJson(`/recipes/${body.recipeId}/shared`, { method: "PUT", cookie: ana.cookie, body: { with: "everyone" } });
     expect(await outcome(await send(ben, party, body))).toBe("201");
     expect(await outcome(await send(guest, party, body))).toBe("404 not_found");
     expect(await outcome(await send(null, party, body))).toBe("401 not_logged_in");
@@ -151,18 +151,19 @@ describe("a recipe to a party", () => {
   });
 
   it("the rule: the owner, or shared with everyone; the same kitchen is not enough", () => {
-    const recipe = { ownerId: "ana", ownerHasKitchen: true, shared: false };
+    const recipe = { ownerId: "ana", ownerHasKitchen: true, sharedWith: "kitchen" } as const;
     const mate = { personId: "ben", hasKitchen: true, sameKitchen: true };
     const other = { ...mate, sameKitchen: false };
     expect(canAddRecipeToParty({ ...other, personId: "ana" }, recipe)).toBeNull();
     expect(canAddRecipeToParty(mate, recipe)).toBe("not_shared");
+    expect(canAddRecipeToParty(mate, { ...recipe, sharedWith: "me" })).toBe("not_readable");
     expect(canAddRecipeToParty(other, recipe)).toBe("not_readable");
-    expect(canAddRecipeToParty(other, { ...recipe, shared: true })).toBeNull();
-    expect(canAddRecipeToParty({ ...mate, hasKitchen: false }, { ...recipe, shared: true })).toBe("not_readable");
-    expect(canAddRecipeToParty(mate, { ...recipe, shared: true, ownerHasKitchen: false })).toBe("not_readable");
+    expect(canAddRecipeToParty(other, { ...recipe, sharedWith: "everyone" })).toBeNull();
+    expect(canAddRecipeToParty({ ...mate, hasKitchen: false }, { ...recipe, sharedWith: "everyone" })).toBe("not_readable");
+    expect(canAddRecipeToParty(mate, { ...recipe, sharedWith: "everyone", ownerHasKitchen: false })).toBe("not_readable");
   });
 
-  it("refuses a private recipe of someone in my kitchen until it is shared with everyone", async () => {
+  it("refuses a recipe shared with only my kitchen until it is shared with everyone", async () => {
     const [ana, ben] = [await someone("Ana"), await someone("Ben")];
     await apiJson(`/kitchen/sharing/invites/${ben.person.id}`, { method: "PUT", cookie: ana.cookie });
     await apiJson(`/kitchen/sharing/invited-by/${ana.person.id}`, { method: "PUT", cookie: ben.cookie });
@@ -170,12 +171,13 @@ describe("a recipe to a party", () => {
     // Both ways: the owner of the kitchen and the one who joined.
     for (const [owner, mate] of [[ana, ben], [ben, ana]] as const) {
       const body = { recipeId: (await newRecipe(owner)).id, scale: "1" };
+      await apiJson(`/recipes/${body.recipeId}/shared`, { method: "PUT", cookie: owner.cookie, body: { with: "kitchen" } });
       expect((await readRecipe(mate, body.recipeId)).name).toBe("Adobo");
       const count = (await readParty(mate, party)).ideas.length;
       expect(await outcome(await send(mate, party, body))).toBe("403 not_shared");
       expect((await readParty(mate, party)).ideas).toHaveLength(count);
       expect(await outcome(await send(owner, party, body))).toBe("201");
-      await apiJson(`/recipes/${body.recipeId}/shared`, { method: "PUT", cookie: owner.cookie });
+      await apiJson(`/recipes/${body.recipeId}/shared`, { method: "PUT", cookie: owner.cookie, body: { with: "everyone" } });
       expect(await outcome(await send(mate, party, body))).toBe("201");
     }
   });
@@ -273,7 +275,7 @@ describe("a dish to my recipes", () => {
     const { recipeId, photoFailed } = await res.json<SaveDishResponse>();
     expect(photoFailed).toBe(false);
     const recipe = await readRecipe(ana, recipeId);
-    expect(recipe).toMatchObject({ name: "Flan", course: "dessert", url: "https://example.com/flan", body: "Steam it.", serves: null, shared: false });
+    expect(recipe).toMatchObject({ name: "Flan", course: "dessert", url: "https://example.com/flan", body: "Steam it.", serves: null, sharedWith: "me" });
     expect(recipe.owner.id).toBe(ana.person.id);
     expect(recipe.ingredients.map(({ name, amount }) => [name, amount])).toEqual([["Yolks", "10"], ["Milk", null]]);
     expect(await files(`recipes/${recipeId}`)).toBe(2);

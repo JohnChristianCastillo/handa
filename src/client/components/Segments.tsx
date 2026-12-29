@@ -4,13 +4,15 @@ interface SegmentsProps<T extends string> {
   options: readonly { value: T; label: string }[];
   value: T;
   disabled?: boolean;
+  /** The id of a text that explains the choice. */
+  describedBy?: string;
   onChange: (value: T) => void;
 }
 
 /** A few joined buttons of which one is chosen, filled with the primary colour. */
-export function Segments<T extends string>({ label, options, value, disabled, onChange }: SegmentsProps<T>) {
+export function Segments<T extends string>({ label, options, value, disabled, describedBy, onChange }: SegmentsProps<T>) {
   return (
-    <div className="hd-segments" role="group" aria-label={label}>
+    <div className="hd-segments" role="group" aria-label={label} aria-describedby={describedBy}>
       {options.map((option) => (
         <button
           key={option.value}

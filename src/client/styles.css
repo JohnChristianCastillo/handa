@@ -1642,7 +1642,8 @@ body {
   font-weight: 700;
 }
 
-.hd-shop-days .hd-segment {
+.hd-shop-days .hd-segment,
+.hd-who-can-see .hd-segment {
   white-space: nowrap;
 }
 
@@ -1709,7 +1710,8 @@ body {
     grid-row: 2;
   }
 
-  .hd-shop-days .hd-segment {
+  .hd-shop-days .hd-segment,
+  .hd-who-can-see .hd-segment {
     padding: 0 var(--hd-space-3);
   }
 }
@@ -1717,6 +1719,10 @@ body {
 @media (max-width: 340px) {
   .hd-shop-days .hd-segment {
     padding: 0 var(--hd-space-2);
+  }
+
+  .hd-who-can-see .hd-segment {
+    padding: 0 var(--hd-space-1);
   }
 }
 

@@ -190,7 +190,7 @@ function ChooseRecipe({ party, now, onAdded }: Omit<ChooseRecipeDialogProps, "op
   if (state.status === "error") return <Status error={state.error} />;
 
   const { me } = state.data;
-  // Not the private ones of people in my kitchen.
+  // Not the ones shared with only my kitchen.
   const recipes = state.data.recipes.filter((recipe) => canAddToParty(recipe, me.id));
   if (recipes.length === 0) {
     return (

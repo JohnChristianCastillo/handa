@@ -8,7 +8,7 @@ import { LIMITS } from "../../shared/rules";
 import { newId } from "../lib/crypto";
 import { kitchenOn } from "./kitchen";
 import { namesById, personRef } from "./people";
-import { peopleOf, usedKitchen } from "./sharing";
+import { peopleOf, readableBy, usedKitchen } from "./sharing";
 
 /** The kitchen this person uses: the one they joined, or their own, made the first time. The only place that decides which one that is. */
 export async function kitchenOf(db: D1Database, personId: string, now: number): Promise<string> {
@@ -24,10 +24,12 @@ export async function kitchenOf(db: D1Database, personId: string, now: number): 
 }
 
 /**
- * SQL condition: the people of this kitchen can read recipe `r`. The same rule
- * as canReadRecipe, for a whole kitchen: shared, or of someone in it.
+ * SQL condition: a meal of this kitchen shows the ingredients of recipe `r`.
+ * Wider than reading it: whatever someone in the kitchen puts on the list, the
+ * others shop for, also when the recipe is only for its owner. Who gets the
+ * recipe itself (its id) is decided by `readableBy`.
  */
-function readable(kitchenId: string): string {
+function onListOf(kitchenId: string): string {
   return `r.deleted_at IS NULL AND ${kitchenOn("r.person_id")}
     AND (r.shared_at IS NOT NULL OR r.person_id IN (${peopleOf(kitchenId)}))`;
 }
@@ -77,7 +79,7 @@ interface ItemRow {
   created_at: number;
 }
 
-/** Everything the kitchen screens need. The number of queries never depends on how much is in the kitchen. */
+/** Everything the kitchen screens need, for this person: only the recipes they can read have their id. The number of queries never depends on how much is in the kitchen. */
 export async function kitchenView(
   env: Pick<Env, "DB" | "PEOPLE">,
   kitchenId: string,
@@ -89,14 +91,14 @@ export async function kitchenView(
     db
       .prepare(
         `SELECT m.id, m.name, r.id AS recipe_id, m.scale, m.day, m.title, m.added_by, m.created_at, m.updated_at
-         FROM meal m LEFT JOIN own_recipe r ON r.id = m.recipe_id AND ${readable("?1")}
+         FROM meal m LEFT JOIN own_recipe r ON r.id = m.recipe_id AND ${readableBy("?3")}
          WHERE ${current("?1", "?2")} ORDER BY m.day, m.created_at, m.id`,
       )
-      .bind(kitchenId, today),
+      .bind(kitchenId, today, personId),
     db
       .prepare(
         `SELECT m.id AS meal_id, i.id, i.name, i.amount, g.got_by, g.got_at
-         FROM meal m JOIN own_recipe r ON r.id = m.recipe_id AND ${readable("?1")}
+         FROM meal m JOIN own_recipe r ON r.id = m.recipe_id AND ${onListOf("?1")}
          JOIN own_recipe_ingredient i ON i.recipe_id = r.id
          LEFT JOIN meal_got g ON g.meal_id = m.id AND g.ingredient_id = i.id
          WHERE ${current("?1", "?2")} ORDER BY m.id, i.position`,
@@ -176,7 +178,7 @@ export async function kitchenView(
 // ---------- meals ----------
 
 /**
- * Puts a recipe on the list as a meal without a day. Already there stays as it
+ * Puts a recipe this person can read on the list as a meal without a day. Already there stays as it
  * is. The rule and the limit are part of the insert. Null when it is on the list.
  */
 export async function tickRecipe(
@@ -191,7 +193,7 @@ export async function tickRecipe(
     .prepare(
       `INSERT INTO meal (id, kitchen_id, recipe_id, name, added_by, created_at, updated_at)
        SELECT ?4, ?1, r.id, r.name, ?5, ?6, ?6 FROM own_recipe r
-       WHERE r.id = ?3 AND ${readable("?1")} AND ${mealCount("?1", "?2")} < ${LIMITS.mealsPerKitchen}
+       WHERE r.id = ?3 AND ${readableBy("?5")} AND ${mealCount("?1", "?2")} < ${LIMITS.mealsPerKitchen}
        ON CONFLICT DO NOTHING`,
     )
     .bind(kitchenId, today, recipeId, newId(), personId, now)
@@ -199,10 +201,10 @@ export async function tickRecipe(
   if (meta.changes > 0) return null;
   const why = await db
     .prepare(
-      `SELECT EXISTS (SELECT 1 FROM own_recipe r WHERE r.id = ?2 AND ${readable("?1")}) AS readable,
+      `SELECT EXISTS (SELECT 1 FROM own_recipe r WHERE r.id = ?2 AND ${readableBy("?3")}) AS readable,
          EXISTS (SELECT 1 FROM meal m WHERE m.kitchen_id = ?1 AND m.recipe_id = ?2 AND m.day IS NULL AND ${OPEN}) AS on_list`,
     )
-    .bind(kitchenId, recipeId)
+    .bind(kitchenId, recipeId, personId)
     .first<{ readable: number; on_list: number }>();
   if (!why?.readable) return "not_found";
   return why.on_list ? null : "too_many_meals";
@@ -222,15 +224,15 @@ export async function untickRecipe(db: D1Database, kitchenId: string, recipeId: 
 /**
  * Gives the open meals of a recipe its new name, unless someone named the meal
  * themselves. To run in the batch that saves the recipe, before the recipe
- * itself: it needs the old name and version `from`. A kitchen that can no
- * longer read the recipe keeps the old name and never learns the new one.
+ * itself: it needs the old name and version `from`. A kitchen that no
+ * longer shows the recipe's ingredients keeps the old name and never learns the new one.
  */
 export function renameMealsStatement(db: D1Database, recipeId: string, from: number, name: string, now: number): D1PreparedStatement {
   return db
     .prepare(
       `UPDATE meal AS m SET name = ?3, updated_at = ?4
        WHERE m.recipe_id = ?1 AND ${OPEN} AND m.name <> ?3
-         AND EXISTS (SELECT 1 FROM own_recipe r WHERE r.id = ?1 AND r.updated_at = ?2 AND r.name = m.name AND ${readable("m.kitchen_id")})`,
+         AND EXISTS (SELECT 1 FROM own_recipe r WHERE r.id = ?1 AND r.updated_at = ?2 AND r.name = m.name AND ${onListOf("m.kitchen_id")})`,
     )
     .bind(recipeId, from, name, now);
 }
@@ -397,7 +399,7 @@ export async function setGot(
   // CROSS JOIN keeps this order: look up each mark, instead of comparing every
   // ingredient in the kitchen with every mark.
   const meals = `json_each(?2) j CROSS JOIN meal m ON m.id = j.value ->> 'mealId'
-    CROSS JOIN own_recipe r ON r.id = m.recipe_id AND ${readable("?1")}
+    CROSS JOIN own_recipe r ON r.id = m.recipe_id AND ${onListOf("?1")}
     CROSS JOIN own_recipe_ingredient i ON i.id = j.value ->> 'ingredientId' AND i.recipe_id = r.id
     WHERE m.kitchen_id = ?1 AND ${OPEN}`;
   const items = `json_each(?2) j CROSS JOIN kitchen_item t ON t.id = j.value ->> 'itemId'

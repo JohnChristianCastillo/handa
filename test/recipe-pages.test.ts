@@ -3,21 +3,22 @@
 import { describe, expect, it } from "vitest";
 import type { OwnRecipe, OwnRecipeSummary } from "../src/shared/api";
 import { FILE_COLOURS, FILE_VERSION, recipeFile } from "../src/client/lib/recipeFile";
-import { filterRecipes, myIngredientNames, type RecipeFilter } from "../src/client/lib/recipes";
+import { canAddToParty, filterRecipes, myIngredientNames, type RecipeFilter } from "../src/client/lib/recipes";
+import { RECIPE_LEVELS, type RecipeLevel } from "../src/shared/rules";
 import everydayCss from "../src/client/themes/everyday/theme.css?raw";
 
 const ana = { id: "ana", name: "Ana" };
 const ben = { id: "ben", name: "Ben" };
 
 function summary(name: string, ingredientNames: string[], over: Partial<OwnRecipeSummary> = {}): OwnRecipeSummary {
-  return { id: name, name, course: "main", owner: ana, shared: false, ingredientNames, hasPhoto: false, photoId: null, updatedAt: 1, ...over };
+  return { id: name, name, course: "main", owner: ana, sharedWith: "me", ingredientNames, hasPhoto: false, photoId: null, updatedAt: 1, ...over };
 }
 
 describe("finding a recipe", () => {
   const recipes = [
     summary("Crème brûlée", ["Cream", "Eggs"], { course: "dessert" }),
     summary("Chicken adobo", ["Chicken thighs", "Soy sauce", "Garlic"]),
-    summary("Garlic rice", ["Rice", "garlic "], { course: "side", owner: ben, shared: true }),
+    summary("Garlic rice", ["Rice", "garlic "], { course: "side", owner: ben, sharedWith: "everyone" }),
   ];
   const find = (filter: Partial<RecipeFilter>) =>
     filterRecipes(recipes, { text: "", course: "", mineOnly: false, ...filter }, "ana").map((recipe) => recipe.name);
@@ -45,6 +46,14 @@ describe("finding a recipe", () => {
   });
 });
 
+describe("adding to a party", () => {
+  it("is offered for my own recipes and those shared with everyone", () => {
+    const offered = (owner: typeof ana, sharedWith: RecipeLevel) => canAddToParty({ owner, sharedWith }, "ana");
+    expect(RECIPE_LEVELS.map((level) => offered(ana, level))).toEqual([true, true, true]);
+    expect([offered(ben, "kitchen"), offered(ben, "everyone")]).toEqual([false, true]);
+  });
+});
+
 describe("the downloaded file", () => {
   let seq = 0;
   function recipe(over: Partial<OwnRecipe>): OwnRecipe {
@@ -54,7 +63,7 @@ describe("the downloaded file", () => {
       name: `Recipe ${seq}`,
       course: "main",
       owner: ana,
-      shared: false,
+      sharedWith: "me",
       url: null,
       body: null,
       serves: null,

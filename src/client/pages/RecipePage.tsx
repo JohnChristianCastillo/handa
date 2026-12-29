@@ -1,14 +1,14 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { scaleAmount, type Scale } from "../../shared/amounts";
 import type { OwnRecipeResponse } from "../../shared/api";
 import { recipeSite } from "../../shared/recipe";
+import { RECIPE_LEVELS, type RecipeLevel } from "../../shared/rules";
 import { t } from "../i18n";
 import { api, apiPath, ApiRequestError } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { canAddToParty, recipePhotoUrl, SCALE_OPTIONS } from "../lib/recipes";
 import { useApiData } from "../lib/useApiData";
-import { CheckboxField } from "../components/Field";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { LoadError } from "../components/LoadError";
 import { Segments } from "../components/Segments";
@@ -82,7 +82,8 @@ function RecipeView({ data, reload, setData }: RecipeViewProps) {
     }
   }
 
-  const share = (on: boolean) => run(async () => setData(await api<OwnRecipeResponse>(`${path}/shared`, { method: on ? "PUT" : "DELETE" })));
+  const share = (level: RecipeLevel) =>
+    run(async () => setData(await api<OwnRecipeResponse>(`${path}/shared`, { method: "PUT", body: { with: level } })));
 
   const removePhoto = () => run(async () => setData(await api<OwnRecipeResponse>(`${path}/photo`, { method: "DELETE" })));
 
@@ -166,12 +167,12 @@ function RecipeView({ data, reload, setData }: RecipeViewProps) {
 
       {mine ? (
         <section className="hd-course hd-tray hd-recipe-part">
-          <CheckboxField
-            label={t("recipes.share")}
-            hint={t("recipes.shareHint")}
-            checked={recipe.shared}
-            disabled={busy}
-            onChange={(event) => void share(event.target.checked)}
+          <WhoCanSee
+            level={recipe.sharedWith}
+            onChange={(level) => {
+              // Not disabled while saving: that would take the keyboard focus away.
+              if (!busy && level !== recipe.sharedWith) void share(level);
+            }}
           />
           <div className="hd-dish-actions">
             {recipe.photoId ? (
@@ -222,8 +223,24 @@ function RecipeView({ data, reload, setData }: RecipeViewProps) {
         onClose={() => setOpen(null)}
         onConfirm={() => void remove()}
       >
-        <p>{recipe.shared ? t("recipes.deleteShared") : t("recipes.deleteBody")}</p>
+        <p>{recipe.sharedWith !== "me" ? t("recipes.deleteShared") : t("recipes.deleteBody")}</p>
       </ConfirmDialog>
     </Shell>
+  );
+}
+
+const LEVEL_OPTIONS = RECIPE_LEVELS.map((value) => ({ value, label: t(`recipeLevel.${value}`) }));
+
+/** "Who can see this": the owner's choice, with one line on what it means. */
+function WhoCanSee({ level, onChange }: { level: RecipeLevel; onChange: (level: RecipeLevel) => void }) {
+  const hintId = useId();
+  return (
+    <div className="hd-field hd-who-can-see">
+      <span className="hd-field-label">{t("recipes.whoCanSee")}</span>
+      <Segments label={t("recipes.whoCanSee")} options={LEVEL_OPTIONS} value={level} describedBy={hintId} onChange={onChange} />
+      <p className="hd-field-hint" id={hintId}>
+        {t(`recipeLevelHint.${level}`)}
+      </p>
+    </div>
   );
 }

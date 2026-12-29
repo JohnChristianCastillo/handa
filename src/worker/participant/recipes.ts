@@ -5,7 +5,7 @@ import { canChangeRecipe, canReadRecipe, type RecipeViewer } from "../../shared/
 import { newId } from "../lib/crypto";
 import { apiError, readJson } from "../lib/http";
 import { rateLimit } from "../lib/rateLimit";
-import { emptyBody, ownRecipeBody, ownRecipePatchBody, refusalResponse } from "../schemas";
+import { emptyBody, ownRecipeBody, ownRecipePatchBody, recipeLevelBody, refusalResponse } from "../schemas";
 import * as recipes from "../store/ownRecipes";
 import * as people from "../store/people";
 import * as photos from "../store/photos";
@@ -135,16 +135,9 @@ export function recipeRoutes() {
   api.put("/:recipeId/shared", async (c) => {
     const recipe = await loadRecipe(c, canChangeRecipe);
     if (recipe instanceof Response) return recipe;
-    const body = await readJson(c, emptyBody);
+    const body = await readJson(c, recipeLevelBody);
     if (!body.ok) return body.response;
-    await recipes.setShared(c.env.DB, recipe.id, true, Date.now());
-    return recipeResponse(c, recipe.id);
-  });
-
-  api.delete("/:recipeId/shared", async (c) => {
-    const recipe = await loadRecipe(c, canChangeRecipe);
-    if (recipe instanceof Response) return recipe;
-    await recipes.setShared(c.env.DB, recipe.id, false, Date.now());
+    await recipes.setSharedWith(c.env.DB, recipe.id, body.data.with, Date.now());
     return recipeResponse(c, recipe.id);
   });
 

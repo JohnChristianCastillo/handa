@@ -57,7 +57,7 @@ async function read(cookie: string, id: string): Promise<OwnRecipe> {
 }
 
 function share(cookie: string, id: string): Promise<unknown> {
-  return apiJson(`/recipes/${id}/shared`, { method: "PUT", cookie });
+  return apiJson(`/recipes/${id}/shared`, { method: "PUT", cookie, body: { with: "everyone" } });
 }
 
 function list(cookie: string): Promise<OwnRecipesResponse> {
@@ -97,27 +97,35 @@ async function fill(personId: string, count: number): Promise<void> {
 }
 
 describe("recipe rules", () => {
-  const recipe = { ownerId: "ana", ownerHasKitchen: true, shared: false };
+  const recipe = { ownerId: "ana", ownerHasKitchen: true, sharedWith: "me" } as const;
   const viewer = { personId: "ben", hasKitchen: true, sameKitchen: false };
 
-  it("private: the owner and their kitchen read it, only the owner changes it", () => {
+  it("only me: only the owner reads and changes it, also in a shared kitchen", () => {
     expect(canReadRecipe({ ...viewer, personId: "ana" }, recipe)).toBeNull();
     expect(canChangeRecipe({ ...viewer, personId: "ana" }, recipe)).toBeNull();
-    expect(canReadRecipe({ ...viewer, sameKitchen: true }, recipe)).toBeNull();
-    expect(canChangeRecipe({ ...viewer, sameKitchen: true }, recipe)).toBe("not_author");
-    expect(canReadRecipe(viewer, recipe)).toBe("not_readable");
-    expect(canChangeRecipe(viewer, recipe)).toBe("not_readable");
+    for (const sameKitchen of [true, false]) {
+      expect(canReadRecipe({ ...viewer, sameKitchen }, recipe)).toBe("not_readable");
+      expect(canChangeRecipe({ ...viewer, sameKitchen }, recipe)).toBe("not_readable");
+    }
   });
 
-  it("shared: everyone with Kitchen reads it, only the owner changes it", () => {
-    const shared = { ...recipe, shared: true };
+  it("my kitchen: the people in the same kitchen read it, only the owner changes it", () => {
+    const shared = { ...recipe, sharedWith: "kitchen" } as const;
+    expect(canReadRecipe({ ...viewer, sameKitchen: true }, shared)).toBeNull();
+    expect(canChangeRecipe({ ...viewer, sameKitchen: true }, shared)).toBe("not_author");
+    expect(canReadRecipe(viewer, shared)).toBe("not_readable");
+    expect(canReadRecipe({ ...viewer, personId: "ana" }, shared)).toBeNull();
+  });
+
+  it("everyone: all people with Kitchen read it, only the owner changes it", () => {
+    const shared = { ...recipe, sharedWith: "everyone" } as const;
     expect(canReadRecipe(viewer, shared)).toBeNull();
     expect(canChangeRecipe(viewer, shared)).toBe("not_author");
     expect(canReadRecipe({ ...viewer, hasKitchen: false }, shared)).toBe("not_readable");
   });
 
   it("nobody reads a recipe whose owner has no access any more", () => {
-    const gone = { ownerId: "ana", ownerHasKitchen: false, shared: true };
+    const gone = { ownerId: "ana", ownerHasKitchen: false, sharedWith: "everyone" } as const;
     expect(canReadRecipe({ ...viewer, sameKitchen: true }, gone)).toBe("not_readable");
     expect(canReadRecipe({ ...viewer, personId: "ana" }, gone)).toBe("not_readable");
   });
@@ -168,8 +176,8 @@ describe("recipes: who may do what", () => {
         expect(await status("", "PATCH", { updatedAt, name: "Soup" }), `${actor} saves`).toBe(changing);
         if (actor !== "owner") {
           // Refused, so the recipe is untouched for the next actor.
-          expect(await status("/shared", "PUT"), `${actor} shares`).toBe(changing);
-          expect(await status("/shared", "DELETE"), `${actor} unshares`).toBe(changing);
+          expect(await status("/shared", "PUT", { with: "everyone" }), `${actor} shares`).toBe(changing);
+          expect(await status("/shared", "PUT", { with: "me" }), `${actor} unshares`).toBe(changing);
           expect(await status("/photo", "DELETE"), `${actor} removes the photo`).toBe(changing);
           expect((await upload(cookie, id)).status, `${actor} uploads a photo`).toBe(changing);
           expect(await status("", "DELETE"), `${actor} deletes`).toBe(changing);
@@ -177,7 +185,7 @@ describe("recipes: who may do what", () => {
       }
       if (state !== "deleted") {
         const after = await read(owner.cookie, id);
-        expect(after).toMatchObject({ name: "Soup", shared: state === "shared", photoId });
+        expect(after).toMatchObject({ name: "Soup", sharedWith: state === "shared" ? "everyone" : "me", photoId });
       }
     });
   }
@@ -212,14 +220,14 @@ describe("recipes: who may do what", () => {
     expect(recipes.find((recipe) => recipe.id === shared.id)).toMatchObject({
       name: "Tomato soup",
       owner: { id: ana.person.id, name: ana.person.name },
-      shared: true,
+      sharedWith: "everyone",
       ingredientNames: ["Tomatoes", "Basil", "Salt"],
       hasPhoto: false,
       photoId: null,
     });
 
     // Private again: gone for Ben.
-    await apiJson(`/recipes/${shared.id}/shared`, { method: "DELETE", cookie: ana.cookie });
+    await apiJson(`/recipes/${shared.id}/shared`, { method: "PUT", cookie: ana.cookie, body: { with: "me" } });
     expect((await list(ben.cookie)).recipes.map((recipe) => recipe.id)).not.toContain(shared.id);
   });
 });
@@ -315,7 +323,7 @@ describe("recipes: saving", () => {
       url: "https://example.com/soup",
       body: "Secret family method",
       serves: "4",
-      shared: false,
+      sharedWith: "me",
       photoId: null,
       owner: { id: person.id, name: person.name },
     });
@@ -523,7 +531,7 @@ describe("recipes: photos and copies", () => {
     const photoId = await uploaded(ana.cookie, original.id);
     await share(ana.cookie, original.id);
     const { recipe: copy } = await apiJson<OwnRecipeResponse>(`/recipes/${original.id}/copy`, { method: "POST", cookie: ben.cookie });
-    expect(copy).toMatchObject({ name: original.name, body: original.body, url: original.url, serves: original.serves, shared: false });
+    expect(copy).toMatchObject({ name: original.name, body: original.body, url: original.url, serves: original.serves, sharedWith: "me" });
     expect(copy.owner.id).toBe(ben.person.id);
     expect(copy.id).not.toBe(original.id);
     expect(copy.photoId).not.toBe(photoId);

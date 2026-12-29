@@ -13,7 +13,7 @@ import type {
   OwnRecipeResponse,
 } from "../src/shared/api";
 import { brusselsParts, isDay } from "../src/shared/dates";
-import { LIMITS } from "../src/shared/rules";
+import { LIMITS, type RecipeLevel } from "../src/shared/rules";
 import { kitchenOf } from "../src/worker/store/meals";
 import { saveRecipe } from "../src/worker/store/ownRecipes";
 import { addPeople, adminJson, apiJson, DAY, loginAs, ORIGIN, siteRequest, testApp } from "./helpers";
@@ -157,14 +157,14 @@ describe("recipes on the list", () => {
     it("does not tell the new name to a kitchen that can no longer read it", async () => {
       const [ana, ben, cas] = [await cook("Ana"), await cook("Ben"), await cook("Cas")];
       const recipe = await addRecipe(ana);
-      const shared = (method: string) => apiJson(`/recipes/${recipe.id}/shared`, { method, cookie: ana.cookie });
-      await shared("PUT");
+      const shared = (level: RecipeLevel) => apiJson(`/recipes/${recipe.id}/shared`, { method: "PUT", cookie: ana.cookie, body: { with: level } });
+      await shared("everyone");
       const [mine, bens] = [await tick(ana, recipe), await tick(ben, recipe)];
-      await shared("DELETE");
+      await shared("me");
       expect((await rename(ana, recipe, "Secret adobo")).status).toBe(200);
       expect([await nameOf(mine), await nameOf(bens)]).toEqual(["Secret adobo", "Adobo"]);
       // While it is shared, another kitchen follows too.
-      await shared("PUT");
+      await shared("everyone");
       const followed = await tick(cas, recipe);
       const { updatedAt } = (await apiJson<OwnRecipeResponse>(`/recipes/${recipe.id}`, { cookie: ana.cookie })).recipe;
       await rename(ana, { ...recipe, updatedAt }, "Party adobo");
@@ -177,7 +177,7 @@ describe("recipes on the list", () => {
     const recipe = await addRecipe(ana);
     expect(await refused(ben, "PUT", `/recipes/${recipe.id}`)).toBe("404 not_found");
     expect(await refused(ben, "PUT", "/recipes/nothing")).toBe("404 not_found");
-    await apiJson(`/recipes/${recipe.id}/shared`, { method: "PUT", cookie: ana.cookie });
+    await apiJson(`/recipes/${recipe.id}/shared`, { method: "PUT", cookie: ana.cookie, body: { with: "everyone" } });
     expect((await tick(ben, recipe)).ingredients).toHaveLength(2);
   });
 
@@ -185,17 +185,17 @@ describe("recipes on the list", () => {
     const [ana, ben] = [await cook("Ana"), await cook("Ben")];
     const plain = { name: "Adobo", recipeId: null, ingredients: [] };
     const recipe = await addRecipe(ana);
-    await apiJson(`/recipes/${recipe.id}/shared`, { method: "PUT", cookie: ana.cookie });
+    await apiJson(`/recipes/${recipe.id}/shared`, { method: "PUT", cookie: ana.cookie, body: { with: "everyone" } });
     const meal = await tick(ben, recipe);
 
     // No longer shared.
-    await apiJson(`/recipes/${recipe.id}/shared`, { method: "DELETE", cookie: ana.cookie });
+    await apiJson(`/recipes/${recipe.id}/shared`, { method: "PUT", cookie: ana.cookie, body: { with: "me" } });
     expect((await view(ben)).meals).toMatchObject([plain]);
     const mark = { mealId: meal.id, ingredientId: recipe.ingredients[0]!.id, got: true };
     expect((await got(ben, [mark])).skipped).toEqual([mark]);
 
     // The owner lost Kitchen.
-    await apiJson(`/recipes/${recipe.id}/shared`, { method: "PUT", cookie: ana.cookie });
+    await apiJson(`/recipes/${recipe.id}/shared`, { method: "PUT", cookie: ana.cookie, body: { with: "everyone" } });
     expect((await view(ben)).meals).toMatchObject([{ recipeId: recipe.id }]);
     await adminJson(`/people/${ana.person.id}/kitchen`, { method: "DELETE" });
     expect((await view(ben)).meals).toMatchObject([plain]);
@@ -410,7 +410,7 @@ describe("another kitchen", () => {
   it("cannot be read or changed by guessing ids", async () => {
     const [ana, ben] = [await cook("Ana"), await cook("Ben")];
     const recipe = await addRecipe(ana);
-    await apiJson(`/recipes/${recipe.id}/shared`, { method: "PUT", cookie: ana.cookie });
+    await apiJson(`/recipes/${recipe.id}/shared`, { method: "PUT", cookie: ana.cookie, body: { with: "everyone" } });
     const meal = await tick(ana, recipe);
     const item = (await write(ana, "POST", "/items", { name: "Milk" })).items[0]!;
     await write(ana, "PUT", "/pantry", { name: "Salt", atHome: true });

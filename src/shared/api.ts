@@ -1,7 +1,7 @@
 // Response and request shapes shared by the Worker and the client.
 
 import type { Scale } from "./amounts";
-import type { Course, Theme } from "./rules";
+import type { Course, RecipeLevel, Theme } from "./rules";
 
 export interface ApiError {
   error: string;
@@ -182,8 +182,8 @@ export interface OwnRecipeSummary {
   name: string;
   course: Course;
   owner: PersonRef;
-  /** True when everyone with Kitchen can read it. */
-  shared: boolean;
+  /** Who can read it besides its owner. */
+  sharedWith: RecipeLevel;
   ingredientNames: string[];
   hasPhoto: boolean;
   /** Served at /api/recipes/:id/photos/:photoId (and /thumb), or null. */
@@ -196,7 +196,7 @@ export interface OwnRecipe {
   name: string;
   course: Course;
   owner: PersonRef;
-  shared: boolean;
+  sharedWith: RecipeLevel;
   /** Always http or https. */
   url: string | null;
   /** Plain text with line breaks. */
@@ -215,7 +215,7 @@ export interface RecipeRoom {
   limit: number;
 }
 
-/** GET /api/recipes: mine, those of my kitchen and the shared ones. */
+/** GET /api/recipes: mine, and those shared with my kitchen or with everyone. */
 export interface OwnRecipesResponse extends RecipeRoom, Visitor {
   recipes: OwnRecipeSummary[];
 }
@@ -241,7 +241,10 @@ export interface MealIngredient extends RecipeIngredient {
 export interface KitchenMeal {
   id: string;
   name: string;
-  /** Null for a meal without a recipe, also when its recipe can no longer be read in this kitchen. */
+  /**
+   * Null for a meal without a recipe, and when I cannot read its recipe. It
+   * still has its ingredients while the recipe's owner uses this kitchen.
+   */
   recipeId: string | null;
   scale: Scale;
   /** "2026-12-25" in Brussels, or null: a ticked recipe without a day. */

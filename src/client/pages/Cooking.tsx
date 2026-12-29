@@ -42,7 +42,8 @@ export function Cooking() {
         {meals.map((meal) => (
           <li key={meal.recipeId ?? meal.id} className="hd-dish">
             <h3 className="hd-dish-name">{meal.recipeId ? <Link to={`/recipes/${meal.recipeId}`}>{meal.name}</Link> : meal.name}</h3>
-            {meal.recipeId ? (
+            {/* Someone else's recipe that is only for them has no id here, but does have ingredients to scale. */}
+            {meal.recipeId || meal.ingredients.length > 0 ? (
               <Segments
                 label={t("cooking.scale", { name: meal.name })}
                 options={SCALE_OPTIONS}

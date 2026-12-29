@@ -21,7 +21,7 @@ import { NotFoundPage } from "./MessagePages";
 import { RecipeFormDialog } from "./RecipeForm";
 import { Loading, Shell, SignedOut } from "./Shell";
 
-/** `/recipes`: my recipes and the shared ones. Without Kitchen access there is no such page. */
+/** `/recipes`: my recipes and the ones shared with me. Without Kitchen access there is no such page. */
 export function RecipesPage() {
   const { state } = useApiData<OwnRecipesResponse>("/api/recipes");
   if (state.status === "ready") return <RecipeList data={state.data} />;
@@ -179,11 +179,17 @@ function RecipeRow({ recipe, mine }: { recipe: OwnRecipeSummary; mine: boolean }
         {recipe.photoId ? <img className="hd-plate" src={recipePhotoUrl(recipe.id, recipe.photoId, "thumb")} alt="" loading="lazy" /> : null}
         <div>
           <h2 className="hd-dish-name">{recipe.name}</h2>
-          <p className="hd-dish-note">{mine ? course : t("recipes.courseBy", { course, name: recipe.owner.name })}</p>
+          <p className="hd-dish-note">{mine ? ownLine(recipe, course) : t("recipes.courseBy", { course, name: recipe.owner.name })}</p>
         </div>
       </Link>
     </li>
   );
+}
+
+/** Under my own recipe: its course, and who else can read it. */
+function ownLine({ sharedWith }: OwnRecipeSummary, course: string): string {
+  if (sharedWith === "me") return course;
+  return t(sharedWith === "kitchen" ? "recipes.courseKitchen" : "recipes.courseEveryone", { course });
 }
 
 /** In place of "Add a recipe" and "Copy to my recipes" when there is no room. */

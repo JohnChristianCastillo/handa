@@ -97,23 +97,23 @@ function photoSvg(photoId, thumb) {
 
 function ownRecipe(id, name, course, owner, ingredients, more = {}) {
   const rows = ingredients.map(([amount, ingredient], index) => ({ id: `${id}-${index}`, name: ingredient, amount }));
-  return { id, name, course, owner, shared: owner !== anna, url: null, body: null, serves: null, ingredients: rows, photoId: null, createdAt: now, updatedAt: now, ...more };
+  return { id, name, course, owner, sharedWith: owner === anna ? "me" : "everyone", url: null, body: null, serves: null, ingredients: rows, photoId: null, createdAt: now, updatedAt: now, ...more };
 }
 
 const ownRecipes = [
   ownRecipe("adobo", "Chicken adobo", "main", anna, [["1.5 kg", "Chicken thighs"], ["1/2 cup", "Soy sauce"], ["1/3 cup", "Cane vinegar"], ["2-3 cloves", "Garlic"], ["1 cup + 2 tbsp", "Water"], ["a pinch", "Black pepper"], [null, "Bay leaves"]], {
     serves: "4",
-    shared: true,
+    sharedWith: "everyone",
     photoId: "photo-adobo",
     url: "https://www.example.com/recipes/chicken-adobo",
     body: "Marinate the chicken in soy sauce and garlic for an hour.\n\nSimmer everything with the vinegar, uncovered, for 30 minutes, then let the sauce reduce until glossy.",
   }),
-  ownRecipe("flan", "Leche flan", "dessert", anna, [["10", "Egg yolks"], ["1 can", "Condensed milk"]], { photoId: "photo-flan", serves: "8 to 10 people" }),
+  ownRecipe("flan", "Leche flan", "dessert", anna, [["10", "Egg yolks"], ["1 can", "Condensed milk"]], { sharedWith: "kitchen", photoId: "photo-flan", serves: "8 to 10 people" }),
   ownRecipe("sinigang", "Sinigang na baboy sa sampalok with extra vegetables", "main", anna, [["1 kg", "Pork ribs"], ["40 g", "Tamarind"]]),
   ownRecipe("rice", "Garlic rice", "side", rosa, [["3 cups", "Cooked rice"], ["6 cloves", "Garlic"]], { photoId: "photo-rice", serves: "4", body: "Fry the garlic slowly until golden. Add the rice and salt." }),
   ownRecipe("tea", "Ginger tea", "drinks", rosa, [[null, "Ginger"], [null, "Honey"]]),
-  // Private, readable because Rosa uses the same kitchen.
-  ownRecipe("karekare", "Kare-kare", "main", rosa, [["1 kg", "Oxtail"], ["200 g", "Peanut butter"]], { shared: false }),
+  // Readable because Rosa uses the same kitchen.
+  ownRecipe("karekare", "Kare-kare", "main", rosa, [["1 kg", "Oxtail"], ["200 g", "Peanut butter"]], { sharedWith: "kitchen" }),
 ];
 
 /** The recipe answers; `kitchen` is "empty", "full" or true. */
@@ -140,12 +140,12 @@ function shoppingAnswer(kitchen) {
     people: alone ? [anna] : kitchen === "member" ? [rosa, anna] : [anna, rosa],
     invitedBy: kitchen === "invited" ? [rosa] : [],
   };
-  if (kitchen !== "list") return { ...base, meals: [], items: [], pantry: [] };
+  if (kitchen !== "list" && kitchen !== "hidden") return { ...base, meals: [], items: [], pantry: [] };
   const meal = (recipe, scale, extra, got = []) => ({
     id: `meal-${recipe.id}`, name: recipe.name, recipeId: recipe.id, scale, day: null, title: null, addedBy: anna, createdAt: now, updatedAt: now,
     ingredients: [...recipe.ingredients, ...extra].map((row) => ({ ...row, gotBy: got.includes(row.name) ? rosa : null, gotAt: got.includes(row.name) ? now : null })),
   });
-  const [adobo, , sinigang, rice] = ownRecipes;
+  const [adobo, , sinigang, rice, , karekare] = ownRecipes;
   const extra = (id, amount, name) => ({ id, name, amount });
   return {
     ...base,
@@ -153,6 +153,8 @@ function shoppingAnswer(kitchen) {
       meal(adobo, "2", [extra("a1", "2", "Onions"), extra("a2", null, "Salt")], ["Bay leaves"]),
       meal(sinigang, "1", [extra("s1", "1", "onions"), extra("s2", "a pinch", "salt")]),
       meal(rice, "0.5", []),
+      // Only for Rosa: the others get its name and ingredients, not its id.
+      ...(kitchen === "hidden" ? [{ ...meal(karekare, "1", []), recipeId: null }] : []),
     ],
     items: [kitchenPart("i1", "Kitchen paper", "2 rolls", rosa), kitchenPart("i2", "Coffee", null, anna), kitchenPart("i3", "Oat milk", "1 l", anna, anna)],
     pantry: ["salt", "soy sauce", "black pepper"],
@@ -429,6 +431,13 @@ const SHOTS = [
   { name: "sharing-invited-recipes", path: "/recipes", kitchen: "invited" },
   { name: "sharing-invited-recipe", path: "/recipes/adobo", kitchen: "invited", fullPage: false },
   { name: "kitchen-cooking", path: "/recipes", kitchen: "list", click: "All", narrow: true },
+  ...[["me", "sinigang"], ["kitchen", "flan"], ["everyone", "adobo"]].map(([level, id]) => (
+    { name: `level-${level}`, path: `/recipes/${id}`, kitchen: true, scroll: ".hd-field .hd-segments", fullPage: false, narrow: true }
+  )),
+  { name: "level-list", path: "/recipes", kitchen: true, narrow: true },
+  { name: "level-cooking", path: "/recipes", kitchen: "hidden" },
+  { name: "level-welcome", path: "/recipes", kitchen: "shared" },
+  { name: "level-privacy", path: "/privacy", kitchen: true },
   { name: "kitchen-parties", path: "/parties", kitchen: true },
   { name: "kitchen-account", path: "/account", kitchen: true },
   { name: "kitchen-party", path: "/p/mixed", kitchen: true, fullPage: false },

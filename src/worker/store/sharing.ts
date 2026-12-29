@@ -15,6 +15,12 @@ export function sameKitchen(personId: string, otherId: string): string {
   return `COALESCE(${usedKitchen(personId)} = ${usedKitchen(otherId)}, 0)`;
 }
 
+/** SQL condition: this person can read recipe `r`. The same rule as canReadRecipe, for someone with Kitchen. */
+export function readableBy(personId: string): string {
+  return `r.deleted_at IS NULL AND ${kitchenOn("r.person_id")} AND (r.person_id = ${personId} OR r.shared_at IS NOT NULL
+    OR (r.kitchen_shared_at IS NOT NULL AND ${sameKitchen("r.person_id", personId)}))`;
+}
+
 /**
  * SQL: the ids of a kitchen's owner and members. An owner who joined another
  * kitchen still counts: their own one is put away, and nobody else is in it.

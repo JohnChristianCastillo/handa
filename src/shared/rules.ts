@@ -232,11 +232,15 @@ export interface RecipeViewer {
   sameKitchen: boolean;
 }
 
+/** Who can read a recipe, besides its owner: nobody, the people in the owner's kitchen, or everyone with Kitchen. */
+export const RECIPE_LEVELS = ["me", "kitchen", "everyone"] as const;
+export type RecipeLevel = (typeof RECIPE_LEVELS)[number];
+
 export interface RecipeFacts {
   ownerId: string;
   /** An owner who lost Kitchen access takes their recipes out of everyone's sight. */
   ownerHasKitchen: boolean;
-  shared: boolean;
+  sharedWith: RecipeLevel;
 }
 
 /**
@@ -245,10 +249,11 @@ export interface RecipeFacts {
  */
 export type RecipeRefusal = "not_readable" | "not_author" | "not_shared";
 
-/** Private: the owner and the people in the same kitchen. Shared: everyone with Kitchen access. */
+/** The owner always; the others as the owner chose. The same rule in SQL is `readableBy` in store/sharing.ts. */
 export function canReadRecipe(viewer: RecipeViewer, recipe: RecipeFacts): RecipeRefusal | null {
   if (!viewer.hasKitchen || !recipe.ownerHasKitchen) return "not_readable";
-  return recipe.ownerId === viewer.personId || viewer.sameKitchen || recipe.shared ? null : "not_readable";
+  if (recipe.ownerId === viewer.personId || recipe.sharedWith === "everyone") return null;
+  return recipe.sharedWith === "kitchen" && viewer.sameKitchen ? null : "not_readable";
 }
 
 /**
@@ -256,7 +261,7 @@ export function canReadRecipe(viewer: RecipeViewer, recipe: RecipeFacts): Recipe
  * with Kitchen once it is shared with everyone. Using the same kitchen is not enough.
  */
 export function canAddRecipeToParty(viewer: RecipeViewer, recipe: RecipeFacts): RecipeRefusal | null {
-  return canReadRecipe(viewer, recipe) ?? (recipe.ownerId === viewer.personId || recipe.shared ? null : "not_shared");
+  return canReadRecipe(viewer, recipe) ?? (recipe.ownerId === viewer.personId || recipe.sharedWith === "everyone" ? null : "not_shared");
 }
 
 /** Changing, sharing or deleting a recipe, its photo included: only its owner. */

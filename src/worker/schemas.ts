@@ -6,7 +6,7 @@ import type { ApiError } from "../shared/api";
 import { SCALES } from "../shared/amounts";
 import { isDay } from "../shared/dates";
 import { normaliseRecipeBody } from "../shared/recipe";
-import { COURSES, LIMITS, THEMES, type RecipeRefusal, type Refusal } from "../shared/rules";
+import { COURSES, LIMITS, RECIPE_LEVELS, THEMES, type RecipeRefusal, type Refusal } from "../shared/rules";
 import { apiError } from "./lib/http";
 
 export const name = z.string().trim().min(1).max(LIMITS.name);
@@ -130,6 +130,9 @@ const serves = z
   .max(LIMITS.serves)
   .nullable()
   .transform((value) => (value ? value : null));
+
+/** Who can read a recipe, chosen by its owner. */
+export const recipeLevelBody = z.object({ with: z.enum(RECIPE_LEVELS) }).strict();
 
 /** A new recipe of my own. */
 export const ownRecipeBody = z
