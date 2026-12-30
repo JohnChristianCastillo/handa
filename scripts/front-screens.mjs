@@ -17,8 +17,11 @@ const outDir = path.resolve("src/client/front/screens");
 const foodDir = path.resolve("scripts/front-food");
 
 const DAY = 24 * 60 * 60 * 1000;
-/** Twice as sharp as it is shown on a phone; the ring never shows it larger. */
-const SIZE = { width: 440, height: 880 };
+/** Two sizes: for phones and laptops, and (in large/) for large and sharp screens. */
+const SIZES = [
+  { dir: outDir, width: 440, height: 880, quality: 0.74 },
+  { dir: path.join(outDir, "large"), width: 880, height: 1760, quality: 0.7 },
+];
 
 // Family names that could be anybody's. The first one is the person who looks.
 ["Ate", "Tita", "Kuya", "Lola"].forEach((name, index) => (guests[index].name = name));
@@ -61,12 +64,12 @@ const shots = [
   ...KITCHEN.map(([look, page]) => ({ name: `kitchen-${look}`, path: page, kitchen: "list", look })),
 ];
 
-await mkdir(outDir, { recursive: true });
+for (const { dir } of SIZES) await mkdir(dir, { recursive: true });
 const browser = await chromium.launch({ channel: "msedge" });
 const converter = await browser.newPage();
 try {
   for (const shot of shots) {
-    const context = await browser.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    const context = await browser.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     await page.route(new URL("/api/**", base).href, async (route) => {
       const url = new URL(route.request().url());
@@ -85,8 +88,8 @@ try {
     await page.waitForTimeout(400);
     const png = (await page.screenshot({ animations: "disabled" })).toString("base64");
     await context.close();
-    const webp = await converter.evaluate(
-      async ([data, { width, height }]) => {
+    for (const size of SIZES) {
+      const webp = await converter.evaluate(async ([data, { width, height, quality }]) => {
         const image = new Image();
         image.src = `data:image/png;base64,${data}`;
         await image.decode();
@@ -94,11 +97,10 @@ try {
         const pen = canvas.getContext("2d");
         pen.imageSmoothingQuality = "high";
         pen.drawImage(image, 0, 0, width, height);
-        return canvas.toDataURL("image/webp", 0.74).split(",")[1];
-      },
-      [png, SIZE],
-    );
-    await writeFile(path.join(outDir, `${shot.name}.webp`), Buffer.from(webp, "base64"));
+        return canvas.toDataURL("image/webp", quality).split(",")[1];
+      }, [png, size]);
+      await writeFile(path.join(size.dir, `${shot.name}.webp`), Buffer.from(webp, "base64"));
+    }
   }
 } finally {
   await browser.close();

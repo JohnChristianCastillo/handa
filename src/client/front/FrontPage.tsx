@@ -11,6 +11,9 @@ import "./front.css";
 
 const LAST = FRONT_PAGES.length - 1;
 
+/** How wide a screen in the ring is, for the choice between its two sizes. Phones get the small one, to save data. */
+const CARD_SIZES = "(max-width: 900px) 130px, (min-width: 1800px) and (min-height: 1000px) 600px, 320px";
+
 const calmQuery = () => window.matchMedia("(prefers-reduced-motion: reduce)");
 function useCalm(): boolean {
   return useSyncExternalStore(
@@ -205,9 +208,9 @@ function FrontSheet({ page, first, filled, children }: { page: FrontPageContent;
               <div className="hd-front-drum">
                 {/* Each screen twice, so there is always one on either side. */}
                 {[0, 1].flatMap((round) =>
-                  page.screens.map(({ src, name }) => (
+                  page.screens.map(({ src, large, name }) => (
                     <div className="hd-front-card" key={`${name}-${round}`}>
-                      <img src={src} alt={round === 0 ? t(name) : ""} width={440} height={880} decoding="async" />
+                      <img src={src} srcSet={`${src} 440w, ${large} 880w`} sizes={CARD_SIZES} alt={round === 0 ? t(name) : ""} width={440} height={880} decoding="async" />
                     </div>
                   )),
                 )}

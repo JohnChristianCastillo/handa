@@ -127,3 +127,8 @@
   [data-theme="everyday"] .hd-ground-art[data-art="party"] { background-size: 156px auto; background-position: right -14px bottom 14px; }
   [data-theme="everyday"] .hd-ground-art[data-art="kitchen"] { background-size: 168px auto; background-position: right -10px bottom 6px; }
 }
+
+/* Large and very sharp screens get the same art at twice the size. */
+@media (min-width: 1921px), (min-width: 1200px) and (min-resolution: 1.5dppx) {
+  [data-theme="everyday"] .hd-ground-pic { --hd-pic-height: 62.5vw; background-image: url("./leaf-large.webp"); }
+}

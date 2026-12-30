@@ -179,7 +179,11 @@
     transform-origin: 98% 100%;
   }
   .hd-front-page[data-theme="everyday"] .hd-ground .hd-ground-art {
-    scale: 0.5;
+    translate: calc(-50% - 615px) 0;
+    scale: 0.34;
+  }
+  .hd-front-page[data-theme="flowers"] .hd-ground .hd-ground-art {
+    scale: 0.6;
   }
   .hd-front-page[data-theme="fiesta"] .hd-ground .hd-ground-art {
     translate: calc(-50% - 60px) 0;
@@ -200,6 +204,66 @@
   .hd-front-page[data-theme="stilllife"] .hd-ground-pic {
     -webkit-mask-image: linear-gradient(to left, #000 74%, transparent);
     mask-image: linear-gradient(to left, #000 74%, transparent);
+  }
+}
+
+/* Large windows: everything grows along, so the page does not look lost on a big screen. `zoom` also
+   multiplies svh and vw, so those are divided by it again. */
+@media (min-width: 1800px) and (min-height: 1000px) {
+  .hd-front,
+  .hd-front-login {
+    --front-zoom: 1.2;
+  }
+  .hd-front-words,
+  .hd-front-ring,
+  .hd-front-name,
+  .hd-front-login,
+  .hd-front-page .hd-ground {
+    zoom: var(--front-zoom);
+  }
+  .hd-front-page {
+    --front-ring-x: calc(50% + min(21vw / var(--front-zoom), 300px));
+  }
+  .hd-front-page .hd-ground {
+    --hd-horizon: calc(var(--front-horizon) / var(--front-zoom));
+  }
+  .hd-front-page[data-theme="christmas"] .hd-ground .hd-ground-art {
+    height: calc(40svh / var(--front-zoom));
+  }
+  /* The linen has one size, so it stays as it is. */
+  .hd-front-page[data-theme="laidtable"] .hd-ground {
+    background-size: calc(512px / var(--front-zoom));
+  }
+  .hd-front-ring {
+    --front-card: min(270px, 34svh / var(--front-zoom));
+  }
+}
+
+@media (min-width: 2100px) and (min-height: 1160px) {
+  .hd-front,
+  .hd-front-login {
+    --front-zoom: 1.4;
+  }
+}
+
+@media (min-width: 2500px) and (min-height: 1360px) {
+  .hd-front,
+  .hd-front-login {
+    --front-zoom: 1.65;
+  }
+}
+
+@media (min-width: 3000px) and (min-height: 1600px) {
+  .hd-front,
+  .hd-front-login {
+    --front-zoom: 2;
+  }
+}
+
+@media (min-width: 3500px) and (min-height: 1900px) {
+  .hd-front,
+  .hd-front-login {
+    --front-zoom: 2.3;
   }
 }
 

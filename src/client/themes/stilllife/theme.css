@@ -147,3 +147,8 @@
   [data-theme="stilllife"] .hd-wordmark { font-size: 29px; }
   [data-theme="stilllife"] .hd-dialog .hd-dialog-inner { padding: 22px 18px 18px; }
 }
+
+/* Large and very sharp screens get the same art at twice the size. */
+@media (min-width: 1921px), (min-width: 1200px) and (min-resolution: 1.5dppx) {
+  [data-theme="stilllife"] .hd-ground-pic { background-image: url("./oysters-large.webp"); background-position: left bottom; }
+}

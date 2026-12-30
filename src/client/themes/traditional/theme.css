@@ -114,3 +114,8 @@
   [data-theme="traditional"] .hd-ground-pic { background-size: 510px; }
   [data-theme="traditional"] .hd-ground-art { background-size: 136px auto; background-position: right -18px bottom 8px; }
 }
+
+/* Large and very sharp screens get the same art at twice the size. */
+@media (min-width: 1921px), (min-width: 1200px) and (min-resolution: 1.5dppx) {
+  [data-theme="traditional"] .hd-ground-pic { background-image: url("./mat-large.webp"); }
+}

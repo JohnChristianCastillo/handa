@@ -3,10 +3,12 @@ import type { KitchenTheme, Theme } from "../../shared/rules";
 import type { StringKey } from "../i18n";
 
 /** The pictures `npm run front-screens` made, by name. */
-const files = import.meta.glob<string>("./screens/*.webp", { eager: true, query: "?url", import: "default" });
+const files = import.meta.glob<string>("./screens/**/*.webp", { eager: true, query: "?url", import: "default" });
 
 export interface FrontScreen {
   src: string;
+  /** The same picture at twice the size, for large and sharp screens. */
+  large: string;
   /** Shown below the ring while this screen is in front. */
   name: StringKey;
 }
@@ -16,7 +18,11 @@ export interface FrontPageContent {
   screens: FrontScreen[];
 }
 
-const screen = (file: string, name: StringKey): FrontScreen => ({ src: files[`./screens/${file}.webp`] ?? "", name });
+const screen = (file: string, name: StringKey): FrontScreen => ({
+  src: files[`./screens/${file}.webp`] ?? "",
+  large: files[`./screens/large/${file}.webp`] ?? "",
+  name,
+});
 
 /** Every party theme once, in the order of the scroll. */
 export const FRONT_THEMES: readonly Theme[] = ["everyday", "newyear", "balloons", "cake", "flowers", "fiesta", "traditional", "laidtable", "stilllife", "christmas"];

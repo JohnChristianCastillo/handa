@@ -15,8 +15,8 @@ describe("the pages of the front page", () => {
     expect(names).toEqual(KITCHEN_THEMES.slice(1).map((look) => `theme.${look}`));
   });
 
-  it("have a picture for every screen, each one once", () => {
-    const pictures = FRONT_PAGES.flatMap(({ screens }) => screens.map(({ src }) => src));
+  it("have a picture in both sizes for every screen, each one once", () => {
+    const pictures = FRONT_PAGES.flatMap(({ screens }) => screens.flatMap(({ src, large }) => [src, large]));
     expect(pictures.every((src) => src.endsWith(".webp"))).toBe(true);
     expect(new Set(pictures).size).toBe(pictures.length);
   });

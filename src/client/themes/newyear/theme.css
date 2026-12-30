@@ -112,3 +112,8 @@
   [data-theme="newyear"] .hd-ground-pic { --hd-pic-height: 230.8vw; background-image: url("./dots-phone.webp"); }
   [data-theme="newyear"] .hd-ground-art { background-size: 262px auto; background-position: right -8px bottom 4px; }
 }
+
+/* Large and very sharp screens get the same art at twice the size. */
+@media (min-width: 1921px), (min-width: 1200px) and (min-resolution: 1.5dppx) {
+  [data-theme="newyear"] .hd-ground-pic { background-image: url("./dots-large.webp"); }
+}

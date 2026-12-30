@@ -112,3 +112,8 @@
   [data-theme="balloons"] .hd-ground-pic { --hd-pic-height: 282vw; background-image: url("./sky-phone.webp"); }
   [data-theme="balloons"] .hd-ground-art { background-size: 168px auto; background-position: right -6px bottom -22px; }
 }
+
+/* Large and very sharp screens get the same art at twice the size. */
+@media (min-width: 1921px), (min-width: 1200px) and (min-resolution: 1.5dppx) {
+  [data-theme="balloons"] .hd-ground-pic { background-image: url("./sky-large.webp"); }
+}
