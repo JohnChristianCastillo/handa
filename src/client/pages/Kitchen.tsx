@@ -2,25 +2,25 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type Re
 import { Link, Outlet, useLocation, useNavigate, useOutletContext } from "react-router";
 import type { KitchenResponse, PersonRef } from "../../shared/api";
 import { t } from "../i18n";
-import { api, apiPath, ApiRequestError } from "../lib/api";
+import { apiPath, ApiRequestError } from "../lib/api";
 import { errorMessage } from "../lib/errors";
 import { isShoppingDays, kitchenSections, type ShoppingDays } from "../lib/kitchen";
-import { KitchenStore } from "../lib/kitchenStore";
+import type { KitchenStore } from "../lib/kitchenStore";
+import { kitchenStore as store } from "../lib/theKitchen";
 import { whenVisible, type LoadState } from "../lib/useApiData";
 import { LoadError } from "../components/LoadError";
 import { useToast } from "../components/Toast";
 import { NotFoundPage } from "./MessagePages";
 import { Loading, Shell, SignedOut } from "./Shell";
 
-export interface Kitchen extends Pick<KitchenStore, "change" | "refresh"> {
+export interface Kitchen extends Pick<KitchenStore, "change" | "refresh" | "tick"> {
   /** The kitchen as it will be once everything being saved is saved. */
   state: LoadState<KitchenResponse>;
+  /** No connection: only reading and ticking work. */
+  offline: boolean;
   days: ShoppingDays;
   setDays: (days: ShoppingDays) => void;
 }
-
-/** One for the whole app: it keeps saving when someone goes to another area. */
-const store = new KitchenStore(api);
 
 const DAYS_KEY = "handa.shoppingDays";
 
@@ -35,11 +35,14 @@ function readDays(): ShoppingDays {
 
 function useKitchenState(): Kitchen {
   const state = useSyncExternalStore(store.subscribe, store.getState);
+  const offline = useSyncExternalStore(store.subscribe, store.isOffline);
   const [days, setDaysState] = useState(readDays);
   useEffect(() => {
     const stop = store.start();
     const stopWatching = whenVisible(store.refresh);
+    window.addEventListener("offline", store.lostSignal);
     return () => {
+      window.removeEventListener("offline", store.lostSignal);
       stopWatching();
       stop();
     };
@@ -54,7 +57,7 @@ function useKitchenState(): Kitchen {
     }
   }, []);
 
-  return { state, change: store.change, refresh: store.refresh, days, setDays };
+  return { state, offline, change: store.change, tick: store.tick, refresh: store.refresh, days, setDays };
 }
 
 /** Around the pages of the kitchen, which share one shopping list. Only here is the kitchen asked for: people without Kitchen never do. */
@@ -123,7 +126,7 @@ export function KitchenTabs({ current, atPage = true }: { current: "calendar" | 
 
 /** "Anna wants to share a kitchen with you." */
 function Invitation({ from }: { from: PersonRef }) {
-  const { change } = useKitchen();
+  const { change, offline } = useKitchen();
   const toast = useToast();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -148,10 +151,10 @@ function Invitation({ from }: { from: PersonRef }) {
       <h2 className="hd-welcome-title">{t("sharing.wants", { name: from.name })}</h2>
       <p>{t("sharing.wantsBody")}</p>
       <div className="hd-actions">
-        <button type="button" className="hd-btn hd-btn--primary" aria-label={t("sharing.joinName", { name: from.name })} disabled={busy} onClick={() => void answer("PUT")}>
+        <button type="button" className="hd-btn hd-btn--primary" aria-label={t("sharing.joinName", { name: from.name })} disabled={busy || offline} onClick={() => void answer("PUT")}>
           {t("sharing.join")}
         </button>
-        <button type="button" className="hd-btn hd-btn--text" disabled={busy} onClick={() => void answer("DELETE")}>
+        <button type="button" className="hd-btn hd-btn--text" disabled={busy || offline} onClick={() => void answer("DELETE")}>
           {t("sharing.noThanks")}
         </button>
       </div>

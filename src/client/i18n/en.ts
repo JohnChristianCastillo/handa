@@ -29,7 +29,8 @@ export const en = {
   "privacy.storedParty": "What you add to a party: dish ideas, notes, ingredients, shopping items, photos and recipes, and who makes or gets what. Guests with a kitchen can save a copy of a dish to their own recipes.",
   "privacy.storedRecipes": "If John gave you a kitchen: your own recipes, with their ingredients, links and photos.",
   "privacy.storedKitchen": "Also with a kitchen: the shopping list you make there, what you ticked off or usually have at home, the meals you plan and cook on which day, who you share it with or invited, and the look you picked.",
-  "privacy.storedLogin": "Your logins: a random id in a cookie on your device, stored only in scrambled form, and when it was last used.",
+  "privacy.storedDevice": "On your own device, with a kitchen: the last shopping list and the ticks that still have to be sent, so the list works without signal. Logging out deletes them.",
+  "privacy.storedLogin": "Your logins: a random id in a cookie on your device, stored only in scrambled form, and when it was last used. A second cookie says who logged in on that device last.",
   "privacy.storedGoogle": "If you connect Google: your Google account’s id and its email address. Nothing else: no name, photo or contacts, and no access to your Google account.",
   "privacy.recipesTitle": "Who can see your kitchen",
   "privacy.recipesWho": "Your recipes: only you, unless you choose otherwise for a recipe. You can share it with the people who use the same kitchen, or with everyone who has a kitchen in Handa. They can then read it and copy it to their own recipes; a copy stays theirs. You can add your recipes to a party, and anyone with a kitchen can add one you shared with everyone. The guests of that party then see a copy of it there. John’s admin pages show who has a kitchen, but never recipes, shopping lists, meals or who shares a kitchen. He does run the database they are stored in.",
@@ -210,6 +211,8 @@ export const en = {
   "kitchen.nothingToBuy": "Nothing to buy. Tick a recipe or add something yourself.",
   "kitchen.onlyAtHome": "Nothing to buy. Do check what you usually have at home.",
   "kitchen.deleteItemBody": "This removes it from the shopping list.",
+  "kitchen.offline": "No connection. Your ticks are saved and sent later. Adding and changing works again once you are back online.",
+  "kitchen.toStoredList": "Open your shopping list",
   "kitchen.gone": "This was just changed or removed. The page shows the latest state.",
 
   "cooking.title": "Cooking",

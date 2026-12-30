@@ -532,6 +532,10 @@ const SHOTS = [
   { name: "level-cooking", path: "/recipes", kitchen: "hidden" },
   { name: "level-welcome", path: "/recipes", kitchen: "shared" },
   { name: "level-privacy", path: "/privacy", kitchen: true },
+  // The connection is lost once the page is there.
+  { name: "offline-shopping", path: "/shopping", kitchen: "list", offline: true, click: "More for Garlic", narrow: true },
+  { name: "offline-shopping-bistro", path: "/shopping", kitchen: "list", look: "bistro", offline: true },
+  { name: "offline-shopping-recipebox", path: "/shopping", kitchen: "list", look: "recipebox", offline: true },
   { name: "kitchen-parties", path: "/parties", kitchen: true },
   { name: "kitchen-account", path: "/account", kitchen: true },
   { name: "kitchen-party", path: "/p/mixed", kitchen: true, fullPage: false },
@@ -593,6 +597,7 @@ async function main() {
         });
         await page.goto(new URL(shot.path, base).href, { waitUntil: "networkidle" });
         await page.evaluate(() => document.fonts.ready);
+        if (shot.offline) await context.setOffline(true);
         if (shot.check) await page.getByRole("checkbox", { name: shot.check }).check();
         // Asks first, so the tick itself stays.
         if (shot.uncheck) await page.getByRole("checkbox", { name: shot.uncheck }).click();

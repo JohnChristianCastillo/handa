@@ -797,6 +797,8 @@ interface ItemFormProps {
    */
   layout: "row" | "dish" | "dialog";
   submitLabel: string;
+  /** Nothing can be sent now; what was typed stays. */
+  disabled?: boolean;
   /** Returns an error to show in the form, or null when done. */
   onSubmit: (values: ItemValues) => Promise<string | null>;
   onCancel?: () => void;
@@ -805,7 +807,7 @@ interface ItemFormProps {
 }
 
 /** Ingredient, amount and dish. The quick entry clears itself and returns to the ingredient after adding. */
-export function ItemForm({ ideas, names, initial = EMPTY, layout, submitLabel, onSubmit, onCancel, onPasteList }: ItemFormProps) {
+export function ItemForm({ ideas, names, initial = EMPTY, layout, submitLabel, disabled = false, onSubmit, onCancel, onPasteList }: ItemFormProps) {
   const nameId = useId();
   const namesId = useId();
   const [values, setValues] = useState(initial);
@@ -869,7 +871,7 @@ export function ItemForm({ ideas, names, initial = EMPTY, layout, submitLabel, o
           <SelectField label={t("shopping.dish")} value={dishId} options={dishOptions} onChange={(event) => setValues({ ...values, dishId: event.target.value })} />
         ) : null}
         {quick ? (
-          <button type="submit" className="hd-btn hd-btn--primary hd-shop-add" disabled={busy}>
+          <button type="submit" className="hd-btn hd-btn--primary hd-shop-add" disabled={busy || disabled}>
             {submitLabel}
           </button>
         ) : null}
@@ -881,7 +883,7 @@ export function ItemForm({ ideas, names, initial = EMPTY, layout, submitLabel, o
       ) : null}
       {layout === "dialog" ? (
         <div className="hd-actions">
-          <button type="submit" className="hd-btn hd-btn--primary" disabled={busy}>
+          <button type="submit" className="hd-btn hd-btn--primary" disabled={busy || disabled}>
             {submitLabel}
           </button>
           <button type="button" className="hd-btn hd-btn--quiet" onClick={onCancel}>

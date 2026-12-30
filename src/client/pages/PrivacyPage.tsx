@@ -15,6 +15,7 @@ export function PrivacyPage() {
           <li>{t("privacy.storedParty")}</li>
           <li>{t("privacy.storedRecipes")}</li>
           <li>{t("privacy.storedKitchen")}</li>
+          <li>{t("privacy.storedDevice")}</li>
           <li>{t("privacy.storedLogin")}</li>
           <li>{t("privacy.storedGoogle")}</li>
         </ul>

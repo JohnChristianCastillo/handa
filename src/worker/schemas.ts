@@ -220,6 +220,8 @@ export const gotBody = z
         ]),
       )
       .max(LIMITS.marksPerRequest),
+    /** Who ticked. Ticks may wait on a device where someone else logs in meanwhile. */
+    personId: id.optional(),
   })
   .strict();
 

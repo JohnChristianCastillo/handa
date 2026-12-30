@@ -154,8 +154,13 @@ export function isUnsaved(meal: KitchenMeal): boolean {
   return meal.id.startsWith(UNSAVED);
 }
 
+/** What a mark is about: the latest one for the same thing counts. */
+export function markKey(mark: KitchenMark): string {
+  return "itemId" in mark ? mark.itemId : `${mark.mealId}/${mark.ingredientId}`;
+}
+
 export function withMarks(view: KitchenResponse, marks: readonly KitchenMark[], now: number): KitchenResponse {
-  const got = new Map(marks.map((mark) => ["itemId" in mark ? mark.itemId : `${mark.mealId}/${mark.ingredientId}`, mark.got]));
+  const got = new Map(marks.map((mark) => [markKey(mark), mark.got]));
   function marked<T extends { gotBy: PersonRef | null; gotAt: number | null }>(key: string, one: T): T {
     const state = got.get(key);
     if (state === undefined || state === (one.gotBy !== null)) return one;

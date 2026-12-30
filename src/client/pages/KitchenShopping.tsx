@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import type { KitchenGotResponse, KitchenItem, KitchenResponse } from "../../shared/api";
+import type { KitchenItem, KitchenResponse } from "../../shared/api";
 import { matchKey } from "../../shared/names";
 import { joinList, t } from "../i18n";
 import { apiPath, ApiRequestError } from "../lib/api";
@@ -11,7 +11,6 @@ import {
   marksFor,
   SHOPPING_DAYS,
   withAtHome,
-  withMarks,
   type KitchenPart,
   type KitchenRow,
 } from "../lib/kitchen";
@@ -54,6 +53,8 @@ type Pending = { kind: "edit" | "delete"; item: KitchenItem };
 
 interface RowActions {
   meId: string;
+  /** Then only ticking works. */
+  offline: boolean;
   pantry: ReadonlySet<string>;
   tick: (name: string, parts: readonly KitchenPart[], got: boolean) => void;
   setAtHome: (name: string, atHome: boolean) => void;
@@ -61,7 +62,7 @@ interface RowActions {
 }
 
 function KitchenList({ view }: { view: KitchenResponse }) {
-  const { change, refresh, days, setDays } = useKitchen();
+  const { change, tick: saveTicks, refresh, offline, days, setDays } = useKitchen();
   const toast = useToast();
   const [pending, setPending] = useState<Pending | null>(null);
   // The last dialog stays rendered while it closes, so its title does not jump.
@@ -78,11 +79,9 @@ function KitchenList({ view }: { view: KitchenResponse }) {
   const fail = (error: unknown) => toast(kitchenError(error), "error");
 
   async function tick(name: string, parts: readonly KitchenPart[], got: boolean) {
-    const marks = marksFor(parts, got);
-    const now = Date.now();
     try {
-      const answer = await change<KitchenGotResponse>("/got", "PUT", { marks }, (current) => withMarks(current, marks, now));
-      if (answer.skipped.length > 0) toast(t("kitchen.gone"), "error");
+      const result = await saveTicks(marksFor(parts, got));
+      if (result === "gone") toast(t("kitchen.gone"), "error");
       else if (got) toast(t("shopping.moved", { name }));
     } catch (error) {
       fail(error);
@@ -135,6 +134,7 @@ function KitchenList({ view }: { view: KitchenResponse }) {
 
   const actions: RowActions = {
     meId: view.me.id,
+    offline,
     pantry,
     tick: (name, parts, got) => void tick(name, parts, got),
     setAtHome: (name, on) => void setAtHome(name, on),
@@ -165,7 +165,9 @@ function KitchenList({ view }: { view: KitchenResponse }) {
         right={(index) => index !== 1}
         cards={[
           <div className="hd-panel" key="add">
-            <ItemForm names={kitchenNames(view)} layout="row" submitLabel={t("shopping.add")} onSubmit={add} />
+            {/* Always there, so screen readers hear it change. */}
+            <div role="status">{offline ? <p className="hd-offline">{t("kitchen.offline")}</p> : null}</div>
+            <ItemForm names={kitchenNames(view)} layout="row" disabled={offline} submitLabel={t("shopping.add")} onSubmit={add} />
             <div className="hd-shop-days">
               <span aria-hidden="true">{t("kitchen.shoppingFor")}</span>
               <Segments label={t("kitchen.shoppingFor")} options={DAY_OPTIONS} value={days} onChange={setDays} />
@@ -204,7 +206,7 @@ function KitchenList({ view }: { view: KitchenResponse }) {
               title={t("shopping.bought")}
               action={
                 view.items.some((item) => item.gotBy) ? (
-                  <button type="button" className="hd-btn hd-btn--quiet" disabled={busy} onClick={() => void remove("/items/got")}>
+                  <button type="button" className="hd-btn hd-btn--quiet" disabled={busy || offline} onClick={() => void remove("/items/got")}>
                     {t("kitchen.clearGot")}
                   </button>
                 ) : null
@@ -229,6 +231,7 @@ function KitchenList({ view }: { view: KitchenResponse }) {
             names={kitchenNames(view)}
             initial={{ name: shown.item.name, amount: shown.item.amount ?? "", dishId: "" }}
             layout="dialog"
+            disabled={offline}
             submitLabel={t("common.save")}
             onSubmit={(values) => edit(shown.item, values)}
             onCancel={close}
@@ -240,7 +243,7 @@ function KitchenList({ view }: { view: KitchenResponse }) {
         title={t("shopping.deleteTitle", { name: shown?.item.name ?? "" })}
         confirmLabel={t("shopping.delete")}
         danger
-        busy={busy}
+        busy={busy || offline}
         onClose={close}
         onConfirm={() => shown && void remove(apiPath`/items/${shown.item.id}`)}
       >
@@ -270,7 +273,7 @@ const LONG_AMOUNT = 8;
 
 /** One ingredient. "More" opens what else can be done with it, and "Show 2 items" there where it comes from. */
 function Row({ row, actions }: { row: KitchenRow; actions: RowActions }) {
-  const { meId, pantry, tick, setAtHome } = actions;
+  const { meId, offline, pantry, tick, setAtHome } = actions;
   const [showMore, setShowMore] = useState(false);
   const [showParts, setShowParts] = useState(false);
   const moreId = useId();
@@ -309,7 +312,7 @@ function Row({ row, actions }: { row: KitchenRow; actions: RowActions }) {
             {showParts ? t("shopping.hideItems") : t("shopping.showItems", { count: parts.length })}
           </button>
         ) : null}
-        <button type="button" className="hd-btn hd-btn--text" onClick={() => setAtHome(name, !atHome)}>
+        <button type="button" className="hd-btn hd-btn--text" disabled={offline} onClick={() => setAtHome(name, !atHome)}>
           {atHome ? t("kitchen.notUsuallyAtHome") : t("kitchen.usuallyAtHome")}
         </button>
         {several ? null : <ItemButtons part={parts[0]!} actions={actions} />}
@@ -347,14 +350,14 @@ function Part({ part, actions }: { part: KitchenPart; actions: RowActions }) {
 }
 
 /** Only a hand-added item is changed here; an ingredient is changed in its recipe. */
-function ItemButtons({ part: { item }, actions: { open } }: { part: KitchenPart; actions: RowActions }) {
+function ItemButtons({ part: { item }, actions: { offline, open } }: { part: KitchenPart; actions: RowActions }) {
   if (!item) return null;
   return (
     <>
-      <button type="button" className="hd-btn hd-btn--text" onClick={() => open({ kind: "edit", item })}>
+      <button type="button" className="hd-btn hd-btn--text" disabled={offline} onClick={() => open({ kind: "edit", item })}>
         {t("shopping.edit")}
       </button>
-      <button type="button" className="hd-btn hd-btn--text" onClick={() => open({ kind: "delete", item })}>
+      <button type="button" className="hd-btn hd-btn--text" disabled={offline} onClick={() => open({ kind: "delete", item })}>
         {t("shopping.delete")}
       </button>
     </>

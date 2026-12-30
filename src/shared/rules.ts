@@ -84,6 +84,9 @@ export function partyPhase(party: PartyTimes, now: number): Phase {
   return "open";
 }
 
+/** A cookie the app can read: the id of who logged in on this device last. Not a login. */
+export const PERSON_COOKIE = "handa_person";
+
 /** A party stays upcoming this long after its start, so it stays on top during the party. */
 export const UPCOMING_AFTER_START_MS = 12 * HOUR_MS;
 

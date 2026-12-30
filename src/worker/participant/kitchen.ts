@@ -161,6 +161,8 @@ export function kitchenRoutes() {
   api.put("/got", async (c) => {
     const body = await readJson(c, gotBody);
     if (!body.ok) return body.response;
+    const { personId } = body.data;
+    if (personId !== undefined && personId !== c.get("me").id) return apiError(c, 409, "other_person");
     const skipped = await meals.setGot(c.env.DB, c.get("kitchenId"), body.data.marks, c.get("me").id, Date.now());
     return c.json<KitchenGotResponse>({ ...(await viewOf(c)), skipped });
   });

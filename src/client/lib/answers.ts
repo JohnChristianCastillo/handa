@@ -8,6 +8,7 @@ export const MOST_KEPT = 40;
 
 const kept = new Map<string, { data: unknown; at: number }>();
 const listeners = new Set<() => void>();
+const personListeners = new Set<(id: string | null) => void>();
 /** The person the answers are for, once one of them said so. */
 let person: string | null = null;
 let turn = 0;
@@ -23,6 +24,16 @@ export function onForget(listener: () => void): () => void {
   return () => void listeners.delete(listener);
 }
 
+/** Calls back with who is logged in as soon as an answer says so, and with null when nobody is. */
+export function onPerson(listener: (id: string | null) => void): () => void {
+  personListeners.add(listener);
+  return () => void personListeners.delete(listener);
+}
+
+function tellPerson(id: string | null): void {
+  for (const listener of [...personListeners]) listener(id);
+}
+
 function startAgain(): void {
   turn++;
   for (const listener of [...listeners]) listener();
@@ -31,6 +42,7 @@ function startAgain(): void {
 /** Nobody is logged in any more. */
 export function forgetAnswers(): void {
   kept.clear();
+  tellPerson(null);
   // Only when there was someone: the pages ask again now, and "not logged in" must not start that over.
   if (person === null) return;
   person = null;
@@ -47,8 +59,9 @@ export function keepAnswer(path: string, data: unknown): void {
   if (named !== null && named !== person) {
     const other = person !== null;
     person = named;
+    if (other) kept.clear();
+    tellPerson(named);
     if (other) {
-      kept.clear();
       startAgain();
     }
   }

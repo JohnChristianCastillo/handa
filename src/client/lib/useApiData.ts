@@ -5,7 +5,8 @@ import { Loader } from "./loader";
 export type { LoadState } from "./loader";
 
 /**
- * Loads a GET resource, and loads it again whenever the tab becomes visible.
+ * Loads a GET resource, and loads it again whenever the tab becomes visible
+ * or the connection is back.
  * Opened before: the last answer shows at once, and is asked again all the same.
  * `fresh` waits for the new answer instead, for a form that starts from it.
  * `setData` takes the fresh state an action returned; `reload` fetches it.
@@ -25,13 +26,17 @@ export function useApiData<T>(path: string, { fresh = false }: { fresh?: boolean
   return { state, reload: loader.reload, setData: loader.set };
 }
 
-/** Calls back whenever the tab becomes visible again. */
+/** Calls back whenever the tab becomes visible again, or the connection is back while it is. */
 export function whenVisible(callback: () => void): () => void {
   const onChange = () => {
     if (document.visibilityState === "visible") callback();
   };
   document.addEventListener("visibilitychange", onChange);
-  return () => document.removeEventListener("visibilitychange", onChange);
+  window.addEventListener("online", onChange);
+  return () => {
+    document.removeEventListener("visibilitychange", onChange);
+    window.removeEventListener("online", onChange);
+  };
 }
 
 const TICK_MS = 30_000;

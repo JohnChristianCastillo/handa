@@ -5,7 +5,7 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { PersonRef } from "../../shared/api";
-import { isUpcoming, UPCOMING_AFTER_START_MS } from "../../shared/rules";
+import { isUpcoming, PERSON_COOKIE, UPCOMING_AFTER_START_MS } from "../../shared/rules";
 import { hashToken, newToken } from "../lib/crypto";
 import { apiError } from "../lib/http";
 import { isTokenShaped, linkSecret } from "../lib/links";
@@ -46,6 +46,15 @@ function setLoginCookie<E extends WorkerEnv>(c: Context<E>, loginId: string): vo
   });
 }
 
+/**
+ * Says who logged in here last, readable for the app: without signal it is the
+ * only way to know that a list kept on this device is someone else's. It gives
+ * no access to anything.
+ */
+function setPersonCookie<E extends WorkerEnv>(c: Context<E>, personId: string): void {
+  setCookie(c, PERSON_COOKIE, personId, { secure: secureCookies(c), sameSite: "Lax", path: "/", maxAge: COOKIE_MAX_AGE_S });
+}
+
 /** Creates a login for this person and sets its cookie on the response. */
 export async function startLogin<E extends WorkerEnv>(c: Context<E>, personId: string, now: number): Promise<void> {
   const loginId = newToken();
@@ -55,6 +64,7 @@ export async function startLogin<E extends WorkerEnv>(c: Context<E>, personId: s
     .bind(await hashToken(loginId), personId, now, now)
     .run();
   setLoginCookie(c, loginId);
+  setPersonCookie(c, personId);
 }
 
 interface LoginRow {
@@ -131,6 +141,7 @@ export async function logout<E extends WorkerEnv>(c: Context<E>, now: number): P
       .run();
   }
   deleteCookie(c, cookieName(c), { httpOnly: true, secure: secureCookies(c), sameSite: "Lax", path: "/" });
+  deleteCookie(c, PERSON_COOKIE, { secure: secureCookies(c), sameSite: "Lax", path: "/" });
 }
 
 /** Where a first visit from a personal link goes: the welcome page offering Google, then the landing page. */

@@ -37,10 +37,11 @@ describe("security headers", () => {
     expect(parseHeadersFile(staticHeaders, "/*")).toEqual(SECURITY_HEADERS);
   });
 
-  it("let browsers keep only the files whose names change, and the fonts", () => {
+  it("let browsers keep only the files whose names change, and the fonts, and never an old service worker", () => {
     expect(parseHeadersFile(staticHeaders, "/assets/*")).toEqual({ "Cache-Control": "public, max-age=31536000, immutable" });
     expect(parseHeadersFile(staticHeaders, "/fonts/*")).toEqual({ "Cache-Control": "public, max-age=2592000" });
-    expect(staticHeaders.match(/Cache-Control/g)).toHaveLength(2);
+    expect(parseHeadersFile(staticHeaders, "/sw.js")).toEqual({ "Cache-Control": "no-cache" });
+    expect(staticHeaders.match(/Cache-Control/g)).toHaveLength(3);
   });
 
   it("forbid inline scripts and framing", () => {

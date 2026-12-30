@@ -1753,6 +1753,12 @@ body {
   font-size: var(--hd-size-small);
 }
 
+/* No connection: above the form it switches off. */
+.hd-offline {
+  margin: 0 0 var(--hd-space-3);
+  font-weight: 700;
+}
+
 .hd-shop-days .hd-segment,
 .hd-who-can-see .hd-segment {
   white-space: nowrap;

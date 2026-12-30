@@ -22,11 +22,14 @@ export class ApiRequestError extends Error {
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "DELETE" | "PUT";
   body?: unknown;
+  /** Gives up after this many milliseconds, as if there were no connection. */
+  timeout?: number;
 }
 
-export function api<T>(path: string, { method = "GET", body }: RequestOptions = {}): Promise<T> {
+export function api<T>(path: string, { method = "GET", body, timeout }: RequestOptions = {}): Promise<T> {
   // Writes send JSON; the API rejects anything else (except a photo upload).
-  return send<T>(path, method === "GET" ? { method } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  const signal = timeout === undefined ? null : AbortSignal.timeout(timeout);
+  return send<T>(path, method === "GET" ? { method, signal } : { method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
 }
 
 /** A file upload: multipart, with the boundary set by the browser. */
@@ -66,7 +69,12 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
   if (res.status === 204) {
     return undefined as T;
   }
-  return (await res.json()) as T;
+  try {
+    return (await res.json()) as T;
+  } catch {
+    // The connection was lost halfway through the answer.
+    throw new ApiRequestError(0, "network");
+  }
 }
 
 /** Path for an API resource, with every id encoded. */

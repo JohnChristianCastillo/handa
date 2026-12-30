@@ -11,3 +11,7 @@
 
 /fonts/*
   Cache-Control: public, max-age=2592000
+
+# A browser that kept an old one could not get the new version.
+/sw.js
+  Cache-Control: no-cache

@@ -1,9 +1,12 @@
+import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router";
 import type { MeResponse, MyParty } from "../../shared/api";
 import { joinList, t } from "../i18n";
 import { ApiRequestError } from "../lib/api";
 import { formatWhen } from "../lib/dates";
 import { errorMessage } from "../lib/errors";
+import { SLOW_MS } from "../lib/kitchenStore";
+import { kitchenStore, useStoredKitchen } from "../lib/theKitchen";
 import { useApiData } from "../lib/useApiData";
 import { rememberedVisitor } from "../lib/visitor";
 import { LoadError } from "../components/LoadError";
@@ -11,10 +14,31 @@ import { LazyFrontPage } from "../front/LazyFrontPage";
 import { ConnectLine } from "./Google";
 import { Loading, Shell, SignedOut } from "./Shell";
 
+/** Without signal the shopping list is all there is, and people open Handa in the shop. */
+function ToStoredList() {
+  useEffect(() => kitchenStore.lostSignal(), []);
+  return <Navigate to="/shopping" replace />;
+}
+
+/** True once something took too long. */
+function useSlow(waiting: boolean): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
+    return () => window.clearTimeout(timer);
+  }, [waiting]);
+  return waiting && slow;
+}
+
 /** Your parties, or how to get in without a login: at `/`, and at `/parties` for people with Kitchen, whose home is their kitchen. */
 export function HomePage() {
   const { state } = useApiData<MeResponse>("/api/me");
   const { pathname } = useLocation();
+  const stored = useStoredKitchen();
+  const slow = useSlow(state.status === "loading");
+  const noSignal = slow || (state.status === "error" && state.error instanceof ApiRequestError && state.error.code === "network");
+  if (stored && noSignal && pathname === "/") return <ToStoredList />;
 
   if (state.status === "loading") {
     // From "/", people with Kitchen go on to their kitchen.
