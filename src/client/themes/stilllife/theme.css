@@ -115,7 +115,7 @@
 [data-theme="stilllife"] .hd-place--mine { color: var(--hd-mine-ink); font-weight: 600; }
 [data-theme="stilllife"] .hd-place--open { flex: none; border: 0; color: var(--hd-ink-muted); font-style: italic; white-space: nowrap; }
 [data-theme="stilllife"] :is(.hd-title, .hd-lock, .hd-gaps) { max-width: none; }
-[data-theme="stilllife"] .hd-dish--mine { border-image: none; border-color: transparent; background: var(--hd-mine-row) border-box; border-radius: 16px 22px 18px 26px; }
+[data-theme="stilllife"] .hd-dish--mine { border-image-source: none; border-color: transparent; background: var(--hd-mine-row) border-box; border-radius: 16px 22px 18px 26px; }
 [data-theme="stilllife"] .hd-dish-name { font-weight: 600; }
 [data-theme="stilllife"] .hd-title { font-style: normal; }
 [data-theme="stilllife"] .hd-wordmark { font-style: normal; font-weight: 600; font-size: 34px; }

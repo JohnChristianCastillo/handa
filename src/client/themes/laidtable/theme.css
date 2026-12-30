@@ -115,11 +115,11 @@
 [data-theme="laidtable"] .hd-item-check[aria-checked="true"] .hd-item-box { border-color: transparent; background: url("./plate-mine.webp") center / 124% no-repeat; }
 
 /* The dishes of a course: plates side by side, straight on the cloth. */
-[data-theme="laidtable"] .hd-course--dishes { border: 0; border-image: none; background: none; filter: none; }
+[data-theme="laidtable"] .hd-course--dishes { border: 0; border-image-source: none; background: none; filter: none; }
 [data-theme="laidtable"] .hd-course--dishes > .hd-tray:not(.hd-tray--ordering) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 26px; margin-top: 10px; }
 [data-theme="laidtable"] .hd-course--dishes .hd-tray--ordering { background: var(--hd-surface); padding: 6px 20px; border-radius: 6px; filter: var(--hd-paper-shadow); }
 /* A dish is a grid of its own: name and cooks on the plate, note and button under it. */
-[data-theme="laidtable"] .hd-course--dishes .hd-dish--party { display: grid; position: relative; isolation: isolate; align-self: start; grid-template: 1fr auto auto 1fr auto auto / minmax(0, 1fr); justify-items: center; gap: 0; margin: 0; padding: 0; border: 0; border-image: none; text-align: center; }
+[data-theme="laidtable"] .hd-course--dishes .hd-dish--party { display: grid; position: relative; isolation: isolate; align-self: start; grid-template: 1fr auto auto 1fr auto auto / minmax(0, 1fr); justify-items: center; gap: 0; margin: 0; padding: 0; border: 0; border-image-source: none; text-align: center; }
 [data-theme="laidtable"] .hd-dish--party::before { content: ""; z-index: -1; grid-area: 1 / 1 / 5 / 2; width: 100%; aspect-ratio: 1; background: url("./plate-a.webp") center / 110% no-repeat; filter: drop-shadow(9px 13px 9px rgba(20, 44, 64, 0.46)); }
 [data-theme="laidtable"] .hd-dish--party:nth-child(even)::before { background-image: url("./plate-b.webp"); }
 [data-theme="laidtable"] .hd-dish--party.hd-dish--mine::before { background-image: url("./plate-mine.webp"); }

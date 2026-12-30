@@ -77,7 +77,7 @@
 /* A list inside a card is part of that card. */
 :is(.hd-course, .hd-admin-section, .hd-earlier, .hd-panel, .hd-dialog) :is(.hd-tray, .hd-panel, .hd-party-tray) {
   border: 0;
-  border-image: none;
+  border-image-source: none;
   background: none;
   filter: none;
 }
