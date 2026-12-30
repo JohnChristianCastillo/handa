@@ -4,6 +4,7 @@ import { PartyAdminPage } from "./admin/PartyAdminPage";
 import { PeoplePage } from "./admin/PeoplePage";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { ToastProvider } from "./components/Toast";
+import { AboutPage } from "./pages/AboutPage";
 import { AccountPage } from "./pages/AccountPage";
 import { ConnectedPage, WelcomePage } from "./pages/Google";
 import { HomePage } from "./pages/HomePage";
@@ -64,6 +65,7 @@ export function App() {
           <Route path="/welcome" element={<WelcomePage />} />
           <Route path="/connected" element={<ConnectedPage />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/link-invalid" element={<LinkInvalidPage />} />
           <Route path="/link-replaced" element={<LinkReplacedPage />} />

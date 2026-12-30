@@ -7,6 +7,7 @@ import { errorMessage } from "../lib/errors";
 import { useApiData } from "../lib/useApiData";
 import { rememberedVisitor } from "../lib/visitor";
 import { LoadError } from "../components/LoadError";
+import { LazyFrontPage } from "../front/LazyFrontPage";
 import { ConnectLine } from "./Google";
 import { Loading, Shell, SignedOut } from "./Shell";
 
@@ -25,6 +26,7 @@ export function HomePage() {
   }
   if (state.status === "error") {
     const signedOut = state.error instanceof ApiRequestError && state.error.code === "not_logged_in";
+    if (signedOut && pathname === "/") return <LazyFrontPage visitor={null} />;
     return <Shell visitor={signedOut ? null : undefined}>{signedOut ? <SignedOut /> : <LoadError message={errorMessage(state.error)} />}</Shell>;
   }
 

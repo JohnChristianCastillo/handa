@@ -10,6 +10,7 @@
 /* global document -- used inside callbacks that run in the page */
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const base = new URL(process.env.SHOTS_URL ?? "http://localhost:5174");
@@ -33,7 +34,7 @@ const anna = { id: "anna", name: "Anna" };
 const marco = { id: "marco", name: "Marco" };
 const rosa = { id: "rosa", name: "Rosa" };
 const lola = { id: "lola", name: "Lola Maria Concepcion" };
-const guests = [anna, marco, rosa, lola];
+export const guests = [anna, marco, rosa, lola];
 
 function party(id, name, startsIn, theme = "everyday") {
   const startsAt = now + startsIn;
@@ -235,7 +236,7 @@ const allBought = [
   item("Ube jam", "1 jar", anna, { boughtBy: marco }),
 ];
 
-const parties = {
+export const parties = {
   mixed: { party: party("mixed", "Christmas dinner", 5 * 24 * HOUR, "christmas"), guests, ideas: mixedIdeas, shopping: mixedShopping },
   empty: { party: party("empty", "New Year’s brunch", 12 * 24 * HOUR), guests, ideas: [], shopping: [] },
   locked: {
@@ -317,7 +318,7 @@ function adminEmails(view) {
 }
 
 /** The API answer for a path, as [status, body]. */
-function answer({ pathname, searchParams }, { signedOut, host = false, admin = false, connected = false, kitchen = false, look = "everyday" }) {
+export function answer({ pathname, searchParams }, { signedOut, host = false, admin = false, connected = false, kitchen = false, look = "everyday" }) {
   const photo = /^\/api\/(?:parties|recipes)\/[\w-]+\/photos\/([\w-]+)(\/thumb)?$/.exec(pathname);
   if (photo) {
     const svg = photoSvg(photo[1], Boolean(photo[2]));
@@ -397,7 +398,10 @@ const SHOTS = [
     { name: `theme-${id}-dish`, path: `/p/theme-${id}`, kitchen: true, click: "More for Chicken adobo", fullPage: false },
   ]),
   { name: "home", path: "/" },
-  { name: "signed-out", path: "/", signedOut: true },
+  { name: "signed-out", path: "/", signedOut: true, fullPage: false, narrow: true },
+  { name: "about", path: "/about", fullPage: false, narrow: true },
+  { name: "about-signed-out", path: "/about", signedOut: true, fullPage: false },
+  { name: "signed-out-calm", path: "/", signedOut: true, fullPage: false, reducedMotion: "reduce" },
   { name: "google-not-connected", path: "/not-connected" },
   { name: "google-welcome", path: "/welcome?next=/p/mixed" },
   { name: "google-connected", path: "/connected?next=/p/mixed", connected: true },
@@ -642,4 +646,5 @@ async function main() {
   }
 }
 
-await main();
+// front-screens.mjs uses the made-up data above.
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

@@ -12,6 +12,7 @@
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build",
     "shots": "node scripts/shots.mjs",
+    "front-screens": "node scripts/front-screens.mjs",
     "typegen": "wrangler types --strict-vars=false",
     "db:migrate:local": "wrangler d1 migrations apply PEOPLE --local && wrangler d1 migrations apply DB --local"
   },

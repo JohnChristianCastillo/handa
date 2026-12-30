@@ -58,6 +58,7 @@ export function Shell({ theme, art, visitor, area, atHome, atAccount, children }
         )}
         <main>{children}</main>
         <footer className="hd-footer on-ground">
+          <Link to="/about">{t("footer.about")}</Link>
           <Link to="/privacy">{t("footer.privacy")}</Link>
           {theme === "stilllife" ? <span>{t("footer.painting")}</span> : null}
         </footer>
